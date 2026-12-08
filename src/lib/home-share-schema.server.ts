@@ -9,7 +9,7 @@ export async function ensureHomeShareSchema(db: DatabaseLike) {
       visitor_ip_hash TEXT, claimed_at_ms BIGINT
     )`).run()
     // PostgreSQL INTEGER is only 32 bits; SQLite INTEGER already holds 64 bits.
-    if (db.transaction) {
+    if (db.transaction && (db as any).dialect !== 'sqlite') {
       for (const column of ['created_at_ms', 'visited_at_ms', 'claimed_at_ms']) {
         const metadata = await connection.prepare(`SELECT data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'homepage_share_links' AND column_name = ?`).bind(column).first<{ data_type: string }>()
         if (metadata?.data_type !== 'bigint') {

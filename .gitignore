@@ -24,3 +24,5 @@ preview.*.log
 !.env.example
 *.sqlite
 *.sqlite-*
+
+/data/
