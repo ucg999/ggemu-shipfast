@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+    <meta name="theme-color" content="#d6d6d8" />
+    <title>三合一奇迹 · 街机</title>
+    <link rel="stylesheet" href="./assets/style.css" />
+    <link rel="stylesheet" href="./arcade.css">
+    <link rel="stylesheet" href="./assets/minitool-fixes.css?v=tablet6" />
+  </head>
+  <body>
+    <main class="console-shell">
+      <section class="screen-frame" aria-label="街机游戏画面">
+        <div class="screen-top-band" aria-hidden="true"></div>
+        <div class="screen-ratio"><div id="screenWrap"><canvas id="screen" width="384" height="256"></canvas></div><div id="welcome" class="welcome-screen"><h1>欢迎来到你的游戏时间</h1><button id="offlineBoot" type="button">确定，开始游戏</button></div></div>
+        <div class="screen-bottom-band">
+          <button class="orientation-toggle" data-action="haptic" aria-pressed="true">振动开</button>
+          <button class="orientation-toggle" data-action="orientation">横屏</button>
+          <button class="orientation-toggle" data-action="sound" aria-pressed="true">声音开</button>
+          <button class="orientation-toggle" data-action="shell-color">变色</button>
+        </div>
+      </section>
+      <section class="controls" aria-label="街机虚拟按键">
+        <div class="dpad" aria-label="方向键">
+          <button class="direction up" data-key="6" aria-label="上"></button>
+          <button class="direction left" data-key="5" aria-label="左"></button>
+          <i></i>
+          <button class="direction right" data-key="4" aria-label="右"></button>
+          <button class="direction down" data-key="7" aria-label="下"></button>
+        </div>
+        <div class="action-buttons">
+          <button class="action b" data-key="1"><span>B</span></button>
+          <button class="action a" data-key="0"><span>A</span></button>
+        </div>
+        <div class="system-buttons">
+          <button data-key="2"><span>投币</span></button>
+          <button data-key="3"><span>开始</span></button>
+        </div>
+      </section>
+      <nav class="function-bar" aria-label="游戏功能">
+        <button data-action="save" disabled>存档</button>
+        <button data-action="speed">加速x2</button>
+        <button data-action="screenshot">截图</button>
+        <button data-action="record" disabled>录制59S</button>
+      </nav>
+      <div id="player-status" role="status"></div>
+    </main>
+<div hidden>
+<section class="panel">
+ <div class="screen-head"><div id="gameTitle" class="game-title">Nessun ROM set</div><div class="runpill"><span id="runLed" class="led"></span><span id="runState">PAUSA</span></div></div>
+ 
+ <div class="toolbar">
+  <label class="filebtn primary">📂 ROM set ZIP<input id="zipFile" type="file" accept=".zip"></label>
+  <label class="filebtn">📁 Cartella ROM<input id="folderPick" type="file" webkitdirectory multiple></label>
+  <select id="folderSet" title="ROM set indicizzati nella cartella" style="display:none;max-width:210px"></select>
+  <button id="folderLoad" style="display:none">Carica set</button>
+  <button id="powerBtn">⏻ Power</button><button id="runBtn" class="primary">▶ Esegui</button>
+  <button id="resetBtn">↻ Reset</button><button id="frameBtn">Frame</button><button id="stepBtn">Step</button>
+  <button id="turboBtn">⚡ Boot rapido</button><button id="audioBtn" title="Attiva/disattiva WebAudio">🔊 Audio ON</button><span class="spacer"></span>
+  <select id="speedSel" title="Velocità"><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+  <select id="renderSel" title="Frequenza video"><option value="2" selected>Video 30 FPS</option><option value="3">Video 20 FPS</option><option value="4">Video 15 FPS</option><option value="6">Video 10 FPS</option></select>
+  <button id="monitorBtn" title="Contatori I/O, loop detector e pannelli runtime">Monitor: OFF</button>
+  <select id="videoMode" title="Effetto video"><option value="pixel">Pixel</option><option value="scan">Scanlines</option><option value="crt">CRT</option></select>
+  <button id="fullBtn">⛶</button>
+ </div>
+ <div id="status" class="status">Carica uno ZIP oppure scegli <b>Cartella ROM</b>: i CRC vengono indicizzati nel browser e le ROM mancanti possono essere cercate negli altri ZIP della stessa cartella.</div>
+
+ <div class="tabs">
+  <button class="tab active" data-page="runtime">Runtime</button>
+  <button class="tab" data-page="gfx">Grafica</button>
+  <button class="tab" data-page="cpu">68000</button>
+  <button class="tab" data-page="audio">Z80 / Audio</button>
+  <button class="tab" data-page="roms">ROM</button>
+  <button class="tab" data-page="log">Log</button>
+ </div>
+
+ <div id="page-runtime" class="page active">
+  <div class="metricgrid">
+   <div class="metric">68K PC<b id="rtPC">------</b></div><div class="metric">SR<b id="rtSR">----</b></div>
+   <div class="metric">Z80 PC<b id="rtZ80">----</b></div><div class="metric">SOUND<b id="rtSound">--</b></div>
+   <div class="metric">FRAME<b id="rtFrame">0</b></div><div class="metric">68K CYCLES<b id="rtCycles">0</b></div>
+  </div>
+  <div class="runtime-grid">
+   <div><div class="section-title">CPU / ingressi</div><div id="runtimeRegs" class="status">Runtime non avviato.</div></div>
+   <div><div class="section-title">Check / loop detector</div><div id="diagState" class="status">Monitor runtime OFF: diagnostica sospesa per massime prestazioni.</div><div class="row" style="margin-top:7px"><button id="diagClear">Azzera diagnostica</button></div></div>
+  </div>
+ </div>
+
+ <div id="page-gfx" class="page">
+   <div class="row"><button id="prevGfx">◀</button><button id="nextGfx">▶</button>
+   <select id="tileSize"><option value="8">8×8</option><option value="16" selected>16×16</option><option value="32">32×32</option></select><span id="gfxInfo"></span></div>
+   <canvas id="gfx" width="512" height="384"></canvas>
+ </div>
+
+ <div id="page-cpu" class="page">
+   <div class="row"><button id="disasmHere">Disasm @ PC</button><button id="disasmReset">Reset vector</button><button id="disasmPrev">− $100</button><button id="disasmNext">+ $100</button></div>
+   <div id="vectors" class="status"></div><pre id="disasm"></pre>
+ </div>
+
+ <div id="page-audio" class="page"><div class="section-title">Sottosistema audio</div><div id="audioState" class="status">Z80 non avviato.</div>
+  <div class="muted" style="margin-top:8px;font-size:12px">Audio WebAudio attivo: OKI MSM6295 ADPCM a 4 voci + YM2151 HLE con timer/IRQ. Il timbro FM è ancora approssimato, ma musica ed effetti non sono più intenzionalmente muti.</div>
+ </div>
+ <div id="page-roms" class="page"><div id="romTable"></div></div>
+ <div id="page-log" class="page"><pre id="log"></pre></div>
+</section>
+
+<aside class="side">
+ <div class="card"><h3>Macchina</h3><div id="machine" class="status">—</div>
+  <table><tbody><tr><td>MAIN 68000</td><td id="mainSize">—</td></tr><tr><td>GFX</td><td id="gfxSize">—</td></tr><tr><td>Z80</td><td id="z80Size">—</td></tr><tr><td>OKI</td><td id="okiSize">—</td></tr></tbody></table>
+ </div>
+ <div class="card"><h3>Stato core</h3><div id="coreState" class="status warn">Carica un set CPS-1.</div><h3 style="margin-top:10px">Registri video</h3><div id="videoRegs" class="status">CPS-A —<br>CPS-B —</div></div>
+ <div class="card">
+  <h3>Player 1</h3>
+  <div class="controls">
+   <div class="dpad"><button class="vbtn up">▲</button><button class="vbtn left">◀</button><button class="vbtn right">▶</button><button class="vbtn down">▼</button></div>
+   <div class="arcbuttons"><button class="vbtn">1</button><button class="vbtn">2</button><button class="vbtn">3</button></div>
+  </div>
+  <div class="sysbuttons"><button class="vbtn" data-pulse="1">COIN 1</button><button class="vbtn" data-pulse="1">START 1</button><button class="vbtn" data-pulse="1">SERVICE</button></div>
+  <div class="keys" style="margin-top:7px"><span class="kbd">←↑↓→</span> · <span class="kbd">Z X C</span> · coin <span class="kbd">5</span> · start <span class="kbd">1</span></div>
+ </div>
+ <div class="card">
+  <h3>Player 2 / DIP</h3>
+  <div class="sysbuttons"><button class="vbtn" data-pulse="1">COIN 2</button><button class="vbtn" data-pulse="1">START 2</button></div>
+  <div class="keys" style="margin-top:7px"><span class="kbd">I J K L</span> movimento · <span class="kbd">N M ,</span> pulsanti · coin <span class="kbd">6</span> · start <span class="kbd">2</span></div>
+  <div class="row" style="margin-top:9px"><label class="muted">Game mode</label><select id="gameMode"><option value="game">GAME</option><option value="test">TEST</option></select></div>
+ </div>
+ <div class="footer">CPSJSD alpha 2.8 · 30 FPS default · coherent VBlank video + exact CPS-1 sprite delay · standalone HTML</div>
+</aside>
+</div>
+<script src="./rom.js"></script><script src="./core.js"></script><script src="./shell.js"></script></body></html>

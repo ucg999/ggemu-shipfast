@@ -1,4 +1,7 @@
+import { getGameDetailReturnUrl } from '#/lib/game-detail-return'
 import { Link, createFileRoute, useNavigate, useRouter, useRouterState } from '@tanstack/react-router'
+import { useMiniRandomClock } from '#/components/use-mini-random-clock'
+import { MahjongWellbeingNotice, useMahjongWellbeing } from '#/components/use-mahjong-wellbeing'
 import { useServerFn } from '@tanstack/react-start'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -8,18 +11,15 @@ import { getPlatformLabel } from '#/lib/platform-label'
 import { siteConfig } from '#/lib/site-config'
 import { useCurrentSiteTheme } from '#/lib/use-site-theme'
 import { calculateGameCoinAward, GAME_SESSION_COIN_CAP, PRO_GAME_SESSION_COIN_CAP, resolveGameSessionMultiplier } from '#/lib/game-session-coins'
-import { ARCADE_MAHJONG_COINS_PER_MINUTE, ARCADE_MAHJONG_FREE_TRIAL_MINUTES, isArcadeMahjongGame, requiresArcadeMahjongLogin } from '#/lib/arcade-mahjong-games'
+import { isArcadeMahjongGame, requiresArcadeMahjongLogin } from '#/lib/arcade-mahjong-games'
 import { GameCardPreviewVideo, gameCardPreviewHandlers } from '#/components/game-card-preview'
 import {
   addCoinReward,
   consumeGamePlayStartedAt,
   getDailyGameCoinMultiplier,
   hasCoinRank,
-  readCoinBalance,
-  spendCoinBalance,
 } from '#/lib/coin-wallet'
-import { getMemberSession, requestMemberLogin } from '#/lib/member-client'
-import { addGuestMahjongTrialMs, readGuestMahjongTrialMs } from '#/lib/guest-access'
+import { getCurrentMemberSession, getMemberSession, requestMemberLogin } from '#/lib/member-client'
 
 const trialDragDocuments = new WeakSet<Document>()
 
@@ -80,12 +80,13 @@ function LocalizedPlayGamePage() {
   const lang = normalizeLocale(locale)
   const requiredCoinRank = getCoinModeGameRequiredRank(game)
   const isMahjongCoinChargeGame = isArcadeMahjongGame(game)
+  // Arcade mahjong no longer enforces session, daily, or mandatory-rest limits.
+  const wellbeingEnabled = false
   const memberOnlyMahjongGame = requiresArcadeMahjongLogin(game)
   const loadingTrialDisabled = isMahjongCoinChargeGame
   const minimumCoinBalance = getCoinModeGameMinimumBalance(game)
   const [rankAccessGranted, setRankAccessGranted] = useState(requiredCoinRank === null)
-  const [memberAccessGranted, setMemberAccessGranted] = useState(!isMahjongCoinChargeGame)
-  const [guestMahjongTrial, setGuestMahjongTrial] = useState(false)
+  const [memberAccessGranted, setMemberAccessGranted] = useState(!memberOnlyMahjongGame)
   const embedId = encodeURIComponent(game._id || game.url_slug || gameId)
   const forceAutoplay = gameId === 'mahjong-nes-1983'
     || game.url_slug === 'mahjong-nes-1983'
@@ -120,93 +121,39 @@ function LocalizedPlayGamePage() {
   const awardedCoinsRef = useRef(0)
   const playStartedAtRef = useRef<number | null>(null)
   const sessionCoinsRef = useRef(0)
-  const coinMultiplierRef = useRef(1)
+  const coinMultiplierRef = useRef(0)
   const settlementTimerRef = useRef<number | null>(null)
   const exitingRef = useRef(false)
-  const coinDepletedRef = useRef(false)
   const [returnPending, setReturnPending] = useState(false)
   const recommendationsRequestedRef = useRef(false)
   const trialDragRef = useRef<{ offsetX: number; offsetY: number; width: number; height: number } | null>(null)
   const labels = useMemo(() => getRecommendationLabels(lang), [lang])
   const playerRef = useRef<HTMLElement>(null)
+  const wellbeing = useMahjongWellbeing(wellbeingEnabled, playerRef, !showRecommendations && !returnPending)
+  useMiniRandomClock(gameId, playerRef, !wellbeing.blocked && !showRecommendations && !returnPending && !showLoadingTrial && !showLoadingTrialPrompt)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const fullscreenLabel = lang === 'en' ? (isFullscreen ? 'Exit fullscreen' : 'Fullscreen')
     : lang === 'ja' ? (isFullscreen ? '全画面を終了' : '全画面')
     : lang === 'zh-TW' ? (isFullscreen ? '退出全螢幕' : '全螢幕')
     : (isFullscreen ? '退出全屏' : '全屏')
 
-  useEffect(() => {
-    if (!isMahjongCoinChargeGame) {
-      setMemberAccessGranted(true)
-      return
-    }
-    let cancelled = false
-    void getMemberSession().then(({ member }) => {
-      if (cancelled) return
-      if (member) {
-        setGuestMahjongTrial(false)
-        setMemberAccessGranted(true)
-        return
-      }
-      if (memberOnlyMahjongGame) {
-        setMemberAccessGranted(false)
-        requestMemberLogin()
-        void navigate({ hash: isProGame ? 'PRO' : undefined, params: { gameId, locale: lang }, to: '/$locale/games/$gameId' })
-        return
-      }
-      if (readGuestMahjongTrialMs() < ARCADE_MAHJONG_FREE_TRIAL_MINUTES * 60_000) {
-        setGuestMahjongTrial(true)
-        setMemberAccessGranted(true)
-        return
-      }
-      setMemberAccessGranted(false)
-      window.alert(lang === 'en' ? `Today’s ${ARCADE_MAHJONG_FREE_TRIAL_MINUTES}-minute guest trial has ended. Sign in to keep playing.` : `今天的游客试玩${ARCADE_MAHJONG_FREE_TRIAL_MINUTES}分钟已用完，登录后可继续游玩。`)
-      requestMemberLogin()
-      void navigate({ hash: isProGame ? 'PRO' : undefined, params: { gameId, locale: lang }, to: '/$locale/games/$gameId' })
-    }).catch(() => {
-      if (cancelled) return
-      if (memberOnlyMahjongGame) {
-        setMemberAccessGranted(false)
-        requestMemberLogin()
-        void navigate({ hash: isProGame ? 'PRO' : undefined, params: { gameId, locale: lang }, to: '/$locale/games/$gameId' })
-        return
-      }
-      if (readGuestMahjongTrialMs() < ARCADE_MAHJONG_FREE_TRIAL_MINUTES * 60_000) {
-        setGuestMahjongTrial(true)
-        setMemberAccessGranted(true)
-      } else {
-        setMemberAccessGranted(false)
-        requestMemberLogin()
-        void navigate({ hash: isProGame ? 'PRO' : undefined, params: { gameId, locale: lang }, to: '/$locale/games/$gameId' })
-      }
-    })
-    return () => { cancelled = true }
-  }, [gameId, isMahjongCoinChargeGame, isProGame, lang, memberOnlyMahjongGame, navigate])
 
   useEffect(() => {
-    if (!guestMahjongTrial || !memberAccessGranted) return
-    let lastTick = Date.now()
-    let finished = false
-    const tick = () => {
-      const now = Date.now()
-      const elapsed = document.visibilityState === 'visible' ? Math.min(2_000, now - lastTick) : 0
-      lastTick = now
-      if (elapsed <= 0 || finished) return
-      if (addGuestMahjongTrialMs(elapsed) < ARCADE_MAHJONG_FREE_TRIAL_MINUTES * 60_000) return
-      finished = true
-      setMemberAccessGranted(false)
-      window.alert(lang === 'en' ? `Today’s ${ARCADE_MAHJONG_FREE_TRIAL_MINUTES}-minute guest trial has ended. Sign in to keep playing.` : `今天的游客试玩${ARCADE_MAHJONG_FREE_TRIAL_MINUTES}分钟已用完，登录后可继续游玩。`)
+    setMemberAccessGranted(!memberOnlyMahjongGame)
+    if (!memberOnlyMahjongGame) return
+    let cancelled = false
+    const requireLogin = () => {
+      if (cancelled) return
       requestMemberLogin()
       void navigate({ hash: isProGame ? 'PRO' : undefined, params: { gameId, locale: lang }, to: '/$locale/games/$gameId' })
     }
-    const timer = window.setInterval(tick, 1_000)
-    const resetTick = () => { lastTick = Date.now() }
-    document.addEventListener('visibilitychange', resetTick)
-    return () => {
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', resetTick)
-    }
-  }, [gameId, guestMahjongTrial, isProGame, lang, memberAccessGranted, navigate])
+    void getMemberSession({ reuseRecent: true }).then(({ member }) => {
+      if (cancelled) return
+      if (member) setMemberAccessGranted(true)
+      else requireLogin()
+    }).catch(requireLogin)
+    return () => { cancelled = true }
+  }, [gameId, isProGame, lang, memberOnlyMahjongGame, navigate])
 
   useEffect(() => {
     if (!requiredCoinRank) {
@@ -227,7 +174,7 @@ function LocalizedPlayGamePage() {
         return
       }
       const rankName = requiredCoinRank === 'platinum' ? '铂金' : requiredCoinRank === 'gold' ? '黄金' : requiredCoinRank === 'silver' ? '白银' : '青铜'
-      window.alert(minimumCoinBalance > 0 ? `需要达到青铜段位并拥有至少 ${minimumCoinBalance} 个玩家金币才可以开始游戏，金币不会扣除。` : `需要达到${rankName}段位才可以开始游戏。`)
+      window.alert(minimumCoinBalance > 0 ? `需要达到青铜段位并拥有至少 ${minimumCoinBalance} 个玩家游戏币才可以开始游戏，游戏币不会扣除。` : `需要达到${rankName}段位才可以开始游戏。`)
       void navigate({ hash: isProGame ? 'PRO' : undefined, params: { gameId, locale: lang }, to: '/$locale/games/$gameId' })
     }).catch(() => {
       if (cancelled) return
@@ -265,17 +212,17 @@ function LocalizedPlayGamePage() {
     awardedCoinsRef.current = 0
     playStartedAtRef.current = consumeGamePlayStartedAt(gameId)
     sessionCoinsRef.current = 0
-    coinDepletedRef.current = false
-    coinMultiplierRef.current = 1
-    void getMemberSession().then(({ member }) => {
-      const normalMultiplier = member ? getDailyGameCoinMultiplier(gameId) : 1
-      coinMultiplierRef.current = resolveGameSessionMultiplier(normalMultiplier, isProGame)
-    }).catch(() => {
-      coinMultiplierRef.current = resolveGameSessionMultiplier(1, isProGame)
-    })
+    let active = true
+    coinMultiplierRef.current = resolveGameSessionMultiplier(1, isProGame)
+    void getMemberSession({ reuseRecent: true }).then(({ member }) => {
+      if (active && member) {
+        coinMultiplierRef.current = resolveGameSessionMultiplier(getDailyGameCoinMultiplier(gameId), isProGame)
+      }
+    }).catch(() => {})
     recommendationsRequestedRef.current = false
     setRecommendations([])
     setRecommendationType('category')
+    return () => { active = false }
   }, [gameId, isProGame, loadingTrialDisabled])
 
   useEffect(() => {
@@ -283,6 +230,16 @@ function LocalizedPlayGamePage() {
     // Warm the return route while the player is already open.
     void router.preloadRoute({ to: '/$locale/PRO', params: { locale: lang }, search: { platform: undefined } }).catch(() => {})
   }, [isProGame, lang, router])
+
+  useEffect(() => {
+    if (!wellbeingEnabled) return
+    if (wellbeing.blocked && playStartedAtRef.current !== null) {
+      activePlayTimeRef.current = getCurrentActivePlayTime(activePlayTimeRef.current, playStartedAtRef.current)
+      playStartedAtRef.current = null
+    } else if (!wellbeing.blocked && !showRecommendations && !returnPending && playStartedAtRef.current === null) {
+      playStartedAtRef.current = Date.now()
+    }
+  }, [wellbeingEnabled, wellbeing.blocked, showRecommendations, returnPending])
 
   const loadRecommendations = useCallback(async () => {
     if (recommendationsRequestedRef.current) return
@@ -324,44 +281,7 @@ function LocalizedPlayGamePage() {
       playStartedAtRef.current,
     )
 
-    if (isMahjongCoinChargeGame && ARCADE_MAHJONG_COINS_PER_MINUTE > 0) {
-      const freeTrialTime = ARCADE_MAHJONG_FREE_TRIAL_MINUTES * 60_000
-      const chargeableCoins = Math.floor(Math.max(0, activeTime - freeTrialTime) / 60_000) * ARCADE_MAHJONG_COINS_PER_MINUTE
-      const dueCoins = Math.max(0, chargeableCoins - awardedCoinsRef.current)
-      awardedCoinsRef.current = chargeableCoins
-
-      if (dueCoins > 0) {
-        const currentBalance = readCoinBalance()
-        const deductedCoins = Math.min(dueCoins, currentBalance)
-        if (deductedCoins > 0 && spendCoinBalance(deductedCoins)) {
-          sessionCoinsRef.current += deductedCoins
-        }
-
-        if (currentBalance - deductedCoins <= 0 && !coinDepletedRef.current) {
-          coinDepletedRef.current = true
-          playStartedAtRef.current = null
-          setShowLoadingTrialPrompt(false)
-          setShowLoadingTrial(false)
-          window.setTimeout(() => {
-            window.alert(labels.mahjongCoinsDepleted)
-            if (isProGame) {
-              void navigate({ params: { locale: lang }, search: { platform: 'mahjong' }, to: '/$locale/PRO' })
-            } else {
-              void navigate({ params: { gameId, locale: lang }, to: '/$locale/games/$gameId' })
-            }
-          }, 0)
-        }
-      }
-
-      return {
-        coins: sessionCoinsRef.current,
-        deducted: true,
-        multiplier: 1,
-        minutes: Math.max(1, Math.ceil(activeTime / 60_000)),
-      }
-    }
-
-    const multiplier = coinMultiplierRef.current
+    const multiplier = getCurrentMemberSession() ? coinMultiplierRef.current : resolveGameSessionMultiplier(1, isProGame)
     const sessionCoinCap = isProGame ? PRO_GAME_SESSION_COIN_CAP : GAME_SESSION_COIN_CAP
     const { earned: earnedCoins, additional: newCoins } = calculateGameCoinAward(
       activeTime, multiplier, awardedCoinsRef.current, sessionCoinsRef.current, sessionCoinCap,
@@ -382,7 +302,7 @@ function LocalizedPlayGamePage() {
       multiplier,
       minutes: Math.max(1, Math.ceil(activeTime / 60_000)),
     }
-  }, [gameId, isMahjongCoinChargeGame, isProGame, labels.mahjongCoinsDepleted, lang, navigate])
+  }, [isProGame])
 
   const settleAndShowRecommendations = useCallback(() => {
     if (playStartedAtRef.current !== null) {
@@ -415,6 +335,7 @@ function LocalizedPlayGamePage() {
 
   const exitGame = useCallback(() => {
     if (exitingRef.current) return
+    if (!window.confirm(lang === 'en' ? 'Exit this game?' : lang === 'zh-TW' ? '確定退出目前遊戲嗎？' : '确定退出当前游戏吗？')) return
     if (!isProGame) {
       settleAndShowRecommendations()
       return
@@ -431,6 +352,8 @@ function LocalizedPlayGamePage() {
     setSettlement(summary)
     settlementTimerRef.current = window.setTimeout(() => {
       settlementTimerRef.current = null
+      const source = getGameDetailReturnUrl(lang)
+      if (source === `/${lang}#home-console`) { window.location.assign(source); return }
       // Isolated PSP documents must leave their isolation boundary with a full navigation.
       if (window.crossOriginIsolated) window.location.assign(`/${lang}/PRO`)
       else void navigate({ to: '/$locale/PRO', params: { locale: lang }, search: { platform: undefined } }).catch(() => window.location.assign(`/${lang}/PRO`))
@@ -486,6 +409,7 @@ function LocalizedPlayGamePage() {
 
   return (
     <main ref={playerRef} className={`game-play-screen bg-black ${hasKof97Backdrop ? 'game-play-screen-kof97' : ''} ${isLocalKof97Preview ? 'kof97-local-preview' : ''} ${inline === '1' ? 'game-play-screen-inline' : ''}`}>
+      {wellbeing.status?.reason || wellbeing.storageError ? <MahjongWellbeingNotice status={wellbeing.status} storageError={wellbeing.storageError} onExit={() => { window.location.assign(`/${lang}/platform/mahjong`) }} /> : null}
       {hasKof97Backdrop ? (
         <img
           alt=""
@@ -516,6 +440,7 @@ function LocalizedPlayGamePage() {
         {labels.loadingNotice}
       </p>
       <iframe
+          key={wellbeing.blocked ? 'wellbeing-blocked' : embedSrc}
           allow={
             isPsp
               ? 'autoplay; gamepad; fullscreen; cross-origin-isolated'
@@ -523,8 +448,9 @@ function LocalizedPlayGamePage() {
           }
           allowFullScreen
           className={`game-play-frame border-0 bg-black ${hasKof97Backdrop ? 'kof97-game-frame' : ''}`}
+          onLoad={event => { event.currentTarget.dataset.miniTaskReady = '1' }}
           loading="eager"
-          src={embedSrc}
+          src={wellbeing.blocked ? 'about:blank' : embedSrc}
           title={game.name ?? 'Retro game'}
         />
       <span
@@ -641,7 +567,7 @@ function LocalizedPlayGamePage() {
       {settlement ? (
         <GameCoinSettlement labels={labels} settlement={settlement} />
       ) : null}
-      {returnPending ? <div className="fixed inset-0 z-40 bg-black/70" role="status"><p className="absolute inset-x-0 bottom-12 text-center text-sm text-white">{lang === 'en' ? 'Settlement complete. Returning…' : '金币已结算，正在返回 PRO 主页…'}</p></div> : null}
+      {returnPending ? <div className="fixed inset-0 z-40 bg-black/70" role="status"><p className="absolute inset-x-0 bottom-12 text-center text-sm text-white">{lang === 'en' ? 'Settlement complete. Returning…' : '游戏币已结算，正在返回 PRO 主页…'}</p></div> : null}
     </main>
   )
 }
@@ -653,7 +579,7 @@ function getTrialGameName(trialGame: 'ghost' | 'coin' | 'arena', lang: Locale) {
   if (trialGame === 'ghost') {
     return lang === 'en' ? 'Ghost Hunter' : lang === 'ja' ? 'ゴーストハンター' : lang === 'zh-TW' ? '幽靈捕手' : '幽灵捕手'
   }
-  return lang === 'en' ? 'Coin Entertainment' : lang === 'ja' ? 'コインゲーム' : lang === 'zh-TW' ? '金幣娛樂' : '金币娱乐'
+  return lang === 'en' ? 'Coin Entertainment' : lang === 'ja' ? 'コインゲーム' : lang === 'zh-TW' ? '遊戲幣娛樂' : '游戏币娱乐'
 }
 
 function getLoadingTrialPromptLabels(lang: Locale) {
@@ -920,7 +846,7 @@ function getRecommendationLabels(locale: Locale) {
     return {
       exitAndReturn: '退出返回',
       categoryTitle: '再玩一款同类型游戏',
-      coins: '金币',
+      coins: '游戏币',
       continueGame: '继续游戏',
       empty: '暂时没有找到同系列游戏，可以返回首页继续挑选。',
       exitGame: '退出游戏',
@@ -929,9 +855,9 @@ function getRecommendationLabels(locale: Locale) {
       loadingNotice: '游戏加载速度跟你的设备和网速有关，请耐心等待',
       playNow: '立即游玩',
       playedMinutes: '本局游玩 {minutes} 分钟',
-      mahjongCoinsDepleted: '金币已经用完，游戏已自动关闭。',
+      mahjongCoinsDepleted: '游戏币已经用完，游戏已自动关闭。',
       sessionCharge: '街机麻将游玩扣币',
-      sessionSettlement: '本局金币结算',
+      sessionSettlement: '本局游戏币结算',
       title: '再玩一款同系列游戏',
     }
   }
@@ -940,7 +866,7 @@ function getRecommendationLabels(locale: Locale) {
     return {
       exitAndReturn: '退出返回',
       categoryTitle: '再玩一款同類型遊戲',
-      coins: '金幣',
+      coins: '遊戲幣',
       continueGame: '繼續遊戲',
       empty: '暫時沒有找到同系列遊戲，可以返回首頁繼續挑選。',
       exitGame: '退出遊戲',
@@ -949,9 +875,9 @@ function getRecommendationLabels(locale: Locale) {
       loadingNotice: '遊戲載入速度與您的裝置及網路速度有關，請耐心等候',
       playNow: '立即遊玩',
       playedMinutes: '本局遊玩 {minutes} 分鐘',
-      mahjongCoinsDepleted: '金幣已經用完，遊戲已自動關閉。',
+      mahjongCoinsDepleted: '遊戲幣已經用完，遊戲已自動關閉。',
       sessionCharge: '街機麻將遊玩扣幣',
-      sessionSettlement: '本局金幣結算',
+      sessionSettlement: '本局遊戲幣結算',
       title: '再玩一款同系列遊戲',
     }
   }

@@ -1,3 +1,5 @@
+import { PriorityGameOverview } from '#/components/priority-game-overview'
+import { GameDownloadGate } from '#/components/library-collection-gate'
 import {
   Await,
   Link,
@@ -80,6 +82,9 @@ export const Route = createFileRoute('/$locale/games/$gameId')({
     'Cache-Control': 'public, max-age=60, s-maxage=1800, stale-while-revalidate=86400',
   }),
   beforeLoad: ({ location, params }) => {
+    if (params.gameId === 'coin-ougonhai') {
+      throw redirect({ to: '/$locale/games/$gameId', params: { locale: params.locale, gameId: 'huang-jin-pai-arcade-1991' }, replace: true })
+    }
     if (location.pathname.endsWith('/play') || !location.searchStr) {
       return
     }
@@ -362,7 +367,7 @@ function LocalizedGameDetailPage() {
     }
     if (requiredCoinRank && member && (!hasCoinRank(requiredCoinRank, member.coinBalance) || member.coinBalance < minimumCoinBalance)) {
       event.preventDefault()
-      window.alert(minimumCoinBalance > 0 ? `需要达到青铜段位并拥有至少 ${minimumCoinBalance} 个金币才可以开始游戏，金币不会扣除。` : getRankGameCopy(lang, requiredCoinRank).insufficient)
+      window.alert(minimumCoinBalance > 0 ? `需要达到青铜段位并拥有至少 ${minimumCoinBalance} 个游戏币才可以开始游戏，游戏币不会扣除。` : getRankGameCopy(lang, requiredCoinRank).insufficient)
       return
     }
     markGamePlayStarted(gameId)
@@ -462,9 +467,10 @@ function LocalizedGameDetailPage() {
                 </div>
                 <PreGameTips />
               </div>
+
               {SHOW_EXTENDED_GAME_DETAILS ? (
                 <>
-                  <GameInstallButton labels={t} manifestHref={manifestHref} />
+
                   <GameShareActions canonicalUrl={canonicalUrl} game={game} labels={t} />
                   <Stat label={t.plays} value={game.plays_count ?? 0} />
                   <Stat label={t.views} value={game.views_count ?? 0} />
@@ -501,7 +507,7 @@ function LocalizedGameDetailPage() {
                     {gameDetailTip}
                   </p>
                 ) : null}
-                <GameFavoriteButton gameId={gameId} locale={lang} name={game.name || gameId} cover={game.game_cover} platform={game.platform} className="w-fit" />
+                <div className="flex flex-wrap items-center gap-2"><GameFavoriteButton gameId={gameId} locale={lang} name={game.name || gameId} cover={game.game_cover} platform={game.platform} className="w-fit" /><GameInstallButton locale={lang} gameSlug={game.url_slug || gameId} labels={t} manifestHref={manifestHref} /></div>
               </div>
             </div>
             </> : null}
@@ -521,6 +527,7 @@ function LocalizedGameDetailPage() {
             languages={languages}
             labels={t}
           />
+          <PriorityGameOverview game={game} locale={lang} />
           {isKof97Plus ? <Kof97PlusIntroduction /> : null}
           {isKof97 ? <Kof97Introduction /> : null}
           {isViceCity ? <ViceCityIntroduction /> : null}
@@ -535,9 +542,10 @@ function LocalizedGameDetailPage() {
             <section className="grid gap-6">
               {chineseGuide ? <ChineseGameGuideSection guide={chineseGuide} /> : null}
               <ContentPanel title={t.howToPlay} value={game.how_to_play} />
-              <FaqSection items={faqItems} title={t.faq} />
+
             </section>
           ) : null}
+          <FaqSection items={faqItems} title={t.faq} />
           <GameComments gameId={gameId} />
           <Await promise={relatedGamesPromise} fallback={<RelatedGamesFallback title="相关游戏" />}>
             {(related) => (
@@ -600,15 +608,20 @@ function GameInformationSections({
 }
 
 function GameInstallButton({
+  gameSlug,
+  locale,
   labels,
   manifestHref,
 }: {
+  locale: Locale
+  gameSlug: string
   labels: ReturnType<typeof getI18n>['detail']
   manifestHref: string
 }) {
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null)
   const [isGuideOpen, setIsGuideOpen] = useState(false)
+  const [downloadOpen, setDownloadOpen] = useState(false)
   const [message, setMessage] = useState('')
 
   useEffect(() => {
@@ -663,8 +676,8 @@ function GameInstallButton({
   return (
     <>
       <button
-        className="btn btn-outline btn-lg w-full px-5 sm:w-auto"
-        onClick={() => void handleInstall()}
+        className="btn btn-outline gap-2 w-fit"
+        onClick={() => setDownloadOpen(true)}
         type="button"
       >
         <i className="ri-download-cloud-2-line text-xl" />
@@ -680,6 +693,7 @@ function GameInstallButton({
       {isGuideOpen ? (
         <InstallGuideModal labels={labels} onClose={() => setIsGuideOpen(false)} />
       ) : null}
+      {downloadOpen ? <GameDownloadGate locale={locale} gameSlug={gameSlug} onClose={() => setDownloadOpen(false)} onContinue={() => { setDownloadOpen(false); void handleInstall() }} /> : null}
     </>
   )
 }
@@ -849,7 +863,7 @@ function GameShareActions({
   return (
     <>
       <details className="dropdown" ref={dropdownRef}>
-        <summary className="btn btn-outline btn-lg w-full px-5 sm:w-auto">
+        <summary className="btn btn-outline gap-2 w-fit">
           <i className="ri-share-line text-xl" />
           {labels.share}
         </summary>

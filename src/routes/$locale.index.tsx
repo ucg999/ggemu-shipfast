@@ -155,7 +155,8 @@ export const Route = createFileRoute('/$locale/')({
         filterOptions,
         layoutSeed: getPokiDailyLayoutSeed(),
         latestBlogPosts,
-        latestGames: latestGamesResult.games.slice(0, HOME_LATEST_GAME_LIMIT).map(compactGameCard),
+        latestGames: getLatestGames(latestGamesResult.games),
+        mobileLatestGames: latestGamesResult.games.map(compactGameCard),
         mostPlayedGames: mostPlayedGames.games,
         videoLoadFailed: mostPlayedGames.loadFailed,
         seoOrigin,
@@ -185,7 +186,8 @@ export const Route = createFileRoute('/$locale/')({
       filterOptions,
       layoutSeed: getPokiDailyLayoutSeed(),
       latestBlogPosts,
-      latestGames: latestGamesResult.games.slice(0, HOME_LATEST_GAME_LIMIT).map(compactGameCard),
+      latestGames: getLatestGames(latestGamesResult.games),
+        mobileLatestGames: latestGamesResult.games.map(compactGameCard),
       mostPlayedGames: mostPlayedGames.games,
       videoLoadFailed: mostPlayedGames.loadFailed,
       seoOrigin,
@@ -235,6 +237,7 @@ function LocalizedHomePage() {
       games: loadedResult.games.length ? loadedResult.games : previous?.games ?? [],
       pagination: loadedResult.games.length ? loadedResult.pagination : previous?.pagination ?? loadedResult.pagination,
       latestGames: loadedResult.latestGames.length ? loadedResult.latestGames : previous?.latestGames ?? [],
+      mobileLatestGames: loadedResult.mobileLatestGames?.length ? loadedResult.mobileLatestGames : previous?.mobileLatestGames ?? [],
       mostPlayedGames: loadedResult.videoLoadFailed && previous?.mostPlayedGames.length
         ? previous.mostPlayedGames
         : loadedResult.mostPlayedGames.length ? loadedResult.mostPlayedGames : previous?.mostPlayedGames ?? [],
@@ -347,6 +350,7 @@ function LocalizedHomePage() {
     layoutSeed: initialResult.layoutSeed,
     latestBlogPosts: initialResult.latestBlogPosts,
     latestGames: initialResult.latestGames,
+    mobileLatestGames: initialResult.mobileLatestGames,
     mostPlayedGames: initialResult.videoLoadFailed && initialResult.mostPlayedGames.length === 0 && lastVideoGames.locale === locale
       ? lastVideoGames.games
       : initialResult.mostPlayedGames,
@@ -634,6 +638,10 @@ async function loadMostPlayedVideoGames(locale: Locale) {
     games: [...uniqueGames.values()].slice(0, 32).map(compactGameCard),
     loadFailed: Boolean(result.loadFailed),
   }
+}
+
+function getLatestGames(games: PublicGame[]) {
+  return games.slice(0, HOME_LATEST_GAME_LIMIT).map(compactGameCard)
 }
 
 function compactGameCard(game: PublicGame): PublicGame {

@@ -1,0 +1,1 @@
+function e(){return window.UcgHourlyData}async function t(){await e()?.flush(),e()?.clear(),window.dispatchEvent(new Event(`ucg-hourly-data-refresh`))}export{t as n,e as t};

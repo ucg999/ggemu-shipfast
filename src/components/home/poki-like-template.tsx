@@ -299,11 +299,7 @@ function PokiControlTiles({
         search={{}}
         to="/$locale"
       >
-        <img
-          alt={siteCopy.siteName}
-          className="h-full max-h-[52px] w-full object-contain px-3 py-2"
-          src="/logo-small.webp"
-        />
+        <span className="px-2 text-center text-xs font-semibold">{siteCopy.siteName}</span>
       </Link>
 
       <div

@@ -1,14 +1,19 @@
+import { allowGuestRound, consumeGuestRound } from '#/lib/coin-guest-trial'
+import { GAME_RANKINGS_ENABLED } from '#/lib/game-rankings'
+import { MemberGameGate } from '#/components/member-game-gate'
 import { BONUS_RANK_NAMES, type BonusRankEvent } from '#/lib/coin-bonus-ranking'
 import { BONUS_NAMES, chooseBonusKind, makeBonusPlan, bonusPayout } from '#/lib/coin-bonus'
 import type { BonusKind, BonusPlan } from '#/lib/coin-bonus'
 import { playBonusSound, prepareBonusAudio, disposeBonusAudio } from '#/lib/coin-bonus-audio'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useMemberGameplayRunning } from '#/components/member-playtime-tracker'
 import type { CSSProperties } from 'react'
 
 import { HomeCoinBag, useGlobalCoinBalance } from '#/components/home/coin-rewards'
 import { CoinMachineWelcome } from '#/components/coin-machine-welcome'
 import { CoinChallengeCommunity, type RankableCoinWin } from '#/components/coin-challenge-community'
+import { PokerWinFireworks as CoinWinFireworks } from '#/components/poker-win-fireworks'
 import { SiteLayout } from '#/components/site-layout'
 import type { Locale } from '#/lib/ggemu'
 import { addCoinBalance as persistedAddCoinBalance, getCoinRank, readCoinBalance as persistedReadCoinBalance, spendCoinBalance as persistedSpendCoinBalance } from '#/lib/coin-wallet'
@@ -16,6 +21,10 @@ import { createSpinAudioClock } from '#/lib/spin-audio-clock'
 import { normalizeLocale } from '#/lib/i18n'
 import { getLocalizedSeoLinks, getSeoOrigin } from '#/lib/seo'
 import { useRequiredMemberAccess } from '#/lib/member-client'
+import { useCoinJackpot } from '#/lib/use-coin-jackpot'
+import { createCoinLightStore } from '#/lib/coin-light-store'
+import { createBufferedWriter } from '#/lib/buffered-writer'
+import { chooseJackpotRound, COIN_COMPARE_WIN_CHANCE, type JackpotCompareRound } from '#/lib/coin-jackpot-rules'
 
 const COIN_CHALLENGE_STORAGE_KEY = 'retro-games-coin-challenge-machine'
 const COIN_CHALLENGE_RTP_STORAGE_KEY = 'retro-games-coin-challenge-rtp-ledger'
@@ -37,20 +46,6 @@ const DESKTOP_BET_SHIFT_CLASSES = [
   'sm:-translate-x-[6%]', 'sm:-translate-x-[12%]', 'sm:-translate-x-[20%]', 'sm:-translate-x-[30%]',
 ] as const
 const OPTION_PAYOUT_MULTIPLIERS = [5, 10, 10, 10, 20, 20, 20, 100] as const
-
-// Weights belong to outcome categories, not individual symbols or bet patterns.
-const LANDING_GROUPS = [
-  { name: 'x2', weight: 14, cells: [11, 17, 23] },
-  { name: 'x3', weight: 14, cells: [8, 14, 20] },
-  { name: 'five', weight: 22.25, cells: [5, 10, 16, 22] },
-  { name: 'ten', weight: 17.25, cells: [0, 1, 6, 12, 13, 18] },
-  { name: 'bomb', weight: 5.5, cells: [PENALTY_LIGHT_INDEX] },
-  { name: 'ghost', weight: 5.5, cells: [BAR_25_LIGHT_INDEX] },
-  { name: 'twenty', weight: 8.75, cells: [7, 15, 19] },
-  { name: 'gold', weight: 5.5, cells: [BAR_50_LIGHT_INDEX] },
-  { name: 'lucky', weight: 5.5, cells: [LUCKY_LIGHT_INDEX] },
-  { name: 'hundred', weight: 1.75, cells: [BAR_100_LIGHT_INDEX] },
-] as const
 
 const TRACK_LIGHTS = createTrackLights()
 const DEMO_TRACK_LIGHTS = TRACK_LIGHTS.map((light, index) => index === 23 ? { ...light, option: 3 } : light)
@@ -116,29 +111,11 @@ export const Route = createFileRoute('/$locale/coin-challenge')({
       ],
     }
   },
-  component: CoinChallengePage,
+  component: () => <MemberGameGate locale={Route.useParams().locale} name="游戏币娱乐游戏"><CoinChallengePage/></MemberGameGate>,
 })
 
-function chooseModeTarget(
-  _mode: 'gold' | 'ghost',
-  completedRounds: number,
-  suggestedTarget: number,
-  _bets: Array<number>,
-  random = Math.random,
-) {
-  const exits = [BAR_50_LIGHT_INDEX, BAR_25_LIGHT_INDEX, LUCKY_LIGHT_INDEX, PENALTY_LIGHT_INDEX]
-  // Equal overall odds for 0, 1, 2, or 3 regular spins before the exit spin.
-  // Conditional exit odds are 1/4, 1/3, 1/2, then guaranteed.
-  const shouldExit = completedRounds >= 3 ||
-    random() < 1 / (4 - Math.max(0, completedRounds))
-  if (shouldExit) return exits[Math.floor(random() * exits.length)]
-
-  // Count spins, including unwagered symbols, rather than successful payouts.
-  const candidates = TRACK_LIGHTS
-    .map((light, index) => ({ ...light, index }))
-    .filter(light => !exits.includes(light.index) && light.option !== null)
-  if (candidates.some(light => light.index === suggestedTarget)) return suggestedTarget
-  return candidates[Math.floor(random() * candidates.length)]?.index ?? exits[0]
+function chooseModeTarget(mode:'gold'|'ghost',completedRounds:number,_suggestedTarget:number,bets:number[],random=Math.random) {
+  return chooseJackpotRound(bets,mode,completedRounds,random).target
 }
 
 function createSharedRandom(token: string) {
@@ -189,11 +166,15 @@ function CoinChallengePage() {
   const demoMachine = useRef<CoinChallengeState>({ ...createEmptyChallengeState(), credits: 1000 })
   const demoExit = useRef<CoinChallengeExitState>({ collectibleWin: 0, gameMode: 'normal' })
   const demoLedger = useRef<CoinChallengeRtpLedger>({ paid: 0, wagered: 0 })
+  const [machineWriter] = useState(() => createBufferedWriter<CoinChallengeState>(value => {
+    if (localDemo) demoMachine.current = value
+    else persistedSaveCoinChallengeState(value)
+  }, 200))
   const readCoinBalance = () => localDemo ? 1000 : persistedReadCoinBalance()
   const spendCoinBalance = (amount: number) => localDemo || persistedSpendCoinBalance(amount)
   const addCoinBalance = (amount: number) => { if (!localDemo) persistedAddCoinBalance(amount) }
   const readCoinChallengeState = () => localDemo ? demoMachine.current : persistedReadCoinChallengeState()
-  const saveCoinChallengeState = (value: CoinChallengeState) => { if (localDemo) demoMachine.current = value; else persistedSaveCoinChallengeState(value) }
+  const saveCoinChallengeState = (value: CoinChallengeState) => { machineWriter.cancel(); if (localDemo) demoMachine.current = value; else persistedSaveCoinChallengeState(value) }
   const readCoinChallengeExitState = () => localDemo ? demoExit.current : persistedReadCoinChallengeExitState()
   const saveCoinChallengeExitState = (value: CoinChallengeExitState) => { if (localDemo) demoExit.current = value; else persistedSaveCoinChallengeExitState(value) }
   const readRtpLedger = () => localDemo ? demoLedger.current : persistedReadRtpLedger()
@@ -206,9 +187,21 @@ function CoinChallengePage() {
   const [machine, setMachine] = useState<CoinChallengeState>(() =>
     createEmptyChallengeState(),
   )
-  const [activeLight, setActiveLight] = useState(0)
+  const [lightStore] = useState(createCoinLightStore)
+  const setActiveLight = lightStore.setActive
   const [gameMode, setGameMode] = useState<'normal' | 'gold' | 'ghost'>('normal')
   const { member } = useRequiredMemberAccess(false)
+  const jackpot = useCoinJackpot(false, member?.id)
+  const [celebration, setCelebration] = useState(0)
+  useEffect(() => {
+    if (jackpot.winVersion > 0) setCelebration(value => value + 1)
+  }, [jackpot.winVersion])
+  const startRequestPendingRef = useRef(false)
+  const jackpotPageActiveRef = useRef(true)
+  useEffect(() => {
+    jackpotPageActiveRef.current = true
+    return () => { jackpotPageActiveRef.current = false }
+  }, [])
   const [joinedRoom] = useState(false)
   const [roomPlayers] = useState<Array<{ memberId: string; seat?: number | null; bets: number[] }>>([])
   const [sharedJackpot, setSharedJackpot] = useState(0)
@@ -224,7 +217,7 @@ function CoinChallengePage() {
   const sharedStartTimerRef = useRef<number | null>(null)
   const sharedAwardTimerRef = useRef<number | null>(null)
   const sharedRandomRef = useRef<() => number>(Math.random)
-  const handleStartRef = useRef<(skipSharedWaiting?: boolean, forcedTarget?: number) => boolean>(() => false)
+  const handleStartRef = useRef<(skipSharedWaiting?: boolean, forcedTarget?: number) => Promise<boolean>>(async () => false)
   const [modeRounds, setModeRounds] = useState(0)
   const bonusHits = useRef({ lucky: 0, gold: 0, ghost: 0, bomb: 0 })
   const [sessionHits, setSessionHits] = useState({ lucky: 0, gold: 0, ghost: 0, bomb: 0 })
@@ -233,12 +226,14 @@ function CoinChallengePage() {
   const [testBonus, setTestBonus] = useState<BonusKind>('free')
   const forcedBonus = useRef<BonusKind | null>(null)
 
-  const [luckyLitLights, setLuckyLitLights] = useState<Array<number>>([])
+  const setLuckyLitLights = lightStore.setLit
   const [bonusResultKind, setBonusResultKind] = useState<BonusKind | null>(null)
   const [winningLight, setWinningLight] = useState<number | null>(null)
   const [specialCellEffect, setSpecialCellEffect] = useState<'lucky' | 'penalty' | 'jackpot' | null>(null)
   const [shouldResetAllBets, setShouldResetAllBets] = useState(false)
   const [isSpinning, setIsSpinning] = useState(false)
+  useMemberGameplayRunning(isSpinning)
+  useEffect(() => { if (!isSpinning) machineWriter.flush() }, [isSpinning, machineWriter])
   const [autoSpinActive, setAutoSpinActive] = useState(false)
   const [roundWin, setRoundWin] = useState(0)
   const [collectibleWin, setCollectibleWin] = useState(0)
@@ -353,6 +348,7 @@ function CoinChallengePage() {
     storageInitializedRef.current = true
 
     const cashOutOnExit = () => {
+      machineWriter.flush()
       spinClockRef.current?.stop()
       spinClockRef.current = null
       if (spinTimerRef.current !== null) {
@@ -403,6 +399,8 @@ function CoinChallengePage() {
       setBonusResultKind(null)
     }
     window.addEventListener('pagehide', cashOutOnExit)
+    const flushWhenHidden = () => { if (document.visibilityState === 'hidden') machineWriter.flush() }
+    document.addEventListener('visibilitychange', flushWhenHidden)
     coinDropAudioRef.current = new Audio('/coin-challenge-drop.mp3')
     coinDropAudioRef.current.preload = 'auto'
     mainSpinAudioRef.current = new Audio('/coin-challenge-spin-main.mp3')
@@ -482,6 +480,7 @@ function CoinChallengePage() {
       window.removeEventListener('pointerdown', unlockResultAudio, true)
       window.removeEventListener('keydown', unlockResultAudio, true)
       window.removeEventListener('pagehide', cashOutOnExit)
+      document.removeEventListener('visibilitychange', flushWhenHidden)
       cashOutOnExit()
       if (spinTimerRef.current !== null) {
         window.clearTimeout(spinTimerRef.current)
@@ -550,13 +549,13 @@ function CoinChallengePage() {
 
   function updateMachine(
     update: (current: CoinChallengeState) => CoinChallengeState,
+    immediate = false,
   ) {
-    setMachine((current) => {
-      const next = update(current)
-      machineRef.current = next
-      saveCoinChallengeState(next)
-      return next
-    })
+    const next = update(machineRef.current)
+    machineRef.current = next
+    if (immediate) saveCoinChallengeState(next)
+    else machineWriter.queue(next)
+    setMachine(next)
   }
 
   function playTrackTick(emphasized = false) {
@@ -751,7 +750,7 @@ function CoinChallengePage() {
 
   function handleInsertCredit() {
     if (creditTransferDisplay) return
-    const latestMachine = readCoinChallengeState()
+    const latestMachine = machineRef.current
     autoRankRefillEnabledRef.current = true
     const creditAmount = 1
     if (latestMachine.credits + creditAmount > MAX_MACHINE_CREDITS || !spendCoinBalance(creditAmount)) {
@@ -769,7 +768,7 @@ function CoinChallengePage() {
     updateMachine((current) => ({
       ...current,
       credits: Math.min(MAX_MACHINE_CREDITS, current.credits + creditAmount),
-    }))
+    }), true)
   }
 
   function stopCreditHold() {
@@ -820,7 +819,7 @@ function CoinChallengePage() {
     stopCreditHold()
     if (isSpinning || isWithdrawing || compareMode || poolTransferDisplay || creditTransferDisplay) return
     const amount = 98
-    const latestMachine = readCoinChallengeState()
+    const latestMachine = machineRef.current
     if (latestMachine.credits + amount > MAX_MACHINE_CREDITS || !spendCoinBalance(amount)) {
       return
     }
@@ -834,7 +833,7 @@ function CoinChallengePage() {
     updateMachine(current => ({
       ...current,
       credits: Math.min(MAX_MACHINE_CREDITS, current.credits + amount),
-    }))
+    }), true)
   }
 
   function handleCreditPointerDown() {
@@ -862,7 +861,7 @@ function CoinChallengePage() {
       collectibleWinRef.current = 0
       setCollectibleWin(0)
       setRoundWin(0)
-      updateMachine((current) => ({ ...current, credits: 0, bonusWin: 0 }))
+      updateMachine((current) => ({ ...current, credits: 0, bonusWin: 0 }), true)
       setGameMode('normal')
       setModeRounds(0)
       setWinningLight(null)
@@ -930,7 +929,7 @@ function CoinChallengePage() {
           ...current,
           bonusWin: Math.max(0, current.bonusWin - poolStep),
           credits: Math.max(0, current.credits - creditStep),
-        }))
+        }), true)
       }
       addCoinBalance(pendingStep + poolStep + creditStep)
       if (remainingCredits + remainingPool + remainingPending < 1) finishWithdrawal()
@@ -970,7 +969,8 @@ function CoinChallengePage() {
   }
 
   function handleCompareChoice(choice: 'big' | 'small') {
-    if (!compareMode || isSpinning) return
+    if (!compareMode || isSpinning || startRequestPendingRef.current) return
+    startRequestPendingRef.current = true
     if (comparePreviewTimerRef.current !== null) {
       window.clearInterval(comparePreviewTimerRef.current)
       comparePreviewTimerRef.current = null
@@ -978,23 +978,34 @@ function CoinChallengePage() {
     setIsSpinning(true)
     let step = 0
     const compareStake = collectibleWin
-    const playerWins = Math.random() < 0.45
-    const finalSide = playerWins ? choice : choice === 'big' ? 'small' : 'big'
+    let playerWins = Math.random() < COIN_COMPARE_WIN_CHANCE
+    let compareRound: JackpotCompareRound | null = null
+    let comparePlanReady = false
+    // Register while the comparison lights run; the stored server outcome
+    // controls whether this loss can contribute to the shared pool.
+    void jackpot.prepareCompare(compareStake).then(round => {
+      compareRound = round
+      if (round) playerWins = round.playerWins
+      comparePlanReady = true
+    })
     const animate = () => {
       const side = step % 2 === 0 ? 'big' : 'small'
       setLuckyLitLights(side === 'big' ? LEFT_COMPARE_LIGHTS : RIGHT_COMPARE_LIGHTS)
       playTrackTick(step > 10)
       step += 1
-      if (step >= 16) {
+      if (step >= 16 && comparePlanReady) {
+        const finalSide = playerWins ? choice : choice === 'big' ? 'small' : 'big'
         setLuckyLitLights(finalSide === 'big' ? LEFT_COMPARE_LIGHTS : RIGHT_COMPARE_LIGHTS)
         setRoundWin(playerWins ? Math.min(999, compareStake * 2) : 0)
         setCollectibleWin(playerWins ? Math.min(9999, compareStake * 2) : 0)
         setCompareMode(false)
         setIsSpinning(false)
+        startRequestPendingRef.current = false
+        if (!playerWins) void jackpot.finishCompare(compareRound)
         spinTimerRef.current = window.setTimeout(() => setLuckyLitLights([]), 900)
         return
       }
-      spinTimerRef.current = window.setTimeout(animate, 55 + step * 15)
+      spinTimerRef.current = window.setTimeout(animate, Math.min(295, 55 + step * 15))
     }
     animate()
   }
@@ -1095,11 +1106,11 @@ function CoinChallengePage() {
       amount: Math.max(0, round.awardAmount ?? 0),
     }
     if (sharedStartTimerRef.current !== null) window.clearTimeout(sharedStartTimerRef.current)
-    const launchRound = () => {
+    const launchRound = async () => {
       if (launchedSharedRoundRef.current === round.token) return
       pendingSharedLaunchRef.current = true
       sharedStartTimerRef.current = null
-      if (handleStartRef.current(true, round.target)) {
+      if (await handleStartRef.current(true, round.target)) {
         launchedSharedRoundRef.current = round.token
         pendingSharedLaunchRef.current = false
         // Keep the visible wager until the light has stopped and the result is
@@ -1138,28 +1149,14 @@ function CoinChallengePage() {
     }, 90)
   }
 
-  useEffect(() => {
-    if (!member || !joinedRoom || gameMode !== 'normal') return
-    let stopped = false
-    const poll = async () => {
-      try {
-        const response = await fetch('/api/coin-challenge-community?round=1', { credentials: 'same-origin', cache: 'no-store' })
-        if (!response.ok || stopped) return
-        const result = await response.json() as { sharedRound?: SharedCoinRound | null }
-        if (result.sharedRound && result.sharedRound.startsAt > Date.now() - 12_000) {
-          scheduleSharedRound(result.sharedRound)
-        }
-      } catch {
-        // Multiplayer waiting is optional; local play remains available.
-      }
-    }
-    void poll()
-    const timer = window.setInterval(() => void poll(), 500)
-    return () => { stopped = true; window.clearInterval(timer) }
-  }, [member?.id, joinedRoom, gameMode])
-
-  function handleStart(skipSharedWaiting = false, forcedTarget?: number): boolean {
-    if (isSpinning || compareMode || poolTransferDisplay || creditTransferDisplay) return false
+  async function handleStart(skipSharedWaiting = false, forcedTarget?: number): Promise<boolean> {
+    const activeLight = lightStore.getSnapshot().active
+    if (isSpinning || startRequestPendingRef.current || compareMode || poolTransferDisplay || creditTransferDisplay) return false
+    if(gameMode==='normal'&&!allowGuestRound('coin-challenge'))return false
+    startRequestPendingRef.current = true
+    let spinLaunched = false
+    let waitingForJackpot = false
+    try {
     if (!skipSharedWaiting && member && joinedRoom && gameMode === 'normal') {
       const ownSeat = roomPlayers.find(player => player.memberId === member.id)?.seat
       if (ownSeat !== 1) return false
@@ -1219,6 +1216,7 @@ function CoinChallengePage() {
 
     let totalBet = roundBets.reduce((sum, value) => sum + value, 0)
     const freeModeSpin = gameMode === 'ghost' || gameMode === 'gold'
+    if(!freeModeSpin&&!allowGuestRound('coin-challenge'))return false
     let repeatBetCost = !freeModeSpin && shouldResetAllBets && !usedAutomaticBet ? totalBet : 0
     if (machine.credits < repeatBetCost) {
       if (joinedRoom && forcedTarget !== undefined) {
@@ -1232,6 +1230,39 @@ function CoinChallengePage() {
         return false
       }
     }
+    if(!freeModeSpin&&!consumeGuestRound('coin-challenge'))return false
+    setIsSpinning(true)
+    setLuckyLitLights([])
+    setBonusResultKind(null)
+    if (bonusFlashTimerRef.current !== null) {
+      window.clearTimeout(bonusFlashTimerRef.current)
+      bonusFlashTimerRef.current = null
+    }
+    // The plan is generated locally; running lights never wait for a round API.
+    let spinStartLight = activeLight
+    const mainSpinDurationMs = MAIN_SPIN_DURATION_MS / 0.9
+    waitingForJackpot = gameMode === 'normal'
+    if (waitingForJackpot) {
+      spinClockRef.current?.stop()
+      spinClockRef.current = createSpinAudioClock(mainSpinAudioRef.current, mainSpinDurationMs, undefined, 10_000)
+    }
+    const advanceOpening = () => {
+      if (!waitingForJackpot || !jackpotPageActiveRef.current) return
+      spinStartLight = (activeLight + Math.floor((spinClockRef.current?.elapsed() ?? 0) / 80)) % trackLights.length
+      setActiveLight(spinStartLight)
+      spinTimerRef.current = window.setTimeout(advanceOpening, 80)
+    }
+    advanceOpening()
+    const jackpotRound = gameMode === 'normal'
+      ? await jackpot.prepare(roundBets, gameMode, modeRounds,
+          Math.max(0, machine.credits - repeatBetCost - (usedAutomaticBet ? 1 : 0)) + Math.min(9999, machine.bonusWin + collectibleWin))
+      : null
+    waitingForJackpot = false
+    if (gameMode === 'normal' && spinTimerRef.current !== null) {
+      window.clearTimeout(spinTimerRef.current)
+      spinTimerRef.current = null
+    }
+    if (!jackpotPageActiveRef.current) return false
     const carriedWin = collectibleWin
     if (carriedWin > 0) {
       updateMachine((current) => ({
@@ -1243,8 +1274,10 @@ function CoinChallengePage() {
       setCollectibleWin(0)
       setRoundWin(0)
     }
-    const mainSpinDurationMs = MAIN_SPIN_DURATION_MS / 0.9
-    const runningLightsDurationMs = mainSpinDurationMs - 350
+    const spinElapsedAtPlan = gameMode === 'normal' ? spinClockRef.current?.elapsed() ?? 0 : 0
+    // Registration uses the opening part of this spin, rather than adding a
+    // second full spin after the response. Slow responses keep a smooth exit.
+    const runningLightsDurationMs = Math.max(1600, mainSpinDurationMs - 350 - spinElapsedAtPlan)
     const rtpLedger = readRtpLedger()
     const nextTotalWagered = rtpLedger.wagered + (freeModeSpin ? 0 : totalBet)
     saveRtpLedger({ ...rtpLedger, wagered: nextTotalWagered })
@@ -1255,9 +1288,9 @@ function CoinChallengePage() {
       credits: Math.max(0, current.credits - repeatBetCost),
     }))
 
-    const normalTarget = forcedTarget ?? chooseStandardTarget(roundBets)
+    const normalTarget = forcedTarget ?? (gameMode === 'normal' ? chooseStandardTarget(roundBets) : 0)
     const exitLights = [BAR_50_LIGHT_INDEX, BAR_25_LIGHT_INDEX, LUCKY_LIGHT_INDEX, PENALTY_LIGHT_INDEX]
-    const target = gameMode === 'normal'
+    const target = jackpotRound?.target ?? (gameMode === 'normal'
       ? normalTarget
       : chooseModeTarget(
           gameMode,
@@ -1265,10 +1298,10 @@ function CoinChallengePage() {
           normalTarget,
           roundBets,
           joinedRoom ? sharedRandomRef.current : Math.random,
-        )
+        ))
     const outcome = trackLights[target]
     const trackLength = trackLights.length
-    const distance = (target - activeLight + trackLength) % trackLength
+    const distance = (target - spinStartLight + trackLength) % trackLength
     const totalSteps = trackLength * (3 + Math.floor(Math.random() * 2)) + distance
     const spinWeights = Array.from({ length: Math.max(1, totalSteps - 1) }, (_, index) => {
       const progress = (index + 1) / totalSteps
@@ -1309,21 +1342,12 @@ function CoinChallengePage() {
       machine.credits - repeatBetCost - (usedAutomaticBet ? 1 : 0),
     )
 
-    setIsSpinning(true)
-    setLuckyLitLights([])
-    setBonusResultKind(null)
-    if (bonusFlashTimerRef.current !== null) {
-      window.clearTimeout(bonusFlashTimerRef.current)
-      bonusFlashTimerRef.current = null
-    }
-    setWinningLight(null)
-
     const advance = () => {
-      const elapsed = spinClockRef.current?.elapsed() ?? 0
+      const elapsed = (spinClockRef.current?.elapsed() ?? 0) - spinElapsedAtPlan
       while (completedSteps < totalSteps && elapsed >= stepTimes[completedSteps]) {
         completedSteps += 1
       }
-      setActiveLight((activeLight + completedSteps) % trackLength)
+      setActiveLight((spinStartLight + completedSteps) % trackLength)
 
       if (completedSteps >= totalSteps) {
         spinClockRef.current?.stop()
@@ -1436,6 +1460,7 @@ function CoinChallengePage() {
       lightIndex: number,
       lucky = false,
     ) => {
+      void jackpot.finish(jackpotRound)
       void option
       void multiplier
       const adjustedPayout = payout
@@ -1512,6 +1537,7 @@ function CoinChallengePage() {
         setBonusResultKind(payout > 0 ? plan.kind : null)
         if (bonusFlashTimerRef.current !== null) window.clearTimeout(bonusFlashTimerRef.current)
         if (payout > 0) {
+          setCelebration(value => value + 1)
           bonusFlashTimerRef.current = window.setTimeout(() => {
             setBonusResultKind(null)
             bonusFlashTimerRef.current = null
@@ -1636,9 +1662,12 @@ function CoinChallengePage() {
       const candidates = trackLights
         .map((light, index) => ({ ...light, index }))
         .filter((light) => light.option !== null)
-      const selected = candidates[Math.floor((joinedRoom ? sharedRandomRef.current() : Math.random()) * candidates.length)]
+      const selected = jackpotRound
+        ? candidates.find(item => item.index === jackpotRound.penaltyTarget)
+        : candidates[Math.floor((joinedRoom ? sharedRandomRef.current() : Math.random()) * candidates.length)]
 
       if (!selected || selected.option === null) {
+        void jackpot.finish(jackpotRound)
         setShouldResetAllBets(true)
         setIsSpinning(false)
         setSpecialCellEffect(null)
@@ -1691,6 +1720,7 @@ function CoinChallengePage() {
               240,
             )
           } else {
+            void jackpot.finish(jackpotRound, nextPenalty)
             setShouldResetAllBets(true)
             setIsSpinning(false)
             if (joinedRoom) {
@@ -1713,10 +1743,26 @@ function CoinChallengePage() {
       spinTimerRef.current = window.setTimeout(advancePenalty, 100)
     }
 
-    spinClockRef.current?.stop()
-    spinClockRef.current = createSpinAudioClock(mainSpinAudioRef.current, mainSpinDurationMs)
+    if (gameMode !== 'normal') {
+      spinClockRef.current?.stop()
+      spinClockRef.current = createSpinAudioClock(mainSpinAudioRef.current, mainSpinDurationMs)
+    }
     spinTimerRef.current = window.setTimeout(advance, 16)
+    spinLaunched = true
     return true
+    } finally {
+      if (waitingForJackpot && spinTimerRef.current !== null) {
+        window.clearTimeout(spinTimerRef.current)
+        spinTimerRef.current = null
+      }
+      waitingForJackpot = false
+      startRequestPendingRef.current = false
+      if (!spinLaunched) {
+        spinClockRef.current?.stop()
+        spinClockRef.current = null
+        setIsSpinning(false)
+      }
+    }
   }
 
   handleStartRef.current = handleStart
@@ -1784,6 +1830,7 @@ function CoinChallengePage() {
 
   const game = (
     <div className="fixed inset-0 z-[80] bg-black sm:static sm:z-auto sm:flex sm:h-[calc(100dvh-80px)] sm:items-center sm:justify-center sm:bg-base-100 sm:p-3">
+    {celebration > 0 && <CoinWinFireworks key={celebration} />}
     <section
       className="relative min-h-screen touch-manipulation overflow-hidden bg-black text-white sm:min-h-0 sm:w-full sm:max-w-[760px] sm:overflow-visible sm:rounded-2xl sm:border sm:border-white/20 sm:shadow-2xl"
       onDoubleClick={(event) => event.preventDefault()}
@@ -1816,14 +1863,14 @@ function CoinChallengePage() {
         <select aria-label="奖励测试类型" disabled={isSpinning} value={testBonus} onChange={event => setTestBonus(event.target.value as BonusKind)} className="mt-1 bg-black text-white">
           {Object.entries(BONUS_NAMES).map(([kind, name]) => <option key={kind} value={kind}>{name}</option>)}
         </select>
-        <button type="button" disabled={isSpinning || compareMode || isWithdrawing} className="ml-2 rounded bg-amber-500 px-2 py-1 text-black disabled:opacity-40" onClick={() => {
+        <button type="button" disabled={isSpinning || compareMode || isWithdrawing} className="ml-2 rounded bg-amber-500 px-2 py-1 text-black disabled:opacity-40" onClick={async () => {
           const isGold = ['random-lights', 'big-three', 'all-fruits', 'big-four', 'train', 'all-stars'].includes(testBonus)
           forcedBonus.current = testBonus
-          if (!handleStart(true, isGold ? BAR_50_LIGHT_INDEX : LUCKY_LIGHT_INDEX)) forcedBonus.current = null
+          if (!(await handleStart(true, isGold ? BAR_50_LIGHT_INDEX : LUCKY_LIGHT_INDEX))) forcedBonus.current = null
         }}>测试奖励</button>
         <div className="text-[10px] text-white/60">测试按钮可直接预览；正常命中仍按次数解锁</div>
       </div>}
-      <CoinChallengeCommunity demo={localDemo} sessionHits={sessionHits} bonusEvents={bonusEvents} recentWins={rankableWins} />
+      {GAME_RANKINGS_ENABLED && <CoinChallengeCommunity deferWrites demo={localDemo} sessionHits={sessionHits} bonusEvents={bonusEvents} recentWins={rankableWins} />}
       {sharedWinnerSeat !== null ? (
         <>
           <style>{`@keyframes sharedPrizeFly{0%{transform:translate(0,0) scale(.7);opacity:0}15%{opacity:1}100%{transform:translate(58vw,-38vh) scale(.25);opacity:0}}`}</style>
@@ -1967,28 +2014,7 @@ function CoinChallengePage() {
           type="button"
         />
 
-        {trackLights.map((light, index) => (
-          <span
-            aria-hidden="true"
-            className={`pointer-events-none absolute z-[3] block aspect-square w-[2.7%] -translate-x-1/2 -translate-y-1/2 rounded-[18%] transition-[background-color,box-shadow,transform] duration-75 [left:var(--track-x)] max-sm:[left:calc(var(--track-x)_+_var(--mobile-track-shift))] sm:[left:calc(var(--track-x)_+_var(--desktop-track-shift))] ${
-              winningLight === index
-                ? 'animate-[pulse_0.18s_linear_infinite] scale-125 bg-yellow-200 shadow-[0_0_16px_6px_rgba(255,230,50,1)]'
-                : bonusResultKind && luckyLitLights.includes(index)
-                  ? 'animate-[pulse_0.16s_linear_infinite] scale-125 bg-yellow-100 shadow-[0_0_18px_7px_rgba(255,235,70,1)]'
-                : activeLight === index || luckyLitLights.includes(index)
-                  ? 'scale-110 bg-red-500 shadow-[0_0_10px_3px_rgba(255,20,20,0.95)]'
-                : 'bg-transparent shadow-none'
-            }`}
-            key={`${light.x}-${light.y}`}
-            style={{
-              '--mobile-track-shift': getMobileTrackShift(light),
-              '--desktop-track-shift': getDesktopTrackShift(light),
-              '--track-x': getTrackColumnX(light.x),
-              animationDelay: bonusResultKind === 'all-stars' && luckyLitLights.includes(index) ? `${index % 2 ? .11 : 0}s` : undefined,
-              top: `${light.y}%`,
-            } as CSSProperties}
-          />
-        ))}
+        <CoinTrackLights lights={trackLights} store={lightStore} winningLight={winningLight} bonusResultKind={bonusResultKind} />
 
         <div
           aria-live="polite"
@@ -2178,6 +2204,30 @@ function persistedSaveCoinChallengeExitState(exitState: CoinChallengeExitState) 
   }
 }
 
+const CoinTrackLights = memo(function CoinTrackLights({ lights, store, winningLight, bonusResultKind }: {
+  lights: readonly { x: number; y: number }[]
+  store: ReturnType<typeof createCoinLightStore>
+  winningLight: number | null
+  bonusResultKind: BonusKind | null
+}) {
+  const { active, lit } = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
+  return <>{lights.map((light, index) => <span
+    aria-hidden="true"
+    key={`${light.x}-${light.y}`}
+    className={`pointer-events-none absolute z-[3] block aspect-square w-[2.7%] -translate-x-1/2 -translate-y-1/2 rounded-[18%] transition-[background-color,box-shadow,transform] duration-75 [left:var(--track-x)] max-sm:[left:calc(var(--track-x)_+_var(--mobile-track-shift))] sm:[left:calc(var(--track-x)_+_var(--desktop-track-shift))] ${
+      winningLight === index ? 'animate-[pulse_0.18s_linear_infinite] scale-125 bg-yellow-200 shadow-[0_0_16px_6px_rgba(255,230,50,1)]'
+      : bonusResultKind && lit.includes(index) ? 'animate-[pulse_0.16s_linear_infinite] scale-125 bg-yellow-100 shadow-[0_0_18px_7px_rgba(255,235,70,1)]'
+      : active === index || lit.includes(index) ? 'scale-110 bg-red-500 shadow-[0_0_10px_3px_rgba(255,20,20,0.95)]'
+      : 'bg-transparent shadow-none'
+    }`}
+    style={{
+      '--mobile-track-shift': getMobileTrackShift(light), '--desktop-track-shift': getDesktopTrackShift(light),
+      '--track-x': getTrackColumnX(light.x), top: `${light.y}%`,
+      animationDelay: bonusResultKind === 'all-stars' && lit.includes(index) ? `${index % 2 ? .11 : 0}s` : undefined,
+    } as CSSProperties}
+  />)}</>
+})
+
 function SevenSegmentNumber({
   compact = false,
   digits,
@@ -2315,42 +2365,8 @@ function createTrackLights() {
   return lights
 }
 
-function chooseStandardTarget(bets: ReadonlyArray<number>, random = Math.random) {
-  const coveredOptions = bets.filter((bet) => bet > 0).length
-  const totalBet = bets.reduce((sum, bet) => sum + bet, 0)
-  const coveragePressure = coveredOptions / CHALLENGE_OPTION_COUNT
-  const stakePressure = Math.min(1, totalBet / 12)
-  const riskPressure = Math.min(1, coveragePressure * 0.6 + stakePressure * 0.4)
-  const wageredTargetScale = Math.max(
-    0.4,
-    1 - coveragePressure * 0.35 - stakePressure * 0.25,
-  )
-  const targets = LANDING_GROUPS.flatMap((group) =>
-    group.cells.map((cell) => {
-      const option = TRACK_LIGHTS[cell]?.option
-      const isSpecial = group.name === 'bomb' || group.name === 'ghost' ||
-        group.name === 'gold' || group.name === 'lucky'
-      const isWagered = !isSpecial && option !== null && option !== undefined &&
-        (bets[option] ?? 0) > 0
-      const lowMultiplierBoost = group.name === 'x2' || group.name === 'x3' || group.name === 'five'
-        ? 1 + riskPressure * 0.8
-        : 1
-      const highMultiplierReduction = group.name === 'ten' || group.name === 'twenty' || group.name === 'hundred'
-        ? 1 - riskPressure * 0.55
-        : 1
-      return {
-        cell,
-        weight: group.weight / group.cells.length * lowMultiplierBoost * highMultiplierReduction *
-          (isWagered ? wageredTargetScale : 1),
-      }
-    }),
-  )
-  let roll = random() * targets.reduce((sum, target) => sum + target.weight, 0)
-  for (const target of targets) {
-    if (roll < target.weight) return target.cell
-    roll -= target.weight
-  }
-  return targets.at(-1)?.cell ?? BAR_100_LIGHT_INDEX
+function chooseStandardTarget(bets:ReadonlyArray<number>,random=Math.random) {
+  return chooseJackpotRound([...bets],'normal',0,random).target
 }
 
 function getMobileTrackShift(light: { x: number; y: number }) {
@@ -2387,28 +2403,28 @@ function getDesktopTrackShift(light: { x: number; y: number }) {
 }
 
 function getCoinChallengeTitle(locale: Locale) {
-  if (locale === 'zh-TW') return '金幣娛樂遊戲'
+  if (locale === 'zh-TW') return '遊戲幣娛樂遊戲'
   if (locale === 'en') return 'Coin Entertainment Game'
   if (locale === 'ja') return 'コインエンターテインメントゲーム'
-  return '金币娱乐游戏'
+  return '游戏币娱乐游戏'
 }
 
 function getCoinChallengeDescription(locale: Locale) {
-  if (locale === 'zh-TW') return '金幣娛樂遊戲獨立遊戲介面。'
+  if (locale === 'zh-TW') return '遊戲幣娛樂遊戲獨立遊戲介面。'
   if (locale === 'en') return 'The dedicated Coin Entertainment Game screen.'
   if (locale === 'ja') return 'コインエンターテインメントゲームの専用画面です。'
-  return '金币娱乐游戏独立游戏界面。'
+  return '游戏币娱乐游戏独立游戏界面。'
 }
 
 function getCoinChallengeCopy(locale: Locale) {
   if (locale === 'zh-TW') {
     return {
-      addBet: (position: number) => `第 ${position} 個圖案增加 1 枚金幣`,
+      addBet: (position: number) => `第 ${position} 個圖案增加 1 枚遊戲幣`,
       collectPrize: '將中央獎金轉入獎池',
-      creditEmpty: 'CREDIT 不足，請先點擊頂部 CREDIT 投入金幣。',
-      insertCredit: '依目前段位從金幣箱投入一檔金幣',
+      creditEmpty: 'CREDIT 不足，請先點擊頂部 CREDIT 投入遊戲幣。',
+      insertCredit: '依目前段位從遊戲幣箱投入一檔遊戲幣',
       luckyResult: (payout: number) => `馬里奧幸運三連轉完成，共獲得 ${payout} 分`,
-      placeBet: '請先點擊下方圖案投入至少 1 枚金幣。',
+      placeBet: '請先點擊下方圖案投入至少 1 枚遊戲幣。',
       result: (position: number | null, payout: number, multiplier: number) =>
         position === null
           ? '停在未對應圖案，本次未中獎'
@@ -2422,7 +2438,7 @@ function getCoinChallengeCopy(locale: Locale) {
       small: '小',
       compare: '比大小',
       resetBet: '清空下注並退回 CREDIT',
-      walletEmpty: '金幣箱餘額不足，玩遊戲或看別人玩可以獲得金幣。',
+      walletEmpty: '遊戲幣箱餘額不足，玩遊戲或看別人玩可以獲得遊戲幣。',
     }
   }
   if (locale === 'en') {
@@ -2474,12 +2490,12 @@ function getCoinChallengeCopy(locale: Locale) {
     }
   }
   return {
-    addBet: (position: number) => `第 ${position} 个图案增加 1 个金币`,
+    addBet: (position: number) => `第 ${position} 个图案增加 1 个游戏币`,
     collectPrize: '将中央奖金转入奖池',
-    creditEmpty: 'CREDIT 不足，请先点击顶部 CREDIT 投入金币。',
-    insertCredit: '按当前段位从金币箱投入一档金币',
+    creditEmpty: 'CREDIT 不足，请先点击顶部 CREDIT 投入游戏币。',
+    insertCredit: '按当前段位从游戏币箱投入一档游戏币',
     luckyResult: (payout: number) => `马里奥幸运三连转完成，共获得 ${payout} 分`,
-    placeBet: '请先点击下方图案，至少投入 1 个金币。',
+    placeBet: '请先点击下方图案，至少投入 1 个游戏币。',
     result: (position: number | null, payout: number, multiplier: number) =>
       position === null
         ? '停在未对应图案，本次未中奖'
@@ -2493,7 +2509,7 @@ function getCoinChallengeCopy(locale: Locale) {
     small: '小',
     compare: '比大小',
     resetBet: '清空下注并退回 CREDIT',
-    walletEmpty: '金币箱余额不足，玩游戏或看别人玩可以获得金币。',
+    walletEmpty: '游戏币箱余额不足，玩游戏或看别人玩可以获得游戏币。',
   }
 }
 

@@ -1,31 +1,45 @@
 import postgres, { type Sql } from 'postgres'
+import { translatePostgresSql } from './postgres-sql.ts'
 
 type QueryRow = Record<string, unknown>
+export type DatabaseResult = { success: boolean; meta: { changes: number; last_row_id?: number }; results?: QueryRow[] }
 
 export type DatabaseStatement = {
   bind: (...values: unknown[]) => DatabaseStatement
   first: <T = QueryRow>() => Promise<T | null>
   all: <T = QueryRow>() => Promise<{ results: T[] }>
-  run: () => Promise<{ success: boolean; meta: { changes: number; last_row_id?: number } }>
+  run: () => Promise<DatabaseResult>
 }
 
 export type DatabaseLike = {
   prepare: (query: string) => DatabaseStatement
-  batch: (statements: DatabaseStatement[]) => Promise<Array<{ success: boolean; meta: { changes: number; last_row_id?: number } }>>
+  batch: (statements: DatabaseStatement[]) => Promise<DatabaseResult[]>
+  transaction?: <T>(operation: (db: DatabaseLike) => Promise<T>) => Promise<T>
 }
 
-export function postgresDatabase(connectionString: string): DatabaseLike {
+type ConnectionOptions = { hyperdrive?: boolean }
+
+export function postgresDatabase(connectionString: string, options: ConnectionOptions = {}): DatabaseLike {
   return {
+    async transaction<T>(operation: (db: DatabaseLike) => Promise<T>): Promise<T> {
+      const client = createClient(connectionString, options)
+      try {
+        return await client.begin(async tx => operation(transactionDatabase(tx))) as T
+      } finally { await client.end({ timeout: 1 }) }
+    },
     prepare(query) {
-      return createStatement(connectionString, query)
+      return createStatement(connectionString, query, [], options)
     },
     async batch(statements) {
-      const client = createClient(connectionString)
+      const client = createClient(connectionString, options)
       try {
         return await client.begin(async transaction => {
           const results = []
+          let previousChanges = 0
           for (const statement of statements as PostgresStatement[]) {
-            results.push(await statement.execute(transaction))
+            const result = await statement.execute(transaction, previousChanges)
+            results.push(result)
+            previousChanges = result.meta.changes
           }
           return results
         })
@@ -36,24 +50,44 @@ export function postgresDatabase(connectionString: string): DatabaseLike {
   }
 }
 
-type PostgresStatement = DatabaseStatement & {
-  execute: (sql: Sql) => Promise<{ success: boolean; meta: { changes: number; last_row_id?: number } }>
+function transactionDatabase(executor: Pick<Sql, 'unsafe'>): DatabaseLike {
+  return {
+    prepare(source) {
+      const make = (values: unknown[] = []): DatabaseStatement => ({
+        bind: (...next) => make(next),
+        first: async <T>() => ((await executeRows(executor, source, values))[0] as T) ?? null,
+        all: async <T>() => ({ results: await executeRows(executor, source, values) as unknown as T[] }),
+        run: async () => { const rows = await executeRows(executor, source, values); return { success: true, meta: { changes: Number(rows.count) || 0 } } },
+      })
+      return make()
+    },
+    batch: async statements => { const results = []; for (const statement of statements) results.push(await statement.run()); return results },
+  }
 }
 
-function createClient(connectionString: string) {
-  const throughHyperdrive = connectionString.includes('.hyperdrive.local')
-  return postgres(connectionString, {
+type PostgresStatement = DatabaseStatement & {
+  execute: (sql: Pick<Sql, 'unsafe'>, previousChanges?: number) => Promise<DatabaseResult>
+}
+
+export function postgresClientOptions(connectionString: string, options: ConnectionOptions = {}) {
+  const hostname = new URL(connectionString).hostname
+  const throughHyperdrive = options.hyperdrive || hostname.endsWith('.hyperdrive.local') || hostname.endsWith('.workers.alt')
+  return {
     max: 1,
     idle_timeout: 20,
     connect_timeout: 10,
     prepare: false,
     fetch_types: false,
     ...(throughHyperdrive ? {} : { ssl: 'require' as const }),
-  })
+  }
 }
 
-async function withClient<T>(connectionString: string, operation: (client: Sql) => Promise<T>) {
-  const client = createClient(connectionString)
+function createClient(connectionString: string, options: ConnectionOptions) {
+  return postgres(connectionString, postgresClientOptions(connectionString, options))
+}
+
+async function withClient<T>(connectionString: string, options: ConnectionOptions, operation: (client: Sql) => Promise<T>) {
+  const client = createClient(connectionString, options)
   try {
     return await operation(client)
   } finally {
@@ -61,40 +95,41 @@ async function withClient<T>(connectionString: string, operation: (client: Sql) 
   }
 }
 
-function createStatement(connectionString: string, source: string, values: unknown[] = []): PostgresStatement {
+function createStatement(connectionString: string, source: string, values: unknown[] = [], options: ConnectionOptions = {}): PostgresStatement {
   const statement: PostgresStatement = {
     bind(...nextValues) {
-      return createStatement(connectionString, source, nextValues)
+      return createStatement(connectionString, source, nextValues, options)
     },
     async first<T>() {
-      const rows = await withClient(connectionString, client => executeRows(client, source, values))
+      const rows = await withClient(connectionString, options, client => executeRows(client, source, values))
       return (rows[0] as T | undefined) ?? null
     },
     async all<T>() {
-      const rows = await withClient(connectionString, client => executeRows(client, source, values))
-      return { results: rows as T[] }
+      const rows = await withClient(connectionString, options, client => executeRows(client, source, values))
+      return { results: rows as unknown as T[] }
     },
     async run() {
-      return withClient(connectionString, client => statement.execute(client))
+      return withClient(connectionString, options, client => statement.execute(client))
     },
-    async execute(executor) {
-      const rows = await executeRows(executor, source, values)
+    async execute(executor, previousChanges = 0) {
+      const rows = await executeRows(executor, source, values, previousChanges)
       return {
         success: true,
         meta: {
-          changes: rows.count,
+          changes: Number(rows.count) || 0,
           ...(typeof rows[0]?.id === 'number' ? { last_row_id: rows[0].id } : {}),
         },
+        ...(rows.length ? { results: rows as unknown as QueryRow[] } : {}),
       }
     },
   }
   return statement
 }
 
-async function executeRows(sql: Sql, source: string, values: unknown[]) {
-  const query = translateSql(source)
+async function executeRows(sql: Pick<Sql, 'unsafe'>, source: string, values: unknown[], previousChanges = 0) {
+  const query = translatePostgresSql(source, previousChanges)
   try {
-    const rows = await sql.unsafe(query, values.map(normalizeParameter))
+    const rows = await sql.unsafe(query, values.map(normalizeParameter) as Parameters<Sql['unsafe']>[1])
     for (const row of rows) normalizeRow(row as QueryRow)
     return rows
   } catch (error) {
@@ -105,26 +140,6 @@ async function executeRows(sql: Sql, source: string, values: unknown[]) {
     })
     throw error
   }
-}
-
-function translateSql(source: string) {
-  let query = source.trim().replace(/;\s*$/, '')
-  if (/^insert\s+into\s+member_number_sequence\s+default\s+values$/i.test(query)) {
-    return `SELECT nextval('member_number_sequence')::integer AS id`
-  }
-  const ignoreConflict = /^insert\s+or\s+ignore\s+/i.test(query)
-  query = query
-    .replace(/^insert\s+or\s+ignore\s+/i, 'INSERT ')
-    .replace(/datetime\('now',\s*'-30 minutes'\)/gi, "CURRENT_TIMESTAMP - INTERVAL '30 minutes'")
-    .replace(/datetime\('now',\s*'-15 minutes'\)/gi, "CURRENT_TIMESTAMP - INTERVAL '15 minutes'")
-    .replace(/datetime\('now',\s*'-1 year'\)/gi, "CURRENT_TIMESTAMP - INTERVAL '1 year'")
-    .replace(/date\('now'\)/gi, 'CURRENT_DATE')
-    .replace(/MAX\(score,\s*excluded\.score\)/gi, 'GREATEST(score, excluded.score)')
-
-  let parameter = 0
-  query = query.replace(/\?/g, () => `$${++parameter}`)
-  if (ignoreConflict && !/\bon\s+conflict\b/i.test(query)) query += ' ON CONFLICT DO NOTHING'
-  return query
 }
 
 function normalizeParameter(value: unknown) {

@@ -1,0 +1,14 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {DatabaseSync} from 'node:sqlite'
+import {depositSdmg641Coins} from './sdmg641-wallet.server.ts'
+import type {DatabaseLike,DatabaseStatement} from './postgres-d1.server.ts'
+function setup(balance=138){
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec(`CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER);INSERT INTO members VALUES('member',${balance});CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key));CREATE TABLE arcade_verified_settlements(id TEXT PRIMARY KEY,member_id TEXT,game TEXT,amount INTEGER,redeemed INTEGER DEFAULT 0);`)
+ function prepare(sql:string,args:unknown[]=[]):DatabaseStatement{return {bind:(...values)=>prepare(sql,values),first:async<T>()=>(sqlite.prepare(sql).get(...args as never[]) as T)??null,all:async<T>()=>({results:sqlite.prepare(sql).all(...args as never[]) as T[]}),run:async()=>({success:true,meta:{changes:Number(sqlite.prepare(sql).run(...args as never[]).changes)}})}}
+ let tail:Promise<unknown>=Promise.resolve();const db:DatabaseLike={prepare,batch:async statements=>Promise.all(statements.map(s=>s.run())),transaction:operation=>{const result=tail.then(async()=>{sqlite.exec('BEGIN');try{const value=await operation(db);sqlite.exec('COMMIT');return value}catch(error){sqlite.exec('ROLLBACK');throw error}});tail=result.catch(()=>{});return result}}
+ return {db,sqlite,balance:()=>Number(sqlite.prepare('SELECT coin_balance FROM members').get()!.coin_balance)}
+}
+const member={id:'member',displayName:'测试会员'}
+test('fixed ten coin purchase is atomic and idempotent',async()=>{const s=setup(20),id=crypto.randomUUID();await Promise.all(Array.from({length:5},()=>depositSdmg641Coins(s.db,member,id)));assert.equal(s.balance(),10);await depositSdmg641Coins(s.db,member,crypto.randomUUID());assert.equal(s.balance(),0);await assert.rejects(depositSdmg641Coins(s.db,member,crypto.randomUUID()));assert.equal(s.balance(),0);s.sqlite.close()});
+test('balance below ten is not partially charged',async()=>{for(const amount of [0,1,9]){const s=setup(amount);await assert.rejects(depositSdmg641Coins(s.db,member,crypto.randomUUID()));assert.equal(s.balance(),amount);s.sqlite.close()}});

@@ -1,4 +1,5 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { useMemberGameplayRunning } from '#/components/member-playtime-tracker'
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 
@@ -147,6 +148,7 @@ function CoinChallengePage() {
   const [specialCellEffect, setSpecialCellEffect] = useState<'lucky' | 'penalty' | 'jackpot' | null>(null)
   const [shouldResetAllBets, setShouldResetAllBets] = useState(false)
   const [isSpinning, setIsSpinning] = useState(false)
+  useMemberGameplayRunning(isSpinning)
   const [, setRoundWin] = useState(0)
   const [collectibleWin, setCollectibleWin] = useState(0)
   const [compareMode, setCompareMode] = useState(false)
@@ -2189,7 +2191,7 @@ function getCoinChallengeTitle(locale: Locale) {
 }
 
 function getCoinChallengeDescription(locale: Locale) {
-  if (locale === 'zh-TW') return '金幣娛樂遊戲獨立遊戲介面。'
+  if (locale === 'zh-TW') return '遊戲幣娛樂遊戲獨立遊戲介面。'
   if (locale === 'en') return 'The dedicated Coin Entertainment Game screen.'
   if (locale === 'ja') return 'コインエンターテインメントゲームの専用画面です。'
   return '幸运大满贯独立游戏界面。'
@@ -2198,12 +2200,12 @@ function getCoinChallengeDescription(locale: Locale) {
 function getCoinChallengeCopy(locale: Locale) {
   if (locale === 'zh-TW') {
     return {
-      addBet: (position: number) => `第 ${position} 個圖案增加 1 枚金幣`,
+      addBet: (position: number) => `第 ${position} 個圖案增加 1 枚遊戲幣`,
       collectPrize: '將中央獎金轉入獎池',
-      creditEmpty: 'CREDIT 不足，請先點擊頂部 CREDIT 投入金幣。',
-      insertCredit: '依目前段位從金幣箱投入一檔金幣',
+      creditEmpty: 'CREDIT 不足，請先點擊頂部 CREDIT 投入遊戲幣。',
+      insertCredit: '依目前段位從遊戲幣箱投入一檔遊戲幣',
       luckyResult: (payout: number) => `馬里奧幸運三連轉完成，共獲得 ${payout} 分`,
-      placeBet: '請先點擊下方圖案投入至少 1 枚金幣。',
+      placeBet: '請先點擊下方圖案投入至少 1 枚遊戲幣。',
       result: (position: number | null, payout: number, multiplier: number) =>
         position === null
           ? '停在未對應圖案，本次未中獎'
@@ -2217,7 +2219,7 @@ function getCoinChallengeCopy(locale: Locale) {
       small: '小',
       compare: '比大小',
       resetBet: '清空下注並退回 CREDIT',
-      walletEmpty: '金幣箱餘額不足，玩遊戲或看別人玩可以獲得金幣。',
+      walletEmpty: '遊戲幣箱餘額不足，玩遊戲或看別人玩可以獲得遊戲幣。',
     }
   }
   if (locale === 'en') {
@@ -2269,12 +2271,12 @@ function getCoinChallengeCopy(locale: Locale) {
     }
   }
   return {
-    addBet: (position: number) => `第 ${position} 个图案增加 1 个金币`,
+    addBet: (position: number) => `第 ${position} 个图案增加 1 个游戏币`,
     collectPrize: '将中央奖金转入奖池',
-    creditEmpty: 'CREDIT 不足，请先点击顶部 CREDIT 投入金币。',
-    insertCredit: '按当前段位从金币箱投入一档金币',
+    creditEmpty: 'CREDIT 不足，请先点击顶部 CREDIT 投入游戏币。',
+    insertCredit: '按当前段位从游戏币箱投入一档游戏币',
     luckyResult: (payout: number) => `马里奥幸运三连转完成，共获得 ${payout} 分`,
-    placeBet: '请先点击下方图案，至少投入 1 个金币。',
+    placeBet: '请先点击下方图案，至少投入 1 个游戏币。',
     result: (position: number | null, payout: number, multiplier: number) =>
       position === null
         ? '停在未对应图案，本次未中奖'
@@ -2288,7 +2290,7 @@ function getCoinChallengeCopy(locale: Locale) {
     small: '小',
     compare: '比大小',
     resetBet: '清空下注并退回 CREDIT',
-    walletEmpty: '金币箱余额不足，玩游戏或看别人玩可以获得金币。',
+    walletEmpty: '游戏币箱余额不足，玩游戏或看别人玩可以获得游戏币。',
   }
 }
 

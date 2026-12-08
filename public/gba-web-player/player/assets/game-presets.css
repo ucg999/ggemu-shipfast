@@ -1,0 +1,8 @@
+.game-source-update{display:block;margin-top:8px;font-size:11px;opacity:.65}
+.rhythm-fixed-cheats,.dream-fixed-cheats{margin:12px 0;padding:12px;border:1px solid #96969c;border-radius:12px}
+.rhythm-fixed-cheats summary,.dream-fixed-cheats summary{font-weight:600;cursor:pointer}
+.rhythm-fixed-cheats>label,.dream-fixed-cheats li>label{display:flex;align-items:flex-start;gap:10px;margin-top:14px}
+.rhythm-fixed-cheats strong,.rhythm-fixed-cheats small{display:block}
+.rhythm-fixed-cheats small,.rhythm-fixed-cheats p,.dream-fixed-cheats p{font-size:12px;line-height:1.6;margin-top:6px}
+.rhythm-fixed-cheats input,.dream-fixed-cheats input{flex-shrink:0;margin-top:4px;width:16px;height:16px}
+.dream-fixed-cheats ul{list-style:none;margin:0;padding:0}

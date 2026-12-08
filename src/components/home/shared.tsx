@@ -11,9 +11,9 @@ import { formatCopy, getHomeFaqs, getI18n } from '#/lib/i18n'
 import type { GamesSectionProps, HomeCopy, SearchFormProps } from './types'
 import { getPlatformLabel } from '#/lib/platform-label'
 import { setDailyGameCoinMultiplier } from '#/lib/coin-wallet'
-import { getOriginalGamesTitle } from '#/lib/original-games'
 import { CardScrollRow } from './card-scroll-row'
 import { CoinFruitCard } from '#/components/coin-fruit-card'
+import { PokeArenaCard } from '#/components/poke-arena-card'
 import { RedBlueArenaCard } from '#/components/red-blue-arena-card'
 import { useMemberSession } from '#/lib/member-client'
 import { markWantedFeaturedGame } from '#/components/wanted-playtime-tracker'
@@ -89,7 +89,7 @@ export function HomeMostPlayedGamesSection({
   streakDays?: number
   wantedTimeMultiplier?: number
 }) {
-  const items = games.slice(0, mobile ? 4 : 6)
+  const items = games.slice(0, mobile ? 3 : 5)
   const [activeMobileVideo, setActiveMobileVideo] = useState(0)
   const t = getI18n(lang).home
   const member = useMemberSession()
@@ -134,6 +134,17 @@ export function HomeMostPlayedGamesSection({
           ) : null}
         </div>
         <div className={mobile ? 'mt-1 grid grid-cols-2 gap-2' : 'mt-1 grid grid-cols-6 gap-2'}>
+          {mobile ? (
+            <button
+              type="button"
+              className="flex aspect-[4/3] min-w-0 flex-col items-center justify-center gap-2 rounded-md border border-indigo-300/40 bg-indigo-950 text-white disabled:opacity-60"
+              onClick={onRandomGame}
+              disabled={isRandomGameLoading}
+            >
+              <i aria-hidden="true" className="ri-shuffle-line text-3xl" />
+              <span className="text-sm font-bold">{t.randomGame}</span>
+            </button>
+          ) : <PokeArenaCard lang={lang} home />}
           {items.map((game, index) => {
             const gameId = game.url_slug || game._id || ''
             const multiplier = member ? getDailyCoinMultiplier(items, index) : 1
@@ -405,7 +416,6 @@ export function SearchForm({
               <li><Link params={{ locale: lang }} search={{ region: undefined }} to="/$locale/deals">{getI18n(lang).layout.gameDeals}</Link></li>
               <li><Link params={{ locale: lang }} search={{}} to="/$locale/play-my-rom">{t.superEmulator}</Link></li>
               <li><Link params={{ locale: lang }} to="/$locale/blog">{getI18n(lang).layout.blog}</Link></li>
-              <li><Link params={{ locale: lang }} to="/$locale/original-games">{getOriginalGamesTitle(lang)}</Link></li>
             </ul>
             {explorePanel === 'games' ? <ul className="menu w-52 shrink-0 border-l border-black/10 p-2">
               <li><Link params={{ locale: lang }} search={{ page: 1 }} to="/$locale/all-games">{getI18n(lang).layout.allGames}</Link></li>
@@ -472,10 +482,10 @@ export function SearchForm({
 }
 
 function getCoinModeCopy(lang: Locale) {
-  if (lang === 'zh-TW') return { mode: '金幣模式', tooltip: '使用金幣遊玩專屬遊戲' }
-  if (lang === 'en') return { mode: 'Coin Mode', tooltip: 'Play exclusive games with coins' }
-  if (lang === 'ja') return { mode: 'コインモード', tooltip: 'コインで限定ゲームを遊ぶ' }
-  return { mode: '金币模式', tooltip: '使用金币游玩专属游戏' }
+  if (lang === 'zh-TW') return { mode: '段位遊戲', tooltip: '依累計遊玩時間解鎖段位遊戲' }
+  if (lang === 'en') return { mode: 'Rank Games', tooltip: 'Unlock rank games with lifetime playtime' }
+  if (lang === 'ja') return { mode: 'ランクゲーム', tooltip: '累計プレイ時間でランクゲームを解放' }
+  return { mode: '段位游戏', tooltip: '按累计游玩时长解锁段位游戏' }
 }
 
 

@@ -1,0 +1,57 @@
+/* Raiden portrait display. Shared controls, dialogs and save UI retain the current arcade style. */
+body .console-shell{display:block;max-width:720px;padding:0;}
+body .console-shell .screen-frame{position:absolute;left:50%;top:0;max-width:none;transform:translateX(-50%);margin:0;border:0;}
+body .console-shell .screen-ratio{height:0;padding-top:133.333333%;}
+body .console-shell .controls{position:absolute;left:0;right:0;bottom:70px;top:auto;width:100%;height:250px;pointer-events:none;background:transparent;}
+body .console-shell .controls button,body .console-shell .dpad{pointer-events:auto;}
+body .console-shell .dpad{top:63px;left:8px;transform:none;}
+body .console-shell .action-buttons{top:48px;right:8px;transform:none;}
+body .console-shell .system-buttons{top:18px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);margin:0;}
+body .console-shell .function-bar{position:absolute;left:50%;bottom:12px;top:auto;max-width:96%;width:460px;margin:0;transform:translateX(-50%);height:42px;}
+
+body .console-shell .action span{text-shadow:none;}
+body.raiden-wide .console-shell{max-width:1440px;}
+body.raiden-wide .console-shell .controls{top:0;bottom:0;height:100%;}
+body.raiden-wide .console-shell .dpad{left:12px;top:50%;transform:translateY(-50%);}
+body.raiden-wide .console-shell .action-buttons{right:12px;top:50%;margin-top:-24px;transform:translateY(-50%);}
+body.raiden-wide .console-shell .system-buttons{top:auto;bottom:28px;left:auto;right:18px;transform:none;}
+body.raiden-wide .console-shell .function-bar{width:340px;max-width:45%;height:36px;bottom:8px;}
+body.raiden-wide .console-shell .function-bar button{font-size:12px;padding:0 5px;}
+
+/* The screen frame is a transform stacking context. Raise it above the
+   visible console canvas until the real welcome button is activated. */
+body.raiden-welcoming .console-shell .screen-frame{z-index:6;}
+.raiden-companion-banner{position:fixed;z-index:45;top:20px;top:calc(20px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));left:50%;transform:translateX(-50%);width:310px;max-width:calc(100% - 28px);display:flex;align-items:center;padding:9px 12px;border:1px solid rgba(236,212,159,.35);border-radius:14px;background:rgba(20,23,30,.95);box-shadow:0 5px 18px rgba(0,0,0,.22);color:#f5e2b9;pointer-events:none;}
+.raiden-companion-banner[hidden]{display:none;}
+.companion-avatar{display:block;flex:0 0 42px;width:42px;height:42px;margin-right:10px;overflow:hidden;border-radius:50%;}
+.companion-avatar svg{display:block;width:100%;height:100%;}
+.companion-banner-copy{display:flex;flex:1;min-width:0;flex-direction:column;}
+.companion-banner-copy strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;font-weight:600;}
+.companion-banner-state{margin-top:4px;color:#bfc7d4;font-size:11px;}
+.raiden-companion-banner[data-phase="connecting"] .companion-avatar{animation:companion-connecting 1s ease-in-out infinite;}
+@keyframes companion-connecting{0%,100%{opacity:.55}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.raiden-companion-banner[data-phase="connecting"] .companion-avatar{animation:none;}}
+@media(max-height:500px){.raiden-companion-banner{top:8px;padding:6px 10px;}.companion-avatar{width:34px;height:34px;flex-basis:34px;}}
+.raiden-avatar-dialog{position:fixed;z-index:140;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.58);}
+.raiden-avatar-dialog[hidden]{display:none;}
+.raiden-avatar-dialog section{box-sizing:border-box;width:310px;max-width:100%;max-height:90vh;overflow:auto;padding:18px;border:1px solid #b8a17b;border-radius:16px;background:#24262b;color:#f0dfbb;text-align:center;}
+.raiden-avatar-dialog h2{margin:0 0 14px;font-size:18px;}
+.raiden-avatar-dialog canvas{display:block;width:112px;height:112px;margin:0 auto 12px;border-radius:50%;}
+.raiden-avatar-dialog button{box-sizing:border-box;width:100%;min-height:36px;margin-top:8px;border:1px solid #817761;border-radius:9px;background:#35383f;color:#f0dfbb;font-size:13px;}
+.avatar-picker-status{min-height:18px;margin:7px 0;font-size:12px;}
+.avatar-picker-note{margin:12px 0 5px;color:#afb3bc;font-size:11px;}
+.avatar-picker-actions{display:flex;}.avatar-picker-actions button{width:50%;}.avatar-picker-actions button+button{margin-left:8px;background:#66563b;}
+/* Raiden's layout script already sets the top edge; inherited tablet GBA
+   centering must not subtract half the frame height a second time. */
+body:not(.manual-landscape) .console-shell .screen-frame,
+body.manual-landscape .console-shell .screen-frame{transform:translateX(-50%);}
+
+body .console-shell .screen-frame{background:#000;}
+
+/* Identity names occupy the top black band, clear of native score digits. */
+body .console-shell .screen-top-band{height:24px;}
+
+.join-mode-tag{display:inline-block;vertical-align:middle;margin-left:6px;padding:3px 6px;border-radius:5px;background:rgba(120,120,130,.15);color:inherit;font-size:10px;font-weight:400;}
+.raiden-companion-banner{animation:companion-arrival .22s ease-out;}
+@keyframes companion-arrival{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
+@media(prefers-reduced-motion:reduce){.raiden-companion-banner{animation:none;}}

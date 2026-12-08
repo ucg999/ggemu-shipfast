@@ -1,0 +1,1 @@
+window.KOF97_CLASSIC_SEED={"bytes":218543,"sha256":"6edd26f4f88bde0c57dae9c83d737c054ac60060de8d9d1c2bd67eb0f5fbf521"};

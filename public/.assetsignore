@@ -1,0 +1,5 @@
+wrangler.json
+.dev.vars
+/arcade-mahjong/mame-test/wlcc-green.wasm
+/arcade-mahjong/mame-test/wlcc-soft.wasm
+/arcade-mahjong/mame-test/wlcc.wasm

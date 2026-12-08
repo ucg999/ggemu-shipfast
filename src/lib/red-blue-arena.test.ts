@@ -1,7 +1,33 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { ARENA_MAX_HEALTH, applyArenaShield, arenaPayout, arenaResult, arenaWeaponDamage, healArenaHealth, weaponCollisionDamage } from './red-blue-arena.ts'
+import { ARENA_MAX_HEALTH, advanceArenaCollisionClock, arenaAcceleratedSpeed, arenaPhysicsStep, applyArenaShield, arenaPayout, arenaResult, arenaWeaponDamage, healArenaHealth, weaponCollisionDamage } from './red-blue-arena.ts'
+
+test('no-contact acceleration repeats every three seconds and retains partial time', () => {
+  assert.deepEqual(advanceArenaCollisionClock(0, 2.99, false), { seconds: 2.99, levels: 0 })
+  assert.deepEqual(advanceArenaCollisionClock(2.99, .01, false), { seconds: 0, levels: 1 })
+  assert.deepEqual(advanceArenaCollisionClock(0, 9.5, false), { seconds: .5, levels: 3 })
+  let seconds = 0; let levels = 0
+  for (let frame = 0; frame < 540; frame++) {
+    const clock = advanceArenaCollisionClock(seconds, 1 / 60, false)
+    seconds = clock.seconds; levels += clock.levels
+  }
+  assert.equal(levels, 3)
+})
+
+test('ball contact resets the interval, including contact at the speed-up boundary', () => {
+  assert.deepEqual(advanceArenaCollisionClock(2.99, .02, true), { seconds: 0, levels: 0 })
+  assert.equal(advanceArenaCollisionClock(0, 2.9, false).levels, 0)
+  assert.equal(advanceArenaCollisionClock(2.9, .1, false).levels, 1)
+})
+
+test('physics steps shorten with speed to keep movement below the ball radius', () => {
+  const ball = { active: true, health: 10, vx: 20, vy: 0, radius: .047 }
+  const step = arenaPhysicsStep([ball], .025)
+  assert.ok(step * ball.vx < ball.radius / 2)
+  assert.equal(arenaPhysicsStep([{ ...ball, active: false }], .025), .025)
+  assert.equal(arenaPhysicsStep([{ ...ball, vx: 0 }], .025), .025)
+})
 
 test('winning bet returns the stake and an equal profit', () => {
   assert.equal(arenaPayout('red', 'red', 50), 100)
@@ -43,4 +69,11 @@ test('food heals exactly one heart and can exceed starting health', () => {
 test('shield blocks one hit and is then consumed', () => {
   assert.deepEqual(applyArenaShield(2, true), { damage: 0, shield: false })
   assert.deepEqual(applyArenaShield(2, false), { damage: 2, shield: false })
+})
+
+test('repeated acceleration never exceeds the current speed ceiling', () => {
+  assert.equal(arenaAcceleratedSpeed(.88, 1, .44, 1.32), 1.32)
+  assert.equal(arenaAcceleratedSpeed(1.3, 1, .44, 1.32), 1.32)
+  assert.equal(arenaAcceleratedSpeed(1.32, 20, .44, 1.32), 1.32)
+  assert.equal(arenaAcceleratedSpeed(2.5, 1, .44, 2.64), 2.64)
 })

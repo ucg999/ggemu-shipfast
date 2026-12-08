@@ -1,4 +1,4 @@
-import { Outlet, createFileRoute, redirect, useRouterState } from '@tanstack/react-router'
+import { Outlet, createFileRoute, notFound, redirect, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { CoinRewardPopup, FloatingHomeCoin, FlyingCollectedCoin } from '#/components/home/coin-rewards'
 import { normalizeLocale } from '#/lib/i18n'
@@ -98,6 +98,7 @@ export const Route = createFileRoute('/$locale')({
         }
       : undefined,
   beforeLoad: ({ location, params }) => {
+    if (!['zh-CN', 'zh-TW', 'en', 'ja'].includes(params.locale)) throw notFound()
     if (!location.searchStr || location.pathname !== `/${params.locale}`) {
       return undefined as never
     }

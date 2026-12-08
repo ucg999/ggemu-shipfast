@@ -1,0 +1,41 @@
+/* Website-only layouts; the verified minitool source remains unchanged. */
+.web-tools{position:fixed;z-index:90;top:12px;right:16px;display:flex;gap:8px}
+.web-tools a,.web-tools button{padding:9px 14px;border:1px solid #69758b;border-radius:8px;background:#152033;color:#fff;text-decoration:none;cursor:pointer;font-size:14px}
+.web-keyboard-help{display:none}
+.web-key-label{display:none;position:fixed;z-index:9;min-width:34px;height:22px;padding:1px 5px;border:1px solid #8290a6;border-radius:5px;background:#14243d;color:#fff;font:600 12px Arial,sans-serif;cursor:pointer;touch-action:manipulation}
+body.web-desktop .web-key-label{display:block}
+body.web-desktop .console-shell .dpad{left:44px}
+.mid-join-overlay{position:absolute;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:#080b0f;color:#f0dfb5;font-size:16px;text-align:center}.mid-join-overlay[hidden]{display:none!important}body.mid-joining .console-shell .screen-frame{z-index:6!important}body.mid-joining .picture-enhancement-screen,body.mid-joining .web-filter-mask{display:none!important}
+.web-menu-tools{display:flex;flex-direction:column;gap:10px}.web-menu-tools a,.web-menu-tools button{display:block;width:100%;padding:12px;border:1px solid #7a8ba7;border-radius:8px;text-align:center;text-decoration:none;background:#26364e;color:#fff}
+[data-action="record"]{display:none!important}
+#screen,#main-canvas{filter:var(--web-game-filter,none)}
+.web-game-filter-layer{position:absolute;z-index:5;pointer-events:none;overflow:hidden}
+.picture-enhancement-screen,.web-filter-mask{position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;image-rendering:auto}.picture-enhancement-screen[hidden],.web-filter-mask[hidden]{display:none}
+.picture-filter-options[hidden],.picture-enhancement-screen[hidden],.web-filter-mask[hidden]{display:none!important}
+body.raiden-welcoming .web-game-filter-layer,body.karatblz-welcoming .web-game-filter-layer,.console-shell:has(.welcome-screen:not([hidden])) .web-game-filter-layer{display:none}
+body.web-desktop .controls{display:block!important}
+.web-settings-overlay,.web-rank-overlay{position:fixed;inset:0;z-index:400;background:#000b;display:flex;align-items:center;justify-content:center;padding:12px;touch-action:auto}
+.web-settings-overlay section,.web-rank-panel{width:min(620px,96vw);max-height:90vh;overflow:auto;background:#142139;color:#eef4ff;padding:20px;border:1px solid #60718d;border-radius:16px;touch-action:pan-y}
+.web-settings-overlay button,.web-settings-overlay select,.web-rank-panel button{background:#293e60;color:white;border:1px solid #7a8ba7;border-radius:7px;padding:9px;margin:4px;cursor:pointer}
+.web-map-row{display:grid;grid-template-columns:44px 1fr 1fr;align-items:center;gap:5px}.web-map-row button{font-size:13px}
+.web-control-settings{position:absolute;top:238px;z-index:8;width:100px;height:23px;padding:2px 8px;border:1px solid #6e7483;border-radius:7px;background:#e6e7eb;color:#353b47;font-size:12px;pointer-events:auto!important}.web-settings-direction{left:35px}.web-settings-actions{right:35px}
+body.web-desktop .web-control-settings{top:calc(50% + 105px)}
+.web-auto-fire{position:absolute;z-index:8;width:48px;height:23px;padding:0;border:1px solid #6e7483;border-radius:8px;background:#e6e7eb;color:#353b47;font-size:11px;pointer-events:auto!important}.web-auto-fire[aria-pressed="true"]{background:#db9b24;color:#171717}
+.web-configuring .controls [data-key],.web-configuring .dpad{outline:2px dashed #d69c24;outline-offset:4px;cursor:crosshair}
+.web-filter-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.web-filter-options button{padding:10px 2px!important;min-width:0!important;font-size:13px!important}.web-filter-options button[aria-pressed="true"]{background:#b79852!important;color:#12151b!important}
+.web-rank-panel li{display:grid;grid-template-columns:25px 1fr auto;gap:12px;padding:12px 0;border-bottom:1px solid #ffffff20}.web-rank-panel ol{padding:0;list-style:none}
+@media(max-width:999px),(pointer:coarse){.web-tools button:last-child{display:inline-block}.web-settings-overlay section{padding:12px}.web-map-row button{padding:8px 3px;margin:2px}}
+body.web-desktop{background:#0b1020}
+body.web-desktop .console-shell{width:100vw!important;max-width:none!important;height:100vh!important;height:100dvh!important;transform:none!important;background:linear-gradient(135deg,#172238,#080d19);color:#eee}
+body.web-desktop .screen-frame{top:48px!important;border-radius:8px;box-shadow:0 0 32px #0008}
+body.web-desktop .screen-bottom-band{background:#101724;color:#ddd}
+body.web-desktop .function-bar{width:560px!important;max-width:80%!important;bottom:18px!important;height:48px!important;z-index:8;opacity:1!important;background:#101b2d!important;transform:translateX(-50%)!important}
+body.web-desktop .function-bar button{color:#fff!important;background:#263b59!important;font-size:16px!important;font-weight:600!important;line-height:1.2!important;opacity:1!important;text-shadow:none!important;border:1px solid #6d829f!important;padding:0 12px!important}
+body.web-desktop .function-bar button:hover{background:#38577e!important}
+body.web-desktop .web-keyboard-help{display:none}
+@media(max-width:999px),(pointer:coarse){.web-tools{top:6px;right:6px}.web-tools a,.web-tools button{font-size:11px;padding:5px 7px}.web-tools button{display:none}}
+
+/* Disable browser magnification while keeping dialog scrolling available. */
+button,a{touch-action:manipulation}
+.web-auto-fire{touch-action:none;min-height:28px}
+@media(max-width:999px) and (orientation:portrait){html:not([data-arcade-game]) .console-shell .controls{bottom:54px;height:230px}html:not([data-arcade-game]) .console-shell .dpad{top:48px}html:not([data-arcade-game]) .console-shell .action-buttons{top:38px}html:not([data-arcade-game]) .console-shell .system-buttons{top:8px}}

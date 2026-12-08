@@ -7,6 +7,27 @@ export const ARENA_MIN_BET = 1
 export const ARENA_MAX_BET = 100
 export const ARENA_BET_OPTIONS = [1, 10, 50, 100] as const
 
+export function advanceArenaCollisionClock(seconds: number, dt: number, collided: boolean) {
+  if (collided) return { seconds: 0, levels: 0 }
+  const elapsed = seconds + Math.max(0, dt)
+  const levels = Math.floor((elapsed + 1e-9) / 3)
+  return { seconds: Math.max(0, elapsed - levels * 3), levels }
+}
+
+export function arenaAcceleratedSpeed(speed: number, levels: number, increment: number, maximum: number) {
+  return Math.min(maximum, speed + levels * increment)
+}
+
+export function arenaPhysicsStep(fighters: { active: boolean; health: number; vx: number; vy: number; radius: number }[], remaining: number) {
+  let step = remaining
+  for (const fighter of fighters) {
+    if (!fighter.active || fighter.health <= 0) continue
+    const speed = Math.hypot(fighter.vx, fighter.vy)
+    if (speed > 0) step = Math.min(step, fighter.radius * .4 / speed)
+  }
+  return step
+}
+
 export function arenaPayout(betSide: ArenaSide, result: ArenaResult, stake: number, profitMultiplier = 1) {
   const safeStake = Math.max(0, Math.floor(stake))
   if (result === 'draw') return safeStake

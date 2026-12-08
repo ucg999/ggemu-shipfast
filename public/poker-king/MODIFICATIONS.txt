@@ -1,0 +1,6 @@
+Modified deck: four suit colors and ivory card stock, derived from SVG-cards.
+Hearts #c82638; Spades #17191c; Diamonds #df740d; Clubs #145340.
+Original authors and LGPL-2.1 license retained in AUTHORS and LICENSE.
+Editable upstream source: source.svg; modified individual sources: four-color/*.svg.
+Modern layout: larger sans-serif corners, vector pips, framed courts, custom joker and navy geometric card back. Editable modified sources: modern/*.svg.
+Classic variant: serif ranks, wider traditional court art, fine curved rules and burgundy card back. Sources: classic/*.svg.

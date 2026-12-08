@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+    <meta name="theme-color" content="#d6d6d8" />
+    <title>马力欧卡丁车 Advance - 纯 JS GBA</title>
+    <link rel="stylesheet" href="./assets/style.css" />
+    <style>
+      /* 扩大十字键透明触控区，保持可见按键尺寸与原位置不变。 */
+      .dpad {
+        top: 64px;
+        left: 1px;
+        width: 166px;
+        height: 166px;
+        padding: 14px;
+        grid-template: repeat(3, 46px) / repeat(3, 46px);
+      }
+    </style>
+    <link rel="stylesheet" href="./assets/minitool-fixes.css?v=clear-controls1" />
+  </head>
+  <body>
+    <main class="console-shell">
+      <section class="screen-frame" aria-label="GBA 游戏画面">
+        <div class="screen-top-band" aria-hidden="true"></div>
+        <div class="screen-ratio"><canvas id="screen" width="240" height="160"></canvas><img class="gb-video-mask" src="./assets/gb-mask.png" alt="" aria-hidden="true"><canvas id="crt-video-mask" width="0" height="0" aria-hidden="true" hidden></canvas></div>
+        <div class="screen-bottom-band">
+          <button class="orientation-toggle" data-action="haptic" aria-pressed="true">振动开</button>
+          <button class="orientation-toggle" data-action="orientation">横屏</button>
+          <button class="orientation-toggle" data-action="sound" aria-pressed="true">声音开</button>
+          <button class="orientation-toggle" data-action="shell-color">变色</button>
+        </div>
+        <div id="loading-tip">正在准备纯 JavaScript GBA 核心……</div>
+      </section>
+      <section class="controls" aria-label="GBA 虚拟按键">
+        <div class="dpad" aria-label="方向键">
+          <span class="diagonal-mark diagonal-ul" aria-hidden="true"></span>
+          <span class="diagonal-mark diagonal-ur" aria-hidden="true"></span>
+          <span class="diagonal-mark diagonal-dl" aria-hidden="true"></span>
+          <span class="diagonal-mark diagonal-dr" aria-hidden="true"></span>
+          <button class="direction up" data-key="6" aria-label="上"></button>
+          <button class="direction left" data-key="5" aria-label="左"></button>
+          <i></i>
+          <button class="direction right" data-key="4" aria-label="右"></button>
+          <button class="direction down" data-key="7" aria-label="下"></button>
+        </div>
+        <div class="action-buttons">
+          <button class="action l" data-key="9"><span>L</span></button>
+          <button class="action b" data-key="1"><span>B</span></button>
+          <button class="action a" data-key="0"><span>A</span></button>
+          <button class="action r" data-key="8"><span>R</span></button>
+        </div>
+        <div class="system-buttons">
+          <button data-key="2"><span>SELECT</span></button>
+          <button data-key="3"><span>START</span></button>
+        </div>
+        <div class="combo-key-layer"><button class="combo-key" data-combo-slot="1" data-keys="0,1" aria-label="组合键1：A+B" hidden><span>A+B</span></button><button class="combo-key" data-combo-slot="2" data-keys="0,1" aria-label="组合键2：A+B" hidden><span>A+B</span></button><button class="combo-key" data-combo-slot="3" data-keys="0,1" aria-label="组合键3：A+B" hidden><span>A+B</span></button></div>
+      </section>
+      <nav class="function-bar" aria-label="游戏功能">
+        <button data-action="save">存档</button>
+        <button data-action="cheats" aria-haspopup="dialog">金手指</button>
+        <button data-action="menu" aria-haspopup="dialog">菜单</button>
+        <button data-action="record">录制59S</button>
+      </nav>
+      <div id="status" role="status"></div>
+    </main>
+    <div class="combo-position-toolbar" hidden><span>拖动按键或整条功能栏调整位置</span><div class="key-scale-controls"><button data-action="shrink-control" aria-label="缩小选中按键">−</button><output id="key-scale-status">先点选要缩放的按键</output><button data-action="grow-control" aria-label="放大选中按键">＋</button></div><button data-action="reset-control-positions">恢复默认</button><button data-action="confirm-combo-position">确认位置</button></div>
+    <div class="save-dialog-backdrop" id="utility-menu" hidden>
+      <section class="save-dialog utility-panel" role="dialog" aria-modal="true" aria-labelledby="utility-title">
+        <h2 id="utility-title">游戏菜单</h2>
+        <div class="utility-options">
+          <button type="button" data-action="combo">组合键（关）</button>
+          <button type="button" data-action="position-controls">调整按键位置</button>
+          <button type="button" data-action="rapid">按键连发（关）</button>
+          <div id="picture-filter-title">画面滤镜</div>
+          <div class="picture-filter-options" role="group" aria-labelledby="picture-filter-title">
+            <button type="button" data-picture-filter="original" aria-pressed="false">原画</button>
+            <button type="button" data-picture-filter="gb" aria-pressed="true">点对点</button>
+            <button type="button" data-picture-filter="crt" aria-pressed="false">CRT 滤镜</button>
+          </div>
+          <button type="button" data-action="screenshot">截图</button>
+          <button type="button" data-action="restart-game">重新进入游戏</button>
+          <button type="button" data-action="close-menu">关闭菜单</button>
+        </div>
+      </section>
+    </div>
+    <div class="save-dialog-backdrop" id="combo-dialog" hidden>
+      <section class="save-dialog utility-panel" role="dialog" aria-modal="true" aria-labelledby="combo-title" tabindex="-1">
+        <h2 id="combo-title">组合键设置</h2>
+        <label for="combo-slot">选择组合键</label><select id="combo-slot"><option value="0">组合键1</option><option value="1">组合键2</option><option value="2">组合键3</option></select>
+        <p class="cheat-help">从方向键和A、B、L、R中选择1至4个，最多建立3个组合键，可独立调整位置。</p>
+        <div class="combo-options"><label><input type="checkbox" value="0" checked>A</label><label><input type="checkbox" value="1" checked>B</label><label><input type="checkbox" value="9" >L</label><label><input type="checkbox" value="8" >R</label><label><input type="checkbox" value="6" >上</label><label><input type="checkbox" value="7" >下</label><label><input type="checkbox" value="5" >左</label><label><input type="checkbox" value="4" >右</label></div>
+        <p id="combo-status" role="status">已选择2/4：A+B</p>
+        <button data-action="apply-combo">保存并开启组合键</button>
+        <button data-action="disable-combo">关闭当前组合键</button>
+        <button data-action="disable-all-combos">关闭所有组合键</button>
+        <button data-action="close-combo">返回菜单</button>
+      </section>
+    </div>
+    <div class="save-dialog-backdrop" id="cheats-dialog" hidden>
+      <section class="save-dialog utility-panel" role="dialog" aria-modal="true" aria-labelledby="cheats-title">
+        <h2 id="cheats-title">金手指</h2>
+        <button data-action="speed">加速x2</button>
+        <label for="cheat-format">代码格式</label>
+        <select id="cheat-format">
+          <option value="auto">地址码 / CodeBreaker 原码</option>
+          <option value="shark-encrypted">GameShark Advance / AR v1–v2（加密）</option>
+          <option value="shark-raw">GameShark Advance / AR v1–v2（原码）</option>
+          <option value="replay-encrypted">Pro Action Replay v3 / AR MAX（加密）</option>
+          <option value="replay-raw">Pro Action Replay v3 / AR MAX（原码）</option>
+        </select>
+        <label for="cheat-codes">每行一条代码</label>
+        <textarea id="cheat-codes" rows="4" maxlength="6000" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="cheat-help" placeholder="粘贴适用于当前游戏版本的代码"></textarea>
+        <p id="cheat-help">支持工作内存写入。CodeBreaker 原码支持 2／3／6／8／E，其他格式请选择对应版本。</p>
+        <p id="cheat-status" role="status">未启用</p>
+        <button data-action="apply-cheats">启用代码</button>
+        <button data-action="toggle-cheats" disabled aria-pressed="false">停用代码</button>
+        <button data-action="clear-cheats">清空代码</button>
+        <button data-action="close-cheats">关闭</button>
+      </section>
+    </div>
+    <div class="save-dialog-backdrop" id="game-recovery" hidden>
+      <section class="save-dialog utility-panel" role="alertdialog" aria-modal="true" aria-labelledby="recovery-title" aria-describedby="recovery-message recovery-help">
+        <h2 id="recovery-title">游戏恢复</h2>
+        <p id="recovery-message"></p>
+        <p id="recovery-help">先点「重新进入游戏」重试。若仍打不开，请退出小工具后重新进入，或检查小红书是否有更新。请保留本地数据，能进入存档菜单时先导出 PNG 存档卡。</p>
+        <button data-action="retry-game">重新进入游戏</button>
+        <button data-action="continue-game" hidden>继续等待</button>
+      </section>
+    </div>
+    <div class="save-dialog-backdrop" id="save-dialog" hidden>
+      <section class="save-dialog" role="dialog" aria-modal="true" aria-labelledby="save-dialog-title">
+        <header>
+          <h2 id="save-dialog-title">即时存档</h2>
+          <button class="save-dialog-close" data-action="close-save-dialog" aria-label="关闭">×</button>
+        </header>
+        <div class="save-slot" data-slot="0">
+          <div><strong>存档 1</strong><span>空存档</span></div>
+          <div class="save-slot-actions"><button data-load-slot="0" hidden>读档</button><button data-save-slot="0">存档</button></div>
+        </div>
+        <div class="save-slot" data-slot="1">
+          <div><strong>存档 2</strong><span>空存档</span></div>
+          <div class="save-slot-actions"><button data-load-slot="1" hidden>读档</button><button data-save-slot="1">存档</button></div>
+        </div>
+        <div class="save-slot" data-slot="2">
+          <div><strong>自动备份</strong><span>空存档</span></div>
+          <div class="save-slot-actions"><button data-load-slot="2" hidden>读档</button></div>
+        </div>
+        <p class="save-update-note">更新小红书或小工具前，建议先「导出存档卡」到相册。更新后如果没有显示存档，可导入 PNG 原图继续。</p>
+        <p id="save-feedback" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+    <script src="./assets/core/util.js?v=2"></script>
+    <script src="./assets/core/core.js"></script>
+    <script src="./assets/core/arm.js"></script>
+    <script src="./assets/core/thumb.js"></script>
+    <script src="./assets/core/mmu.js?v=2"></script>
+    <script src="./assets/core/io.js?v=2"></script>
+    <script src="./assets/core/audio.js?v=8-save"></script>
+    <script src="./assets/core/video-software.js"></script>
+    <script src="./assets/core/video.js?v=5"></script>
+    <script src="./assets/core/irq.js?v=2"></script>
+    <script src="./assets/core/keypad.js"></script>
+    <script src="./assets/core/sio.js"></script>
+    <script src="./assets/core/savedata.js"></script>
+    <script src="./assets/core/gpio.js"></script>
+    <script src="./assets/core/gba.js?v=recovery1"></script>
+    <script src="./assets/core/biosbin.js"></script>
+    <script src="./assets/save-store.js?v=upgrade1"></script>
+    <script src="./assets/save-card.js?v=share-guide1"></script>
+    <script src="./assets/recorder.js?v=1"></script>
+<script src="./assets/crt-filter.js"></script>
+<script src="./assets/combo-position.js?v=lower-area1"></script>
+<script src="./assets/cheats.js?v=formats1"></script>
+<script src="./assets/app.js?v=audio-resume1"></script>
+  <script src="./assets/follow-gate.js"></script></body>
+</html>

@@ -1,5 +1,8 @@
+import { ARCADE_MAHJONG_NEW_GAMES } from '#/lib/arcade-mahjong-games'
+import { getCoinEntertainmentTitle } from '#/lib/coin-entertainment-games'
+import { markMiniRandomGame } from '#/lib/mini-game-tasks'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 
 import {
@@ -13,14 +16,13 @@ import type { PublicGame } from '#/lib/ggemu'
 import { getGameDetail, getRandomPlayableGame, searchGames, searchLiveRooms } from '#/lib/ggemu'
 import { getI18n } from '#/lib/i18n'
 import { getPlatformLabel } from '#/lib/platform-label'
-import { getOriginalGamesTitle } from '#/lib/original-games'
 import { setDailyGameCoinMultiplier } from '#/lib/coin-wallet'
 import { confirmResourceDownload, unlockPaidResource } from '#/lib/paid-resource'
 import { useServerFn } from '@tanstack/react-start'
 import { readHomeCards, saveHomeCards } from '#/lib/home-card-cache'
 import { GameCardPreviewVideo, gameCardPreviewHandlers } from '#/components/game-card-preview'
 import { RedBlueArenaCard } from '#/components/red-blue-arena-card'
-import { preloadProModeAssets, scheduleInitialProModePreload } from '#/lib/pro-asset-preload'
+import { preloadProModeAssets } from '#/lib/pro-asset-preload'
 import { useMemberSession } from '#/lib/member-client'
 import { markWantedFeaturedGame } from '#/components/wanted-playtime-tracker'
 import { getHomeHeroGameName } from '#/lib/game-display-name'
@@ -44,6 +46,7 @@ export function DefaultHomeTemplate(
   } = props
   const visibleMostPlayedGames = useMemo(() => mostPlayedGames.filter(game => !isHiddenHomeGame(game)), [mostPlayedGames])
   const visibleLatestGames = useMemo(() => latestGames.filter(game => !isHiddenHomeGame(game)), [latestGames])
+  const visibleMobileLatestGames = useMemo(() => (props.mobileLatestGames ?? latestGames).filter(game => !isHiddenHomeGame(game)), [props.mobileLatestGames, latestGames])
   const visibleHomeGames = useMemo(() => props.games.filter(game => !isHiddenHomeGame(game)), [props.games])
   const desktopHeroGamePool = useMemo(
     () => dedupeVideoGames([...visibleHomeGames, ...visibleLatestGames, ...visibleMostPlayedGames]),
@@ -81,18 +84,18 @@ export function DefaultHomeTemplate(
   const [mobileVideoGames, setMobileVideoGames] = useState(() =>
     visibleMostPlayedGames.filter(game => Boolean(game.game_video?.trim())).slice(0, 4),
   )
+  const [desktopVideoBatch, setDesktopVideoBatch] = useState<PublicGame[] | null>(null)
+  const mobileVideoPool = useMemo(() => desktopHeroGamePool.filter(game => Boolean(game.game_video?.trim())), [desktopHeroGamePool])
   const [dailyBestGames, setDailyBestGames] = useState(() =>
     visibleMostPlayedGames.slice(0, 7),
   )
   const [featuredPopularGame, setFeaturedPopularGame] = useState<PublicGame | null>(() =>
     [...visibleHomeGames, ...visibleMostPlayedGames, ...visibleLatestGames].find(isKof97PlusGame) ?? null,
   )
-  const [homeMahjongGames, setHomeMahjongGames] = useState<PublicGame[]>(() =>
-    readHomeCards<PublicGame[]>(`${lang}:home-mahjong`) ?? [],
-  )
+  const [homeMahjongGames, setHomeMahjongGames] = useState<PublicGame[]>([])
   const desktopHeroGames = useMemo(
-    () => placeDailyMahjongGameFirst(randomVideoGames, desktopHeroGamePool.filter(isArcadeMahjongGame), lang),
-    [desktopHeroGamePool, lang, randomVideoGames],
+    () => desktopVideoBatch ?? placeDailyMahjongGameFirst(randomVideoGames, desktopHeroGamePool.filter(isArcadeMahjongGame), lang),
+    [desktopHeroGamePool, desktopVideoBatch, lang, randomVideoGames],
   )
   const [randomPopupGame, setRandomPopupGame] = useState<PublicGame | null>(null)
   const [randomPopupMultiplier, setRandomPopupMultiplier] = useState(2)
@@ -106,6 +109,7 @@ export function DefaultHomeTemplate(
   const [liveRoomCount, setLiveRoomCount] = useState<number | null>(null)
   const recentPlayedGames = useRecentPlayedGames()
   const member = useMemberSession()
+  const shuffleLabel = lang === 'zh-TW' ? '換一批' : lang === 'en' ? 'Shuffle' : lang === 'ja' ? '入れ替え' : '换一批'
 
   useEffect(() => {
     let cancelled = false
@@ -116,7 +120,6 @@ export function DefaultHomeTemplate(
   }, [loadLiveRooms])
 
   useEffect(() => {
-    const cancelPreload = scheduleInitialProModePreload()
     const preloadOnIntent = (event: Event) => {
       const target = event.target
       if (target instanceof Element && target.closest('a[href*="/PRO"]')) preloadProModeAssets('expanded')
@@ -124,7 +127,6 @@ export function DefaultHomeTemplate(
     document.addEventListener('pointerover', preloadOnIntent, { passive: true })
     document.addEventListener('focusin', preloadOnIntent)
     return () => {
-      cancelPreload()
       document.removeEventListener('pointerover', preloadOnIntent)
       document.removeEventListener('focusin', preloadOnIntent)
     }
@@ -242,6 +244,12 @@ export function DefaultHomeTemplate(
       void showOneRandomGame()
     }
     window.addEventListener('home-random-game-request', openRandomGame)
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('miniTask') === 'random') {
+      params.delete('miniTask')
+      window.history.replaceState(null, '', `${window.location.pathname}${params.size ? '?' + params.toString() : ''}${window.location.hash}`)
+      openRandomGame()
+    }
     return () => window.removeEventListener('home-random-game-request', openRandomGame)
   })
   const mobileRecentGames = recentPlayedGames.filter(game => !isHiddenHomeGame(game)).map((game) => ({
@@ -261,8 +269,6 @@ export function DefaultHomeTemplate(
   const mobileModes = [
     ...(lang === 'zh-CN' || lang === 'zh-TW' || lang === 'en' ? [{ label: lang === 'en' ? 'Console Mode' : lang === 'zh-TW' ? '主機模式' : '主机模式', to: '/$locale/PRO' as const }] : []),
     { label: mobileModeLabels.coin, platformId: 'coin' },
-    { label: mobileModeLabels.mahjong, platformId: 'mahjong' },
-    { label: getOriginalGamesTitle(lang), to: '/$locale/original-games' as const },
   ]
   return (
     <div className="awwwards-home w-full min-w-0 max-w-full overflow-x-clip">
@@ -270,7 +276,36 @@ export function DefaultHomeTemplate(
         <span>{lang === 'en' ? 'Rankings could not refresh.' : lang === 'ja' ? 'ランキングを更新できませんでした。' : lang === 'zh-TW' ? '榜單更新失敗，已保留原卡片。' : '榜单更新失败，已保留原卡片。'}</span>
         <button type="button" className="underline" onClick={() => setRankingRetry((value) => value + 1)}>{lang === 'en' ? 'Retry' : lang === 'ja' ? '再試行' : '重试'}</button>
       </div> : null}
-      <nav aria-label="PSP and Switch" className="grid w-full grid-cols-2 bg-blue-600 text-white lg:hidden">
+      <nav className="home-multiplayer-bar home-rainbow-bar hidden w-full grid-cols-6 items-stretch divide-x divide-white/30 lg:grid text-white">
+        <a href={`/${lang}/mahjong`} className="col-start-1 flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap px-1 py-3 text-sm font-bold hover:bg-white/10">
+          <span className="text-lg font-bold">{getCoinEntertainmentTitle(lang)}</span>
+          {lang === 'zh-CN' || lang === 'zh-TW' ? (
+            <span className="text-[10px] leading-tight font-normal text-white/85">
+              {lang === 'zh-TW' ? '黃金牌、泰山、麻將……' : '黄金牌、泰山、麻将……'}
+            </span>
+          ) : null}
+        </a>
+        <a href={`/${lang}/multiplayer`} className="col-start-2 flex min-w-0 items-center justify-center gap-2 px-2 py-3 text-sm font-bold transition hover:bg-white/10 lg:gap-3 lg:px-4 lg:text-lg">
+          <img src="/shared/ai-companion/avatars/xiaomei.webp" alt="" width="24" height="24" className="h-6 w-6 shrink-0 rounded-full object-cover" />{lang === 'en' ? 'Arcade Games with Female Companions' : lang === 'zh-TW' ? '可以找陪玩小姐姐的街機遊戲' : '可以找陪玩小姐姐的街机游戏'}
+        </a>
+        <a href={`/${lang}/platform/mahjong`} className="col-start-3 flex min-w-0 items-center justify-center gap-2 bg-amber-400/20 px-2 py-3 text-lg font-bold hover:bg-amber-400/30"><span aria-hidden="true" className="inline-flex h-7 w-5 shrink-0 items-center justify-center rounded-sm border border-green-800/30 bg-amber-50 text-base font-black leading-none text-green-700 shadow-sm">發</span>{lang === 'en' ? 'Arcade Mahjong' : lang === 'zh-TW' ? '街機麻將' : '街机麻将'}</a>
+        <a href={`/${lang}/platform/classic`} className="col-start-4 flex min-w-0 items-center justify-center gap-2 px-2 py-3 text-lg font-bold hover:bg-white/10">{mobileModeLabels.mahjong}</a>
+        <a href="/gba" className="col-start-5 hidden min-w-0 items-center justify-center whitespace-nowrap px-4 py-3 text-base font-semibold hover:underline lg:flex">
+          {lang === 'en' ? 'Mini Games' : lang === 'zh-TW' ? '小紅書遊戲-存檔互通' : lang === 'ja' ? 'ミニゲーム' : '小红书游戏-存档互通'}
+        </a>
+        <a href={`/${lang}/pokemon`} className="col-start-6 flex min-w-0 items-center justify-center gap-2 px-2 py-3 text-base font-semibold hover:bg-white/10"><span aria-hidden="true">◓</span>{lang === 'en' ? 'Pokémon' : lang === 'zh-TW' ? '寶可夢專題' : lang === 'ja' ? 'ポケモン特集' : '宝可梦专题'}</a>
+      </nav>
+      <nav className="home-multiplayer-bar w-full lg:hidden bg-linear-to-r from-indigo-700 to-sky-600 text-white">
+        <a href={`/${lang}/mahjong`} className="flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap px-1 py-3 text-sm font-bold hover:bg-white/10">
+          <span>{getCoinEntertainmentTitle(lang)}</span>
+          {lang === 'zh-CN' || lang === 'zh-TW' ? (
+            <span className="text-[10px] leading-tight font-normal text-white/85">
+              {lang === 'zh-TW' ? '黃金牌、泰山、麻將……' : '黄金牌、泰山、麻将……'}
+            </span>
+          ) : null}
+        </a>
+      </nav>
+      <nav aria-label="PSP, Switch and Switch 2" className="grid w-full grid-cols-3 bg-blue-600 text-white lg:hidden">
         <Link
           className="flex h-9 items-center justify-center border-r border-white/25 text-sm font-medium transition hover:bg-blue-700"
           params={{ locale: lang, platformId: 'psp' }}
@@ -279,34 +314,29 @@ export function DefaultHomeTemplate(
           <span className={isCartridgeLibraryNew('psp') ? 'text-yellow-300' : undefined}>PSP</span>
         </Link>
         <Link
-          className="flex h-9 items-center justify-center text-sm font-medium transition hover:bg-blue-700"
+          className="flex h-9 items-center justify-center border-r border-white/25 text-sm font-medium transition hover:bg-blue-700"
           params={{ locale: lang, platformId: 'switch' }}
           to="/$locale/platform/$platformId"
         >
           <span className={isCartridgeLibraryNew('switch') ? 'text-yellow-300' : undefined}>Switch</span>
         </Link>
+        <Link className="flex h-9 items-center justify-center whitespace-nowrap text-sm font-medium transition hover:bg-blue-700" to="/$locale/platform/$platformId" params={{ locale: lang, platformId: 'switch2' }}>Switch 2</Link>
       </nav>
-      <nav aria-label="FC游戏机和FC卡带收藏" className="grid w-full grid-cols-2 bg-amber-300 text-black lg:hidden">
-        <a
-          className="flex h-9 items-center justify-center border-r border-black/15 text-sm font-semibold transition hover:bg-amber-400"
-          href="/fc"
-        >
-          {lang === 'en' ? 'FC Console' : lang === 'zh-TW' ? 'FC遊戲機' : 'FC游戏机'}
-        </a>
+      <nav className="grid w-full grid-cols-2 divide-x divide-yellow-700/25 bg-yellow-400 text-yellow-950 lg:hidden">
+        <a href={`/${lang}/platform/mahjong`} className="flex min-h-12 items-center justify-center gap-1 px-2 py-3 text-sm font-black hover:bg-yellow-300 active:bg-yellow-500"><span aria-hidden="true" className="inline-flex h-7 w-5 shrink-0 items-center justify-center rounded-sm border border-green-800/30 bg-amber-50 text-base font-black leading-none text-green-700 shadow-sm">發</span>{lang === 'en' ? 'Arcade Mahjong' : lang === 'zh-TW' ? '街機麻將' : '街机麻将'}</a>
+        <a href={`/${lang}/platform/classic`} className="flex min-h-12 items-center justify-center gap-1 px-2 py-3 text-sm font-black hover:bg-yellow-300 active:bg-yellow-500">{mobileModeLabels.mahjong}</a>
+      </nav>
+      <nav aria-label="卡带收藏和小红书游戏" className="grid w-full grid-cols-3 bg-gray-300 text-gray-900 lg:hidden">
         <Link
-          className="flex h-9 items-center justify-center text-sm font-semibold transition hover:bg-amber-400"
+          className="flex h-9 items-center justify-center border-r border-black/15 text-sm font-semibold transition hover:bg-gray-400"
           params={{ locale: lang, platformId: 'fc-cartridges' }}
           to="/$locale/platform/$platformId"
         >
           <span className={isCartridgeLibraryNew('fc-cartridges') ? 'text-yellow-700' : undefined}>{lang === 'en' ? 'FC Cartridges' : lang === 'zh-TW' ? 'FC卡帶收藏' : 'FC卡带收藏'}</span>
         </Link>
-      </nav>
-      <nav aria-label="GB游戏机和GB卡带收藏" className="grid w-full grid-cols-2 bg-gray-300 text-gray-900 lg:hidden">
-        <a
-          className="flex h-9 items-center justify-center border-r border-black/15 text-sm font-semibold transition hover:bg-gray-400"
-          href="/gb"
-        >
-          {lang === 'en' ? 'GB Console' : lang === 'zh-TW' ? 'GB遊戲機' : 'GB游戏机'}
+        <a href="/gba" className="flex h-9 flex-col items-center justify-center border-r border-black/15 px-1 text-center leading-tight transition hover:bg-gray-400">
+          <span className="text-sm font-semibold">{lang === 'en' ? 'Mini Games' : lang === 'zh-TW' ? '小紅書遊戲' : lang === 'ja' ? 'ミニゲーム' : '小红书游戏'}</span>
+          <span className="text-[10px] text-gray-700">{lang === 'en' ? 'Shared saves' : lang === 'zh-TW' ? '存檔互通' : lang === 'ja' ? 'セーブ共有' : '存档互通'}</span>
         </a>
         <Link
           className="flex h-9 items-center justify-center text-sm font-semibold transition hover:bg-gray-400"
@@ -316,17 +346,23 @@ export function DefaultHomeTemplate(
           <span className={isCartridgeLibraryNew('gb-cartridges') ? 'text-yellow-600' : undefined}>{lang === 'en' ? 'GB Cartridges' : lang === 'zh-TW' ? 'GB卡帶收藏' : 'GB卡带收藏'}</span>
         </Link>
       </nav>
+      <nav className="home-multiplayer-bar grid w-full grid-cols-2 divide-x divide-white/25 lg:hidden bg-emerald-800 text-white">
+        <a href={`/${lang}/multiplayer`} className="flex min-w-0 items-center justify-center gap-2 px-2 py-3 text-sm font-bold transition hover:bg-white/10 lg:gap-3 lg:px-4 lg:text-lg">
+          <img src="/shared/ai-companion/avatars/xiaomei.webp" alt="" width="24" height="24" className="h-6 w-6 shrink-0 rounded-full object-cover" />{lang === 'en' ? 'Arcade Games with Female Companions' : lang === 'zh-TW' ? '可以找陪玩小姐姐的街機遊戲' : '可以找陪玩小姐姐的街机游戏'}
+        </a>
+        <a href={`/${lang}/pokemon`} className="flex min-w-0 items-center justify-center gap-2 px-2 py-3 text-sm font-bold hover:bg-white/10"><span aria-hidden="true">◓</span>{lang === 'en' ? 'Pokémon' : lang === 'zh-TW' ? '寶可夢專題' : lang === 'ja' ? 'ポケモン特集' : '宝可梦专题'}</a>
+      </nav>
       <nav
         aria-label={modeCopyLabel(lang)}
         className="mx-3 border-b border-base-300 bg-base-100 px-1 sm:mx-4 lg:hidden"
       >
-        <div className="grid grid-cols-2 items-center gap-x-2 gap-y-1 py-1.5">
+        <div className="flex items-center gap-x-2 py-1.5">
           {mobileModes.map((mode) => mode.to ? (
-            <Link className="btn btn-ghost btn-xs w-full rounded-full border-0 px-2 text-xs font-normal text-base-content/75" key={mode.label} params={{ locale: lang }} search={{ platform: undefined }} title={mode.to === '/$locale/PRO' ? (lang === 'en' ? 'A beautiful visual guide to classic game consoles' : lang === 'zh-TW' ? '各種遊戲機的精美圖鑑' : '各种游戏机的精美图鉴') : undefined} to={mode.to}>
+            <Link className="btn btn-ghost btn-xs min-w-0 flex-1 rounded-full border-0 px-1 text-xs font-normal text-base-content/75" key={mode.label} params={{ locale: lang }} search={{ platform: undefined }} title={mode.to === '/$locale/PRO' ? (lang === 'en' ? 'A beautiful visual guide to classic game consoles' : lang === 'zh-TW' ? '各種遊戲機的精美圖鑑' : '各种游戏机的精美图鉴') : undefined} to={mode.to}>
               {mode.label}
             </Link>
           ) : (
-            <Link className="btn btn-ghost btn-xs w-full rounded-full border-0 px-2 text-xs font-normal text-base-content/75" key={mode.label} params={{ locale: lang, platformId: mode.platformId! }} title={mode.platformId === 'mahjong' ? (lang === 'zh-TW' ? '經典的麻將遊戲' : lang === 'en' ? 'Classic mahjong games' : lang === 'ja' ? 'クラシック麻雀ゲーム' : '经典的麻将游戏') : undefined} to="/$locale/platform/$platformId">
+            <Link className={mode.platformId === 'mahjong' ? "flex min-h-12 min-w-0 flex-[1.35] items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-linear-to-b from-amber-200 to-amber-400 px-2 py-2 text-base font-black text-amber-950 shadow-sm active:scale-[0.98]" : "btn btn-ghost btn-xs min-w-0 flex-1 rounded-full border-0 px-1 text-xs font-normal text-base-content/75"} key={mode.label} params={{ locale: lang, platformId: mode.platformId! }} title={mode.platformId === 'mahjong' ? (lang === 'zh-TW' ? '經典的麻將遊戲' : lang === 'en' ? 'Classic mahjong games' : lang === 'ja' ? 'クラシック麻雀ゲーム' : '经典的麻将游戏') : undefined} to="/$locale/platform/$platformId">
               {mode.label}
             </Link>
           ))}
@@ -380,9 +416,16 @@ export function DefaultHomeTemplate(
                     <div className="flex min-w-0 flex-col items-center gap-1 px-1 pt-3 text-center">
                       <strong className="w-full truncate text-sm font-semibold text-black" title={displayName}>{displayName}</strong>
                       <span className="text-xs text-black/55">{getPlatformLabel(game.platform || '', lang)}</span>
-                      {index === 1 ? (
+                      {index === 1 ? <>
+                        {desktopHeroGamePool.length > desktopHeroGames.length ? (
+                          <button
+                            className="mt-3 px-2 py-1 text-xs text-base-content/70 underline-offset-2 hover:underline focus-visible:underline"
+                            onClick={() => setDesktopVideoBatch(selectNextHeroBatch(desktopHeroGamePool, desktopHeroGames, true))}
+                            type="button"
+                          >{shuffleLabel}</button>
+                        ) : null}
                         <Link
-                          className="mt-5 inline-flex items-center gap-3 rounded-full bg-black px-6 py-3 text-base font-normal text-white transition hover:bg-black/80 [&_.live-watch-eye]:h-[23px] [&_.live-watch-eye]:w-[34px] [&_.live-watch-pupil]:!bg-black"
+                          className="mt-1 inline-flex items-center gap-3 rounded-full bg-black px-6 py-3 text-base font-normal text-white transition hover:bg-black/80 [&_.live-watch-eye]:h-[23px] [&_.live-watch-eye]:w-[34px] [&_.live-watch-pupil]:!bg-black"
                           params={{ locale: lang }}
                           to="/$locale/live"
                         >
@@ -392,12 +435,13 @@ export function DefaultHomeTemplate(
                           <span>{lang === 'en' ? 'See what others are playing right now?' : lang === 'zh-TW' ? '看看此時別人在玩什麼遊戲？' : lang === 'ja' ? '今、みんなは何を遊んでいる？' : '看此时别人在玩什么游戏？'}</span>
                           <b className="min-w-6 rounded-full bg-white/20 px-2 py-0.5 text-center text-sm font-semibold" aria-label={lang === 'en' ? `${liveRoomCount ?? 0} live rooms` : `当前${liveRoomCount ?? 0}个直播`}>{liveRoomCount ?? '—'}</b>
                         </Link>
-                      ) : null}
+                      </> : null}
                     </div>
                   </div>
                 )
               })}
             </div>
+            <DesktopConsoleSelector lang={lang} />
             <section className="desktop-home-popular-section">
               <p className="desktop-home-tagline">{getI18n(lang).layout.siteSlogan}</p>
               <h2 className="desktop-home-best-title">{lang === 'zh-TW' ? '熱門遊戲' : lang === 'en' ? 'Popular Games' : lang === 'ja' ? '人気ゲーム' : '热门游戏'}</h2>
@@ -465,7 +509,7 @@ export function DefaultHomeTemplate(
                   {lang === 'zh-TW' ? '回到童年的快樂，想玩的都會有' : lang === 'en' ? 'Rediscover childhood joy — everything you want to play is here.' : lang === 'ja' ? '子どもの頃の楽しさへ。遊びたいゲームがここにある。' : '回到童年的快乐，想玩的都会有'}
                 </p>
                 <div className="desktop-home-best-grid desktop-home-best-grid-eight">
-                  {homeMahjongGames.slice(0, 8).map((game) => {
+                  {[...ARCADE_MAHJONG_NEW_GAMES, ...homeMahjongGames.filter(game => !ARCADE_MAHJONG_NEW_GAMES.some(added => added.url_slug === getGameId(game)))].slice(0, 8).map((game) => {
                     const gameId = getGameId(game)
                     return (
                       <Link className="desktop-daily-video-card group relative isolate" {...gameCardPreviewHandlers} key={`mahjong-${gameId}`} params={{ gameId, locale: lang }} search={{}} to="/$locale/games/$gameId">
@@ -493,7 +537,14 @@ export function DefaultHomeTemplate(
           streakDays={streakDays}
           wantedTimeMultiplier={100}
         />
-        <div className="flex justify-center px-4 pb-5">
+        <div className="flex flex-col items-center gap-1 px-4 pb-5">
+          {mobileVideoPool.length > Math.min(mobileVideoGames.length, 3) ? (
+            <button
+              className="px-3 py-1 text-xs text-base-content/70 underline-offset-2 hover:underline focus-visible:underline"
+              onClick={() => setMobileVideoGames(selectNextHeroBatch(mobileVideoPool, mobileVideoGames.slice(0, 3)))}
+              type="button"
+            >{shuffleLabel}</button>
+          ) : null}
           <Link
             className="inline-flex max-w-full items-center justify-center gap-2 rounded-full bg-black px-4 py-2.5 text-sm font-normal text-white transition active:scale-[.98] [&_.live-watch-eye]:h-[18px] [&_.live-watch-eye]:w-[27px] [&_.live-watch-pupil]:!bg-black"
             params={{ locale: lang }}
@@ -506,9 +557,9 @@ export function DefaultHomeTemplate(
             <b className="min-w-5 shrink-0 rounded-full bg-white/20 px-1.5 py-0.5 text-center text-xs font-semibold" aria-label={lang === 'en' ? `${liveRoomCount ?? 0} live rooms` : `当前${liveRoomCount ?? 0}个直播`}>{liveRoomCount ?? '—'}</b>
           </Link>
         </div>
-        <HomeLatestGamesRow games={visibleLatestGames} lang={lang} />
-        <HomeLatestGamesRow games={rankingRows.weekly} lang={lang} title={t.weeklyPopularGames} pinnedCoin />
-        <HomeLatestGamesRow games={rankingRows.rising} lang={lang} title={t.fastestGrowingGames} pinnedArena />
+        <HomeLatestGamesRow games={visibleMobileLatestGames} lang={lang} />
+        <HomeLatestGamesRow games={rankingRows.weekly} lang={lang} title={t.weeklyPopularGames} />
+        <HomeLatestGamesRow games={rankingRows.rising} lang={lang} title={t.fastestGrowingGames} />
       </div>
 
       <nav
@@ -575,6 +626,54 @@ export function DefaultHomeTemplate(
   )
 }
 
+function DesktopConsoleSelector({ lang }: { lang: HomeTemplateProps['lang'] }) {
+  const container = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const node = container.current
+    if (!node) return
+    const scrollFromConsole = (event: MessageEvent) => {
+      const frame = node.querySelector('iframe')
+      if (event.origin !== window.location.origin || event.source !== frame?.contentWindow || event.data?.type !== 'home-console-scroll') return
+      const delta = Number(event.data.deltaY)
+      if (!Number.isFinite(delta)) return
+      const factor = event.data.deltaMode === 1 ? 16 : event.data.deltaMode === 2 ? window.innerHeight : 1
+      const rect = node.getBoundingClientRect()
+      const topInset = 16
+      const bottomInset = 16
+      const fullyVisible = rect.top >= topInset - 2 && rect.bottom <= window.innerHeight - bottomInset + 2
+      if (fullyVisible) {
+        if (Math.abs(delta) > 2) frame?.contentWindow?.postMessage({ type: 'home-console-platform-wheel', direction: Math.sign(delta) }, window.location.origin)
+        return
+      }
+      let distance = Math.max(-2000, Math.min(2000, delta * factor))
+      if (distance > 0 && rect.bottom > window.innerHeight - bottomInset && rect.height <= window.innerHeight - topInset - bottomInset) {
+        distance = Math.min(distance, rect.bottom - (window.innerHeight - bottomInset))
+      } else if (distance < 0 && rect.top < topInset && rect.height <= window.innerHeight - topInset - bottomInset) {
+        distance = Math.max(distance, rect.top - topInset)
+      }
+      window.scrollBy({ top: distance, behavior: 'instant' })
+    }
+    window.addEventListener('message', scrollFromConsole)
+    const desktop = window.matchMedia('(min-width: 1024px)')
+    const resize = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
+    resize.observe(node)
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && desktop.matches) setReady(true)
+    }, { rootMargin: '200px' })
+    observer.observe(node)
+    const onViewport = () => { if (!desktop.matches) setReady(false); else { observer.unobserve(node); observer.observe(node) } }
+    desktop.addEventListener('change', onViewport)
+    return () => { window.removeEventListener('message', scrollFromConsole); resize.disconnect(); observer.disconnect(); desktop.removeEventListener('change', onViewport) }
+  }, [])
+  return <section id="home-console" className="mt-6 hidden min-w-0 self-stretch lg:block" style={{ width: 'calc(100% + 32px)', marginLeft: -16, scrollMarginTop: 16 }} aria-label={lang === 'en' ? 'Choose a console' : '选择主机'}>
+    <div ref={container} className="relative aspect-video w-full overflow-hidden rounded-xl bg-slate-950" style={{ width: 'min(100%, calc((100dvh - 32px) * 16 / 9))', marginInline: 'auto', aspectRatio: '16 / 9' }}>
+      {ready && width > 0 ? <iframe title={lang === 'en' ? 'Console selector' : '主机选择'} src={`/${lang}/PRO?embed=home`} width="1600" height="900" className="absolute left-0 top-0 origin-top-left border-0" style={{ width: 1600, height: 900, maxWidth: 'none', transform: `scale(${width / 1600})` }} loading="lazy" allow="fullscreen" /> : <div className="flex h-full items-center justify-center text-white/70">{lang === 'en' ? 'Console selector' : '主机选择'}</div>}
+    </div>
+  </section>
+}
+
 function DesktopGameWordmark({ lang, platforms }: { lang: HomeTemplateProps['lang']; platforms: string[] }) {
   const navigate = useNavigate()
   const openRandomPlatform = () => {
@@ -611,6 +710,7 @@ function DesktopBestTitle({ lang }: { lang: HomeTemplateProps['lang'] }) {
 }
 
 const HOME_MAHJONG_GAMES = [
+  { query: 'Governor of Poker 2', aliases: ['Governor of Poker 2', '德州扑克总督2'] },
   { query: '超级大满贯', aliases: ['超级大满贯2', '超级大满贯'] },
   { query: '泰山闯天关2', aliases: ['泰山闯天关2', '泰山闯天关'] },
   { query: '电子基盘', aliases: ['电子基盘'] },
@@ -749,7 +849,7 @@ function RandomGameModal({
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2">
             <button className="btn btn-warning" onClick={onRandomAgain} type="button">{t.randomAgain}</button>
-            <Link className="btn btn-primary" onClick={() => setDailyGameCoinMultiplier(gameId, multiplier)} params={{ gameId, locale: lang }} search={{}} to="/$locale/games/$gameId">{t.playNow}</Link>
+            <Link className="btn btn-primary" onClick={() => { markMiniRandomGame(gameId); setDailyGameCoinMultiplier(gameId, multiplier) }} params={{ gameId, locale: lang }} search={{}} to="/$locale/games/$gameId">{t.playNow}</Link>
           </div>
         </div>
       </section>
@@ -863,6 +963,22 @@ function dedupeVideoGames(games: Array<PublicGame>) {
     seen.add(id)
     return true
   })
+}
+
+function selectNextHeroBatch(pool: PublicGame[], current: PublicGame[], keepMiddleVideo = false) {
+  const currentIds = new Set(current.map(getGameId))
+  const shuffled = pool.map(game => ({ game, order: Math.random() }))
+    .sort((left, right) => left.order - right.order)
+    .map(({ game }) => game)
+  const candidates = [
+    ...shuffled.filter(game => !currentIds.has(getGameId(game))),
+    ...shuffled.filter(game => currentIds.has(getGameId(game))),
+  ]
+  const middle = keepMiddleVideo ? candidates.find(game => Boolean(game.game_video?.trim())) : undefined
+  if (!middle) return candidates.slice(0, 3)
+  const batch = candidates.filter(game => game !== middle).slice(0, 2)
+  batch.splice(1, 0, middle)
+  return batch
 }
 
 function DeferredHeroVideo({ cover, src }: { cover: string; src: string }) {
@@ -1017,10 +1133,10 @@ function isKof97PlusGame(game: PublicGame) {
 }
 
 function getMobileModeLabels(lang: HomeTemplateProps['lang']) {
-  if (lang === 'zh-TW') return { arcade: '街機模式', famicom: '小霸王模式', gba: 'GBA模式', web: '網頁模式', coin: '金幣模式', mahjong: '街機麻將' }
-  if (lang === 'en') return { arcade: 'Arcade Mode', famicom: 'Famicom Mode', gba: 'GBA Mode', web: 'Web Mode', coin: 'Coin Mode', mahjong: 'Arcade Mahjong' }
-  if (lang === 'ja') return { arcade: 'アーケードモード', famicom: 'FCモード', gba: 'GBAモード', web: 'ウェブモード', coin: 'コインモード', mahjong: 'アーケード麻雀' }
-  return { arcade: '街机模式', famicom: '小霸王模式', gba: 'GBA模式', web: '网页模式', coin: '金币模式', mahjong: '街机麻将' }
+  if (lang === 'zh-TW') return { arcade: '街機模式', famicom: '小霸王模式', gba: 'GBA模式', web: '網頁模式', coin: '段位遊戲', mahjong: '一些經典的老遊戲' }
+  if (lang === 'en') return { arcade: 'Arcade Mode', famicom: 'Famicom Mode', gba: 'GBA Mode', web: 'Web Mode', coin: 'Rank Games', mahjong: 'Classic Games' }
+  if (lang === 'ja') return { arcade: 'アーケードモード', famicom: 'FCモード', gba: 'GBAモード', web: 'ウェブモード', coin: 'ランクゲーム', mahjong: '懐かしのゲーム' }
+  return { arcade: '街机模式', famicom: '小霸王模式', gba: 'GBA模式', web: '网页模式', coin: '段位游戏', mahjong: '一些经典的老游戏' }
 }
 
 function modeCopyLabel(lang: HomeTemplateProps['lang']) {
@@ -1189,8 +1305,8 @@ export function MobileQuickLinks({ lang }: { lang: HomeTemplateProps['lang'] }) 
 }
 
 function getMobileResourceCoinCopy(lang: HomeTemplateProps['lang']) {
-  if (lang === 'zh-CN') return '余额不足。金币随处可见，玩游戏、看别人玩都可获得。'
-  if (lang === 'zh-TW') return '餘額不足。金幣隨處可見，玩遊戲、看別人玩都可獲得。'
+  if (lang === 'zh-CN') return '余额不足。游戏币随处可见，玩游戏、看别人玩都可获得。'
+  if (lang === 'zh-TW') return '餘額不足。遊戲幣隨處可見，玩遊戲、看別人玩都可獲得。'
   if (lang === 'ja') return 'コイン残高が不足しています。ゲームや視聴でコインを獲得できます。'
   return 'Not enough coins. Play games or watch others play to earn more.'
 }

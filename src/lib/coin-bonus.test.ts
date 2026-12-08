@@ -1,6 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chooseBonusKind, makeBonusPlan, bonusPayout, BONUS_CELLS } from './coin-bonus.ts'
+import { chooseBonusKind, makeBonusPlan, bonusPayout, expectedBonusPayout, BONUS_CELLS } from './coin-bonus.ts'
+
+test('bonus expectation matches actual reward plans and remains linear across bets',()=>{
+ let seed=17291
+ const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return(seed>>>0)/4294967296}
+ for(const mode of ['lucky','gold'] as const){
+  const bets=Array(8).fill(1),expected=expectedBonusPayout(mode,bets)
+  const separate=Array.from({length:8},(_,option)=>expectedBonusPayout(mode,Array.from({length:8},(_,i)=>i===option?1:0))).reduce((sum,value)=>sum+value,0)
+  assert.ok(Math.abs(expected-separate)<1e-9)
+  let paid=0
+  for(let i=0;i<20000;i++)paid+=bonusPayout(makeBonusPlan(chooseBonusKind(mode,0,random),random),bets)
+  assert.ok(Math.abs(paid/20000-expected)<1.2)
+ }
+})
 
 test('all lucky and gold rewards are available immediately with rarer rewards weighted lower', () => {
   const lucky = Array.from({length:10_000},(_,i)=>chooseBonusKind('lucky',0,()=>i/10_000))

@@ -84,9 +84,9 @@ function PspGameDetailPage() {
                 <p className="mt-4 whitespace-pre-line text-left text-sm leading-6 text-base-content/70 sm:text-base">{game.description}</p>
               </header>
               <h2 className="mb-2 text-xl font-semibold">{copy.screenshots}</h2>
-              <div className="flex flex-col items-start gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 {game.screenshots.map((src, index) => (
-                  <figure className="w-full max-w-2xl overflow-hidden rounded-lg bg-base-100" key={src}>
+                  <figure className="min-w-0 overflow-hidden rounded-lg bg-base-100" key={src}>
                     <SwitchLibraryImage
                       className="aspect-[600/338] w-full"
                       src={src}

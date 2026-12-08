@@ -7,6 +7,7 @@ var currentRomBase64 = '';
 var FRAME_MS = 8;
 var emulator = null;
 var ready = false;
+window.GGEMU_GAME_RUNNING = function () { return ready && emulator && !(emulator.stopEmulator & 2); };
 var lastTick = 0;
 var accumulated = 0;
 var speedMultiplier = 1;

@@ -12,6 +12,10 @@ export const BONUS_CELLS = [
 ] as const
 const BASE = [5,10,10,10,20,20,20,100]
 const FRUITS = new Set([0,1,2,4])
+export const BONUS_KIND_WEIGHTS: Record<'lucky'|'gold', [BonusKind,number][]> = {
+  lucky: [['free',55],['small-three',30],['small-four',15],['fruit-double',12],['all-bar',5],['five',2]],
+  gold: [['random-lights',75],['big-three',12],['big-four',5],['all-fruits',4],['train',3],['all-stars',2]],
+}
 function pick<T>(items: readonly T[], random: () => number): T { return items[Math.min(items.length-1,Math.floor(random()*items.length))] }
 function sample<T>(items: readonly T[], count: number, random: () => number): T[] {
   const pool = [...items], result: T[] = []
@@ -21,9 +25,7 @@ function sample<T>(items: readonly T[], count: number, random: () => number): T[
 export function chooseBonusKind(mode: 'lucky' | 'gold', _hits: number, random = Math.random): BonusKind {
   // Every reward is available from the first trigger. Larger rewards simply
   // receive progressively smaller weights instead of being unlocked by hits.
-  const weighted: [BonusKind,number][] = mode === 'lucky'
-    ? [['free',55],['small-three',30],['small-four',15],['fruit-double',12],['all-bar',5],['five',2]]
-    : [['random-lights',75],['big-three',12],['big-four',5],['all-fruits',4],['train',3],['all-stars',2]]
+  const weighted = BONUS_KIND_WEIGHTS[mode]
   let roll=random()*weighted.reduce((sum,item)=>sum+item[1],0)
   for (const [kind,weight] of weighted) { roll-=weight; if (roll<0) return kind }
   return weighted[weighted.length-1][0]
@@ -57,4 +59,23 @@ export function bonusPayout(plan: BonusPlan, bets: readonly number[]): number {
     const [option,multiplier]=BONUS_CELLS[index]
     return sum+(option<0?0:(bets[option]??0)*multiplier*(plan.fruitDouble&&FRUITS.has(option)?2:1))
   },0)
+}
+
+export function expectedBonusPayout(mode:'lucky'|'gold',bets:readonly number[]) {
+  const symbols=BONUS_CELLS.filter(([option])=>option>=0)
+  const paid=([option,multiplier]:readonly number[])=>option<0?0:(bets[option]??0)*multiplier
+  const average=symbols.reduce((sum,cell)=>sum+paid(cell),0)/symbols.length
+  const expected=(kind:BonusKind)=>{
+    if(kind==='free')return average
+    if(kind==='random-lights')return average*2.5
+    if(kind==='train')return BONUS_CELLS.reduce((sum,cell)=>sum+paid(cell),0)/24*5
+    if(kind==='fruit-double')return symbols.reduce((sum,cell)=>sum+paid(cell)*(FRUITS.has(cell[0])?2:1),0)/symbols.length
+    if(kind==='five')return Array.from({length:8},(_,option)=>{
+      const cells=symbols.filter(cell=>cell[0]===option)
+      return cells.reduce((sum,cell)=>sum+paid(cell),0)/cells.length
+    }).reduce((sum,value)=>sum+value,0)*5/8
+    return bonusPayout(makeBonusPlan(kind,()=>0),bets)
+  }
+  const weighted=BONUS_KIND_WEIGHTS[mode]
+  return weighted.reduce((sum,[kind,weight])=>sum+expected(kind)*weight,0)/weighted.reduce((sum,[,weight])=>sum+weight,0)
 }

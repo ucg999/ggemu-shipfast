@@ -1,3 +1,5 @@
+import { directMemberDatabaseUrl } from './coin-game-database.server'
+import { MAX_MEMBER_COIN_BALANCE } from './member-coin-limits.ts'
 import { env } from 'cloudflare:workers'
 import { pbkdf2Sync } from 'node:crypto'
 import { postgresDatabase } from './postgres-d1.server'
@@ -30,7 +32,9 @@ export type MemberView = {
 }
 
 export function memberDb() {
-  if (env.HYPERDRIVE?.connectionString) return postgresDatabase(env.HYPERDRIVE.connectionString)
+  const direct = directMemberDatabaseUrl(env as typeof env & { COIN_GAMES_SUPABASE_DIRECT?: string; MEMBER_SUPABASE_DIRECT?: string })
+  if (direct) return postgresDatabase(direct)
+  if (env.HYPERDRIVE?.connectionString) return postgresDatabase(env.HYPERDRIVE.connectionString, { hyperdrive: true })
   if (env.SUPABASE_DATABASE_URL) return postgresDatabase(env.SUPABASE_DATABASE_URL)
   const db = env.LEADERBOARD_DB
   if (!db) throw new Error('玩家数据库尚未绑定')
@@ -42,6 +46,18 @@ export function memberDb() {
 export function leaderboardDb() {
   const db = env.LEADERBOARD_DB
   if (!db) return memberDb()
+  return db
+}
+
+export function originalGamesUseSupabase() {
+  // Storage is a code decision; deployments must preserve Cloudflare variables.
+  return false
+}
+
+// Original-game reads and writes always use D1, regardless of legacy variables.
+export function originalGameDb() {
+  const db = env.LEADERBOARD_DB
+  if (!db) throw new Error('原创游戏 D1 数据库尚未绑定')
   return db
 }
 
@@ -140,13 +156,6 @@ export async function verifyRecoveryCode(member: MemberRow, code: string) {
   return timingSafeEqual(hash, member.recovery_hash)
 }
 
-export async function releaseInactiveMembers() {
-  await memberDb().prepare(`
-    DELETE FROM members
-    WHERE COALESCE(last_login_at, created_at) < datetime('now', '-1 year')
-  `).run()
-}
-
 export async function createSession(memberId: string, request: Request) {
   const rawToken = randomHex(32)
   const tokenHash = await sha256(rawToken)
@@ -158,8 +167,40 @@ export async function createSession(memberId: string, request: Request) {
   }
 }
 
-export async function getMemberFromRequest(request: Request) {
+export async function getMemberIdentityFromRequest(request: Request, sql?: { query: (query: string, values?: unknown[]) => Promise<{ rows: Record<string, any>[] }> }): Promise<Pick<MemberView, 'id' | 'needsNickname'> | null> {
+  const existing = !sql && requestMembers.get(request)
+  if (existing) {
+    const member = await existing
+    return member && { id: member.id, needsNickname: member.needsNickname }
+  }
   const requestUrl = new URL(request.url)
+  if (import.meta.env.DEV && !env.HYPERDRIVE?.connectionString && !env.SUPABASE_DATABASE_URL && !env.LEADERBOARD_DB) return getMemberFromRequest(request)
+  const token = readCookie(request.headers.get('cookie'), requestUrl.protocol === 'https:' ? SESSION_COOKIE : 'ucg999_member')
+  if (!token) return getLocalDevelopmentOwner(requestUrl)
+  // Identity-only game requests do not read or recalculate account coins.
+  const tokenHash = await sha256(token)
+  const row = sql ? (await sql.query(`SELECT m.id, m.display_name
+    FROM member_sessions s JOIN members m ON m.id = s.member_id
+    WHERE s.id = $1 AND s.expires_at > CURRENT_TIMESTAMP`, [tokenHash])).rows[0]
+    : await memberDb().prepare(`SELECT m.id, m.display_name
+    FROM member_sessions s JOIN members m ON m.id = s.member_id
+    WHERE s.id = ? AND s.expires_at > CURRENT_TIMESTAMP`).bind(tokenHash).first<{ id: string; display_name: string }>()
+  return row ? { id: row.id, needsNickname: !row.display_name.trim() } : getLocalDevelopmentOwner(requestUrl)
+}
+
+const requestMembers = new WeakMap<Request, Promise<MemberView | null>>()
+export function getMemberFromRequest(request: Request): Promise<MemberView | null> {
+  const existing = requestMembers.get(request)
+  if (existing) return existing
+  const result = readMemberFromRequest(request)
+  requestMembers.set(request, result)
+  return result
+}
+async function readMemberFromRequest(request: Request) {
+  const requestUrl = new URL(request.url)
+  // An isolated local preview cannot validate cookies from an earlier dev session.
+  if (import.meta.env.DEV && !env.HYPERDRIVE?.connectionString && !env.SUPABASE_DATABASE_URL && !env.LEADERBOARD_DB
+    && ['localhost', '127.0.0.1', '[::1]'].includes(requestUrl.hostname)) return getLocalDevelopmentOwner(requestUrl)
   const token = readCookie(request.headers.get('cookie'), requestUrl.protocol === 'https:' ? SESSION_COOKIE : 'ucg999_member')
   if (!token) return getLocalDevelopmentOwner(requestUrl)
   const tokenHash = await sha256(token)
@@ -169,27 +210,10 @@ export async function getMemberFromRequest(request: Request) {
     WHERE s.id = ? AND s.expires_at > CURRENT_TIMESTAMP
   `).bind(tokenHash).first<Pick<MemberRow, 'id' | 'username' | 'display_name' | 'coin_balance' | 'player_number'>>()
   if (!row) return getLocalDevelopmentOwner(requestUrl)
-  // Session reads must remain available even if this non-essential activity
-  // timestamp cannot be written. Throttling also avoids a database write on
-  // every route change, focus event and account-panel refresh.
-  try {
-    await memberDb().prepare(`
-      UPDATE member_sessions SET last_seen_at = CURRENT_TIMESTAMP
-      WHERE id = ? AND last_seen_at < datetime('now', '-15 minutes')
-    `).bind(tokenHash).run()
-  } catch (error) {
-    console.warn('Unable to refresh member session activity', error instanceof Error ? error.message : error)
-  }
   return toMemberView(row)
 }
 
-export async function settleMaturedMemberDeposits(memberId: string) {
-  const today = getShanghaiDateKey()
-  const pending = await memberDb().prepare(`
-    SELECT transfer_date, browser_to_member AS amount
-    FROM member_daily_transfers t
-    WHERE t.member_id = ? AND t.transfer_date < ?
-      AND EXISTS (
+export const pendingMemberDepositPredicate = `EXISTS (
         SELECT 1 FROM member_coin_transactions p
         WHERE p.member_id = t.member_id
           AND p.idempotency_key = 'browser_coin_deposit_pending:' || t.transfer_date
@@ -198,7 +222,15 @@ export async function settleMaturedMemberDeposits(memberId: string) {
         SELECT 1 FROM member_coin_transactions c
         WHERE c.member_id = t.member_id
           AND c.idempotency_key = 'browser_coin_deposit_settlement:' || t.transfer_date
-      )
+      )`
+
+export async function settleMaturedMemberDeposits(memberId: string) {
+  const today = getShanghaiDateKey()
+  const pending = await memberDb().prepare(`
+    SELECT transfer_date, browser_to_member AS amount
+    FROM member_daily_transfers t
+    WHERE t.member_id = ? AND t.transfer_date < ?
+      AND ${pendingMemberDepositPredicate}
     ORDER BY transfer_date ASC
   `).bind(memberId, today).all<{ transfer_date: string; amount: number }>()
   const amount = pending.results.reduce((sum, row) => sum + Math.max(0, Number(row.amount) || 0), 0)
@@ -206,8 +238,8 @@ export async function settleMaturedMemberDeposits(memberId: string) {
 
   const account = await memberDb().prepare('SELECT coin_balance FROM members WHERE id = ?').bind(memberId).first<{ coin_balance: number }>()
   if (!account) return 0
-  const credited = Math.min(amount, Math.max(0, 99_999 - Number(account.coin_balance || 0)))
-  const nextBalance = Math.min(99_999, Number(account.coin_balance || 0) + credited)
+  const credited = Math.min(amount, Math.max(0, MAX_MEMBER_COIN_BALANCE - Number(account.coin_balance || 0)))
+  const nextBalance = Math.min(MAX_MEMBER_COIN_BALANCE, Number(account.coin_balance || 0) + credited)
   let remainingCredit = credited
   const settlements = pending.results.map(row => {
     const rowAmount = Math.max(0, Number(row.amount) || 0)
@@ -218,7 +250,7 @@ export async function settleMaturedMemberDeposits(memberId: string) {
   await memberDb().batch([
     memberDb().prepare(`
       UPDATE members SET coin_balance = CASE
-        WHEN coin_balance + ? > 99999 THEN 99999
+        WHEN coin_balance + ? > ${MAX_MEMBER_COIN_BALANCE} THEN ${MAX_MEMBER_COIN_BALANCE}
         ELSE coin_balance + ?
       END, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
@@ -246,10 +278,16 @@ async function getLocalDevelopmentOwner(url: URL) {
     id: 'local-owner-00001',
     username: 'game-adventure',
     displayName: '游戏历险记',
-    coinBalance: 99_999,
+    coinBalance: MAX_MEMBER_COIN_BALANCE,
     playerNumber: 1,
     needsNickname: false,
   }
+}
+
+export async function memberSessionTokenHash(request: Request) {
+  const cookieName = new URL(request.url).protocol === 'https:' ? SESSION_COOKIE : 'ucg999_member'
+  const token = readCookie(request.headers.get('cookie'), cookieName)
+  return token ? sha256(token) : null
 }
 
 export async function deleteSession(request: Request) {

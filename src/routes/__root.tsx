@@ -1,3 +1,5 @@
+import {AutomaticGameRefundRecovery} from '#/components/automatic-game-refund-recovery'
+import { GAME_RANKINGS_ENABLED } from '#/lib/game-rankings'
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import {
@@ -10,6 +12,8 @@ import {
 
 import { ThirdPartyScripts } from '#/components/third-party-scripts'
 import { WantedPlaytimeTracker } from '#/components/wanted-playtime-tracker'
+import { MemberPlaytimeTracker } from '#/components/member-playtime-tracker'
+import { MemberWeeklyRewards } from '#/components/member-weekly-rewards'
 import { getDocumentLang, getSeoOrigin } from '#/lib/seo'
 import { serializeSiteConfig, siteConfig } from '#/lib/site-config'
 import { getSiteThemeInitScript } from '#/lib/site-themes'
@@ -146,8 +150,14 @@ export const Route = createRootRoute({
         },
         {
           rel: 'icon',
-          href: '/logo.png',
+          href: '/favicon.ico?v=20261122',
+          type: 'image/x-icon',
+        },
+        {
+          rel: 'icon',
+          href: '/favicon-32.png?v=20261122',
           type: 'image/png',
+          sizes: '32x32',
         },
         {
           rel: 'apple-touch-icon',
@@ -166,6 +176,10 @@ export const Route = createRootRoute({
 })
 
 function RootComponent() {
+  const isMiniGame = useRouterState({ select: ({ location }) =>
+    (/^\/gba\/?$/.test(location.pathname) && new URLSearchParams(location.searchStr).has('cartridge')) ||
+    (/\/PRO$/.test(location.pathname) && new URLSearchParams(location.searchStr).get('embed') === 'home'),
+  })
   useEffect(() => {
     // The login cookie is intentionally host-only. Keep every visitor on one
     // canonical host so www and apex never appear to have different accounts.
@@ -185,30 +199,51 @@ function RootComponent() {
     const preventSaveShortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') event.preventDefault()
     }
-    const protectPlayers = (root: ParentNode) => {
-      root.querySelectorAll<HTMLMediaElement>('video, audio').forEach((media) => {
+    const protectMedia = (media: HTMLMediaElement) => {
+      if (media.getAttribute('controlslist') !== 'nodownload noremoteplayback') {
         media.setAttribute('controlslist', 'nodownload noremoteplayback')
-        media.setAttribute('disablepictureinpicture', '')
-      })
+      }
+      if (!media.hasAttribute('disablepictureinpicture')) media.setAttribute('disablepictureinpicture', '')
+    }
+    const protectPlayers = (root: ParentNode) => {
+      if (root instanceof HTMLMediaElement) protectMedia(root)
+      root.querySelectorAll<HTMLMediaElement>('video, audio').forEach(protectMedia)
     }
 
     protectPlayers(document)
-    const observer = new MutationObserver(records => records.forEach(record => record.addedNodes.forEach((node) => {
-      if (node instanceof Element) protectPlayers(node)
-    })))
+    const pending = new Set<Element>()
+    let mediaTimer: number | null = null
+    const observer = new MutationObserver(records => {
+      records.forEach(record => record.addedNodes.forEach(node => {
+        if (node instanceof HTMLMediaElement) protectMedia(node)
+        else if (node instanceof Element && node.childElementCount > 0) pending.add(node)
+      }))
+      if (!pending.size || mediaTimer !== null) return
+      mediaTimer = window.setTimeout(() => {
+        for (const root of pending) {
+          let ancestor = root.parentElement
+          while (ancestor && !pending.has(ancestor)) ancestor = ancestor.parentElement
+          if (root.isConnected && !ancestor) protectPlayers(root)
+        }
+        pending.clear()
+        mediaTimer = null
+      }, 100)
+    })
     observer.observe(document.body, { childList: true, subtree: true })
     document.addEventListener('contextmenu', preventMediaAction, true)
     document.addEventListener('dragstart', preventMediaAction, true)
     window.addEventListener('keydown', preventSaveShortcut, true)
     return () => {
       observer.disconnect()
+      if (mediaTimer !== null) window.clearTimeout(mediaTimer)
+      pending.clear()
       document.removeEventListener('contextmenu', preventMediaAction, true)
       document.removeEventListener('dragstart', preventMediaAction, true)
       window.removeEventListener('keydown', preventSaveShortcut, true)
     }
   }, [])
 
-  return <><WantedPlaytimeTracker /><Outlet /></>
+  return <>{!isMiniGame && <><WantedPlaytimeTracker /><MemberPlaytimeTracker />{GAME_RANKINGS_ENABLED && <MemberWeeklyRewards />}</>}<Outlet /></>
 }
 
 function MaintenanceErrorComponent({ error, reset }: { error: unknown; reset?: () => void }) {
@@ -227,12 +262,7 @@ function MaintenanceErrorComponent({ error, reset }: { error: unknown; reset?: (
       <main className="min-h-screen bg-base-100 px-4 py-6 text-base-content sm:px-6 lg:px-8">
         <section className="mx-auto flex max-w-7xl flex-col gap-5">
           <div className="flex items-center gap-3">
-            <img
-              alt={siteConfig.SITE_NAME}
-              className="h-12 w-12 rounded-xl object-contain"
-              decoding="async"
-              src="/logo-small.webp"
-            />
+
             <div className="min-w-0">
               <h1 className="text-xl font-semibold leading-tight">
                 {siteConfig.SITE_NAME}
@@ -256,12 +286,7 @@ function MaintenanceErrorComponent({ error, reset }: { error: unknown; reset?: (
   return (
     <main className="min-h-screen bg-base-100 px-4 py-16 text-base-content sm:px-6 lg:px-8">
       <section className="mx-auto flex min-h-[60vh] max-w-2xl flex-col items-center justify-center text-center">
-        <img
-          alt={siteConfig.SITE_NAME}
-          className="h-20 w-20 rounded-2xl object-contain"
-          decoding="async"
-          src="/logo-small.webp"
-        />
+
         <h1 className="mt-5 text-3xl font-semibold leading-tight sm:text-4xl">
           {siteConfig.SITE_NAME}
         </h1>
@@ -332,8 +357,11 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
 
   return (
-    <html lang={getDocumentLang(pathname)}>
+    // The pre-paint theme script owns data-theme and reads browser-only storage.
+    // Keep that early theme to avoid flashing; only this root attribute may differ.
+    <html lang={getDocumentLang(pathname)} suppressHydrationWarning>
       <head>
+        <script src="/shared/hourly-data.js?v=2" />
         <script
           dangerouslySetInnerHTML={{
             __html: getSiteThemeInitScript(),
@@ -354,6 +382,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
       </head>
       <body>
         {children}
+        <AutomaticGameRefundRecovery />
         <Scripts />
       </body>
     </html>

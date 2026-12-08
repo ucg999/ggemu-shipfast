@@ -1,12 +1,16 @@
+import { allowGuestRound, consumeGuestRound } from '#/lib/coin-guest-trial'
+import { GAME_RANKINGS_ENABLED } from '#/lib/game-rankings'
+import { MemberGameGate } from '#/components/member-game-gate'
 import arenaStyles from '#/components/red-blue-arena.css?url'
+import { useMemberGameplayRunning } from '#/components/member-playtime-tracker'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CoinRewardPopup } from '#/components/home/coin-rewards'
 import { CoinChallengeCommunity } from '#/components/coin-challenge-community'
 import { SiteLayout } from '#/components/site-layout'
-import { addCoinBalance, readSpendableCoinBalance, spendCoinBalance } from '#/lib/coin-wallet'
+import { addCoinBalance, readCoinBalance as readSpendableCoinBalance, spendBrowserCoinBalance as spendCoinBalance } from '#/lib/coin-wallet'
 import { normalizeLocale } from '#/lib/i18n'
-import { ARENA_BET_OPTIONS, ARENA_MAX_HEALTH, arenaPayout, arenaWeaponDamage, healArenaHealth } from '#/lib/red-blue-arena'
+import { ARENA_BET_OPTIONS, ARENA_MAX_HEALTH, advanceArenaCollisionClock, arenaAcceleratedSpeed, arenaPhysicsStep, arenaPayout, arenaWeaponDamage, healArenaHealth } from '#/lib/red-blue-arena'
 import type { ArenaResult, ArenaSide } from '#/lib/red-blue-arena'
 import type { ArenaAudio } from '#/lib/red-blue-arena-audio'
 import { useRequiredMemberAccess } from '#/lib/member-client'
@@ -15,8 +19,8 @@ export const Route = createFileRoute('/$locale/red-blue-arena')({
   validateSearch: (search: Record<string, unknown>) => ({
     embed: search.embed === '1' ? ('1' as const) : undefined,
   }),
-  head: () => ({ links: [{ rel: 'stylesheet', href: arenaStyles }], meta: [{ title: '红蓝竞技场｜金币竞猜' }] }),
-  component: RedBlueArenaPage,
+  head: () => ({ links: [{ rel: 'stylesheet', href: arenaStyles }], meta: [{ title: '红蓝竞技场｜游戏币竞猜' }] }),
+  component: () => <MemberGameGate locale={Route.useParams().locale} name="红蓝竞技场"><RedBlueArenaPage/></MemberGameGate>,
 })
 
 type WeaponKind = 'sword' | 'blade' | 'axe' | 'reaper' | 'bow' | 'staff' | 'hammer'
@@ -24,7 +28,7 @@ type ElementKind = 'fire' | 'water' | 'electric' | 'poison'
 type AmmoKind = ElementKind | 'normal'
 type PotionKind = ElementKind | 'normal-ammo' | 'speed-boost' | 'damage-boost'
 type ArenaMode = 'duel' | 'three' | 'four' | 'team' | 'team3' | 'billiards'
-type Fighter = { id: number; side: ArenaSide; team: ArenaSide; active: boolean; reinforcementCalled: boolean; x: number; y: number; vx: number; vy: number; radius: number; health: number; respawnTimer: number; angle: number; cooldown: number; weapon: WeaponKind | null; weaponCount: number; weaponTimer: number; rangedFired: boolean; laserCharging: boolean; elementAmmo: AmmoKind[]; bowRapidFire: boolean; swordBottleCount: number; swordDashCharges: number; swordDashTimer: number; swordDashTargetId: number | null; swordLockTimer: number; shield: boolean; shieldBumps: number; shieldArrowHits: number; armor: boolean; speedBoost: number; damageBoost: number; slowTimer: number; slowStacks: number; stun: number; clashLaunchTimer: number; hammerBouncesRemaining: number; knockoutTimer: number; knockoutBrokeWall: boolean; burnTimer: number; burnDamage: number; burnSpread: boolean; poisonTimer: number; poisonTicks: number }
+type Fighter = { collisionWait: number; id: number; side: ArenaSide; team: ArenaSide; active: boolean; reinforcementCalled: boolean; x: number; y: number; vx: number; vy: number; radius: number; health: number; respawnTimer: number; angle: number; cooldown: number; weapon: WeaponKind | null; weaponCount: number; weaponTimer: number; rangedFired: boolean; laserCharging: boolean; elementAmmo: AmmoKind[]; bowRapidFire: boolean; swordBottleCount: number; swordDashCharges: number; swordDashTimer: number; swordDashTargetId: number | null; swordLockTimer: number; shield: boolean; shieldBumps: number; shieldArrowHits: number; armor: boolean; speedBoost: number; damageBoost: number; slowTimer: number; slowStacks: number; stun: number; clashLaunchTimer: number; hammerBouncesRemaining: number; knockoutTimer: number; knockoutBrokeWall: boolean; burnTimer: number; burnDamage: number; burnSpread: boolean; poisonTimer: number; poisonTicks: number }
 type Pickup = { id: number; x: number; y: number; kind: WeaponKind | 'shield' | 'armor' | 'pillar'; life: number; pocketReward?: boolean }
 type Food = { id: number; x: number; y: number; life: number; pocketReward?: boolean }
 type Projectile = { id: number; owner: number; ownerTeam: ArenaSide; kind: 'arrow' | 'magic'; element: ElementKind | null; x: number; y: number; vx: number; vy: number; life: number; damage: number; bounced: boolean; spinTimer: number; spinAngle: number; launchVx: number; launchVy: number; attachedOrbs: number }
@@ -108,7 +112,7 @@ function contestantName(mode: ArenaMode, side: ArenaSide) {
 }
 
 function makeFighter(id: number, side: ArenaSide, x: number, y: number, vx: number, vy: number, team: ArenaSide = side, active = true): Fighter {
-  return { id, side, team, active, reinforcementCalled: false, x, y, vx, vy, radius: .047, health: ARENA_MAX_HEALTH, respawnTimer: 0, angle: Math.atan2(vy, vx), cooldown: 0, weapon: null, weaponCount: 0, weaponTimer: 0, rangedFired: false, laserCharging: false, elementAmmo: [], bowRapidFire: false, swordBottleCount: 0, swordDashCharges: 0, swordDashTimer: 0, swordDashTargetId: null, swordLockTimer: 0, shield: false, shieldBumps: 0, shieldArrowHits: 0, armor: false, speedBoost: 0, damageBoost: 0, slowTimer: 0, slowStacks: 0, stun: 0, clashLaunchTimer: 0, hammerBouncesRemaining: 0, knockoutTimer: 0, knockoutBrokeWall: false, burnTimer: 0, burnDamage: 0, burnSpread: false, poisonTimer: 0, poisonTicks: 0 }
+  return { collisionWait: 0, id, side, team, active, reinforcementCalled: false, x, y, vx, vy, radius: .047, health: ARENA_MAX_HEALTH, respawnTimer: 0, angle: Math.atan2(vy, vx), cooldown: 0, weapon: null, weaponCount: 0, weaponTimer: 0, rangedFired: false, laserCharging: false, elementAmmo: [], bowRapidFire: false, swordBottleCount: 0, swordDashCharges: 0, swordDashTimer: 0, swordDashTargetId: null, swordLockTimer: 0, shield: false, shieldBumps: 0, shieldArrowHits: 0, armor: false, speedBoost: 0, damageBoost: 0, slowTimer: 0, slowStacks: 0, stun: 0, clashLaunchTimer: 0, hammerBouncesRemaining: 0, knockoutTimer: 0, knockoutBrokeWall: false, burnTimer: 0, burnDamage: 0, burnSpread: false, poisonTimer: 0, poisonTicks: 0 }
 }
 
 function createNineBallRack(): BilliardBall[] {
@@ -159,11 +163,14 @@ function RedBlueArenaPage() {
   const [mode, setMode] = useState<ArenaMode>('duel')
   const [betSide, setBetSide] = useState<ArenaSide>('red')
   const [stake, setStake] = useState(0)
+  const [battleCount, setBattleCount] = useState(1)
+  const [series, setSeries] = useState({ active: false, total: 1, started: 0 })
   const [balance, setBalance] = useState(0)
   const [health, setHealth] = useState<number[]>([ARENA_MAX_HEALTH, ARENA_MAX_HEALTH])
   const [pocketedBilliards, setPocketedBilliards] = useState<Record<'red' | 'blue', number[]>>({ red: [], blue: [] })
   const [, setTime] = useState(MODE_RULES.duel.seconds)
   const [phase, setPhase] = useState<'betting' | 'running' | 'result'>('betting')
+  useMemberGameplayRunning(phase === 'running')
   const [result, setResult] = useState<ArenaResult | null>(null)
   const [message, setMessage] = useState('选择阵营和投注额，见证自动对战！')
   const [feedback, setFeedback] = useState<{ amount: number; id: number; prefix: '+' | '×' } | null>(null)
@@ -218,11 +225,11 @@ function RedBlueArenaPage() {
     setPhase('result')
     setRankSubmission({ id: `${mode}-${Date.now()}`, score: 1, outcome: finalResult === 'draw' ? 'draw' : finalResult === betSide ? 'win' : 'loss', wonCoins: Math.max(0, coinDelta), lostCoins: Math.max(0, -coinDelta) })
     if (isTeamMode && finalResult === 'draw') setMessage('平局，本局按双方阵亡数完成奖扣。')
-    else if (isTeamMode && finalResult === betSide) setMessage(`竞猜成功！${bonusMultiplier > 0 ? `含 ${bonusMultiplier}倍额外奖励` : '已按双方阵亡数结算'}，本局${coinDelta >= 0 ? '获得' : '扣除'} ${Math.abs(coinDelta)} 金币。`)
+    else if (isTeamMode && finalResult === betSide) setMessage(`竞猜成功！${bonusMultiplier > 0 ? `含 ${bonusMultiplier}倍额外奖励` : '已按双方阵亡数结算'}，本局${coinDelta >= 0 ? '获得' : '扣除'} ${Math.abs(coinDelta)} 游戏币。`)
     else if (isTeamMode && finalResult !== 'draw') setMessage(`竞猜失败，${contestantName(mode, finalResult)}获胜；本局已按双方阵亡数完成奖扣。`)
-    else if (finalResult === 'draw') setMessage(mode === 'billiards' ? '平局，本局不扣金币。' : `平局，退回 ${stake} 金币`)
-    else if (finalResult === betSide) setMessage(mode === 'billiards' ? `竞猜成功！最长连号 ${billiardsMultiplier} 个，赢得 ${coinDelta} 金币` : `竞猜成功！赢得 ${coinDelta} 金币`)
-    else setMessage(mode === 'billiards' ? `竞猜失败，${contestantName(mode, finalResult)}最长连号 ${billiardsMultiplier} 个，扣除 ${Math.abs(coinDelta)} 金币` : `竞猜失败，${contestantName(mode, finalResult)}获胜`)
+    else if (finalResult === 'draw') setMessage(mode === 'billiards' ? '平局，本局不扣游戏币。' : `平局，退回 ${stake} 游戏币`)
+    else if (finalResult === betSide) setMessage(mode === 'billiards' ? `竞猜成功！最长连号 ${billiardsMultiplier} 个，赢得 ${coinDelta} 游戏币` : `竞猜成功！赢得 ${coinDelta} 游戏币`)
+    else setMessage(mode === 'billiards' ? `竞猜失败，${contestantName(mode, finalResult)}最长连号 ${billiardsMultiplier} 个，扣除 ${Math.abs(coinDelta)} 游戏币` : `竞猜失败，${contestantName(mode, finalResult)}获胜`)
     if (coinDelta > 0) setFeedback({ amount: coinDelta, id: Date.now(), prefix: '+' })
   }, [betSide, mode, stake])
 
@@ -241,7 +248,12 @@ function RedBlueArenaPage() {
       if (!round?.running) return
       const dt = Math.min(.025, (now - last) / 1000)
       last = now
-      updateRound(round, dt, audioRef.current)
+      let remaining = dt
+      while (remaining > 1e-8) {
+        const step = arenaPhysicsStep(round.fighters, remaining)
+        updateRound(round, step, audioRef.current)
+        remaining -= step
+      }
       if (round.mode === 'team3' && round.time <= 0) activateTimedTeam3Reinforcements(round)
       if (round.mode === 'team' || round.mode === 'team3') {
         for (const fighter of round.fighters) {
@@ -287,17 +299,19 @@ function RedBlueArenaPage() {
     return () => { cancelAnimationFrame(frame); window.removeEventListener('resize', handleResize) }
   }, [betSide, phase, settle, stake])
 
-  function startRound() {
+  const startRound = useCallback(() => {
+    if (roundRef.current?.running || !allowGuestRound('red-blue-arena')) return false
     if (stake < MODE_RULES[mode].minBet) {
-      setMessage(`本模式最低投注 ${MODE_RULES[mode].minBet} 金币。`)
-      return
+      setMessage(`本模式最低投注 ${MODE_RULES[mode].minBet} 游戏币。`)
+      return false
     }
     const requiredBalance = requiredStartingBalance(mode, stake)
     roundStartBalanceRef.current = readSpendableCoinBalance()
     if (roundStartBalanceRef.current < requiredBalance || (!settlesAfterBattle(mode) && !spendCoinBalance(stake))) {
-      setMessage(`开战需要至少 ${requiredBalance} 金币可用余额。`)
-      return
+      setMessage(`开战需要至少 ${requiredBalance} 游戏币可用余额，连续开战已停止。`)
+      return false
     }
+    consumeGuestRound('red-blue-arena')
     settledRef.current = false
     chargedDeathIdsRef.current.clear()
     rewardedEnemyDeathIdsRef.current.clear()
@@ -309,11 +323,30 @@ function RedBlueArenaPage() {
     setTime(MODE_RULES[mode].seconds)
     setResult(null)
     setFeedback(null)
-    setMessage(`已投注 ${stake} 金币，支持${contestantName(mode, betSide)}！`)
+    setMessage(`已投注 ${stake} 游戏币，支持${contestantName(mode, betSide)}！`)
     setPhase('running')
+    return true
+  }, [mode, stake, betSide])
+
+  function startSeries() {
+    if (startRound()) setSeries({ active: battleCount > 1, total: battleCount, started: 1 })
   }
 
+  useEffect(() => {
+    if (phase !== 'result' || !series.active) return
+    if (series.started >= series.total) {
+      setSeries(current => ({ ...current, active: false }))
+      return
+    }
+    const timer = window.setTimeout(() => {
+      if (startRound()) setSeries(current => ({ ...current, started: current.started + 1 }))
+      else setSeries(current => ({ ...current, active: false }))
+    }, 1800)
+    return () => window.clearTimeout(timer)
+  }, [phase, series, startRound])
+
   function resetBetting() {
+    setSeries(current => ({ ...current, active: false }))
     roundRef.current = null
     settledRef.current = false
     chargedDeathIdsRef.current.clear()
@@ -338,14 +371,16 @@ function RedBlueArenaPage() {
     value: mode === 'billiards' && phase === 'betting' ? 5 : health[index] ?? ARENA_MAX_HEALTH,
   }))
   const content = <main className={`arena-page arena-page-${phase} arena-mode-${mode}${embed === '1' ? ' arena-page-embed' : ''}`}><section className="arena-shell">
-    <div className="arena-header mb-2 flex items-center justify-between gap-3"><div>{embed !== '1' ? <Link to="/$locale/original-games" params={{ locale: lang }} className="arena-back text-xs text-white/55">← 原创游戏（内测版）</Link> : null}<h1 className="arena-title text-xl font-black sm:text-3xl">红蓝竞技场</h1></div><div className="flex items-center gap-2"><CoinChallengeCommunity channel="red-blue-arena" standalone inlineLauncher leaderboardMode={mode} leaderboardTitle={`${MODE_RULES[mode].label} · 胜利次数`} recentWins={[]} scoreSubmission={rankSubmission} /><div className="arena-balance flex items-center gap-1 rounded-full border border-yellow-300/30 bg-yellow-300/10 px-3 py-2 text-sm font-black text-yellow-300"><GoldCoinIcon /> {balance}</div></div></div>
+    <div className="arena-header mb-2 flex items-center justify-between gap-3"><div>{embed !== '1' ? <Link to="/$locale/mahjong" params={{ locale: lang }} className="arena-back text-xs text-white/55">← 可以赚游戏币的游戏</Link> : null}<h1 className="arena-title text-xl font-black sm:text-3xl">红蓝竞技场</h1></div><div className="flex items-center gap-2">{GAME_RANKINGS_ENABLED && <CoinChallengeCommunity channel="red-blue-arena" standalone inlineLauncher leaderboardMode={mode} leaderboardTitle={`${MODE_RULES[mode].label} · 胜利次数`} recentWins={[]} scoreSubmission={rankSubmission} />}<div className="arena-balance flex items-center gap-1 rounded-full border border-yellow-300/30 bg-yellow-300/10 px-3 py-2 text-sm font-black text-yellow-300"><GoldCoinIcon /> {balance}</div></div></div>
     {phase === 'betting' ? <div className="arena-mode-cards">{(Object.keys(MODE_RULES) as ArenaMode[]).map(value => <button type="button" key={value} data-active={mode === value} onClick={() => { const preview = createRound(value); setMode(value); setBetSide(MODE_RULES[value].sides[0]); setStake(0); setHealth(preview.fighters.map(fighter => fighter.health)); setPocketedBilliards({ red: [], blue: [] }); setTime(MODE_RULES[value].seconds) }}><span>{MODE_RULES[value].label}</span><small>{value === 'billiards' ? '1→9' : `${MODE_RULES[value].seconds}秒`}</small></button>)}</div> : null}
     <div className="arena-score gap-x-2 gap-y-1" style={{ gridTemplateColumns: `repeat(${mode === 'three' ? 3 : healthEntries.length <= 2 ? healthEntries.length : 2}, minmax(0, 1fr))` }}>{healthEntries.map((entry, index) => { const hearts = mode === 'billiards' ? Math.max(5, entry.value) : Math.max(ARENA_MAX_HEALTH, entry.value); return <div className={`arena-team min-w-0 flex-nowrap ${entry.alignRight ? 'flex-row-reverse' : ''}`} key={`${entry.side}-${index}`} style={{ justifyContent: 'flex-start' }} title={`${entry.label} ${entry.value}点血`}><i className={`arena-orb arena-orb-${entry.side} shrink-0 ${mode === 'three' ? '!h-3 !w-3' : '!h-4 !w-4'}`} style={{ background: entry.color }} /><span className={`flex min-w-0 flex-nowrap leading-none ${mode === 'three' ? 'text-[9px] sm:text-[24px]' : 'text-[11px] sm:text-[28px]'}`} style={{ color: entry.color }}>{Array.from({ length: hearts }, (_, heart) => <i className="not-italic drop-shadow-[0_0_3px_currentColor]" key={heart}>{entry.alignRight ? heart >= hearts - entry.value ? '♥' : '♡' : heart < entry.value ? '♥' : '♡'}</i>)}</span></div> })}</div>
     {mode === 'billiards' ? <div className="mb-1 grid min-h-7 grid-cols-2 gap-2 px-2"><div className="flex flex-wrap justify-start gap-1">{pocketedBilliards.red.map(number => <BilliardScoreBall key={number} number={number} />)}</div><div className="flex flex-wrap justify-end gap-1">{pocketedBilliards.blue.map(number => <BilliardScoreBall key={number} number={number} />)}</div></div> : null}
     <div className="whitespace-nowrap text-center font-mono text-xs font-black uppercase tracking-tight sm:text-base">{displayedSides.map((side, index) => <span key={side}><span style={{ color: SIDE_COPY[side].color }}>{contestantName(mode, side)}</span>{index < displayedSides.length - 1 ? <span className="mx-1 text-white/55">VS</span> : null}</span>)}</div>
+    <div className="my-1 flex items-center justify-center gap-1.5 text-xs font-bold" aria-label="本局支持的阵营"><span className="text-white/65">本局支持：</span><span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5" style={{ color: SIDE_COPY[betSide].color, borderColor: `${SIDE_COPY[betSide].color}88`, backgroundColor: `${SIDE_COPY[betSide].color}18` }}><span aria-hidden="true">{SIDE_COPY[betSide].emoji}</span>{mode === 'team' || mode === 'team3' ? betSide === 'red' ? '红队' : '蓝队' : contestantName(mode, betSide)}</span></div>
     <div className="arena-canvas-wrap"><canvas ref={canvasRef} className="arena-canvas" aria-label="多球自动战斗的圆形竞技场" />{phase !== 'running' && <div className="arena-overlay"><div className="arena-overlay-card"><div className="arena-result-mark mb-2 text-4xl">{result === 'draw' ? '🤝' : result ? SIDE_COPY[result].emoji : '⚔️'}</div><strong className="text-xl">{result ? result === 'draw' ? '平局' : `${contestantName(mode, result)}胜利` : '等待开战'}</strong><p className="mt-2 text-sm text-white/65">{message}</p></div></div>}</div>
     {phase === 'running' ? <aside className="mt-2 grid grid-cols-2 gap-2 text-white/70"><details className="rounded-lg border border-white/10 bg-white/[.04] p-2"><summary className="cursor-pointer select-none text-[11px] font-black text-yellow-300">⚔️ 武器与防具</summary><div className="mt-2 grid gap-y-1 text-[9px] leading-tight sm:text-[10px]">{WEAPON_HELP.map(([icon, text]) => <span key={text}><b className="mr-1">{icon}</b>{text}</span>)}</div></details><details className="rounded-lg border border-white/10 bg-white/[.04] p-2"><summary className="cursor-pointer select-none text-[11px] font-black text-cyan-300">🎁 道具说明</summary><div className="mt-2 grid gap-y-1 text-[9px] leading-tight sm:text-[10px]">{ITEM_HELP.map(([icon, text]) => <span key={text}><b className="mr-1">{icon}</b>{text}</span>)}</div></details></aside> : null}
-    {phase === 'betting' ? <><label className="mb-2 flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-black text-white"><span className="shrink-0 text-white/60">模式</span><select className="min-w-0 flex-1 bg-transparent text-right font-black text-yellow-300 outline-none" value={mode} onChange={event => { const value = event.currentTarget.value as ArenaMode; setMode(value); setBetSide(MODE_RULES[value].sides[0]); setStake(0); setHealth(createRound(value).fighters.map(() => 10)); setPocketedBilliards({ red: [], blue: [] }); setTime(MODE_RULES[value].seconds) }}>{(Object.keys(MODE_RULES) as ArenaMode[]).map(value => <option className="bg-black text-white" key={value} value={value}>{MODE_RULES[value].label}</option>)}</select></label><div className="arena-bet-panel arena-bet-layout"><div className="arena-bet-controls"><div className="arena-choice" style={{ gridTemplateColumns: `repeat(${displayedSides.length}, minmax(0, 1fr))` }}>{displayedSides.map(side => <button className="!px-1 text-[10px] sm:text-xs" key={side} style={{ backgroundColor: `${SIDE_COPY[side].color}cc` }} data-active={betSide === side} onClick={() => setBetSide(side)}>{SIDE_COPY[side].emoji} 投{contestantName(mode, side)}</button>)}</div><div className="arena-stakes">{ARENA_BET_OPTIONS.filter(value => value >= rules.minBet).map(value => <button className="inline-flex items-center justify-center gap-1" key={value} data-active="false" disabled={requiredStartingBalance(mode, stake + value) > balance || stake + value > rules.maxBet} onClick={() => setStake(current => Math.min(rules.maxBet, current + value))}>+ <GoldCoinIcon /> {value}</button>)}</div><div className="arena-bet-total flex items-center justify-between rounded-xl bg-black/25 px-3 py-2 text-sm"><strong className="flex items-center gap-1 text-yellow-300">累计投注：<GoldCoinIcon /> {stake} / {rules.maxBet}　赔率：{mode === 'team3' ? '击败+1倍，阵亡-1倍；一挑三另+2倍，一反三另+3倍' : mode === 'team' ? '击败+1倍，阵亡-1倍' : mode === 'billiards' ? '胜负均按胜方最长连号倍数' : `1赔${rules.profit}`}</strong><button className="text-white/60 underline" disabled={stake === 0} onClick={() => setStake(0)}>清空投注</button></div></div><button aria-label={stake < rules.minBet ? `最低投注 ${rules.minBet} 金币` : balance < requiredBalance ? '金币不足' : `投注 ${stake} 金币并开战`} className="arena-start arena-start-square" disabled={stake < rules.minBet || balance < requiredBalance} onClick={startRound}>开战</button></div></> : phase === 'result' ? <div className="arena-bet-panel"><button className="arena-start" onClick={resetBetting}>再来一局</button></div> : null}
+    {phase === 'betting' ? <><label className="mb-2 flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-black text-white"><span className="shrink-0 text-white/60">模式</span><select className="min-w-0 flex-1 bg-transparent text-right font-black text-yellow-300 outline-none" value={mode} onChange={event => { const value = event.currentTarget.value as ArenaMode; setMode(value); setBetSide(MODE_RULES[value].sides[0]); setStake(0); setHealth(createRound(value).fighters.map(() => 10)); setPocketedBilliards({ red: [], blue: [] }); setTime(MODE_RULES[value].seconds) }}>{(Object.keys(MODE_RULES) as ArenaMode[]).map(value => <option className="bg-black text-white" key={value} value={value}>{MODE_RULES[value].label}</option>)}</select></label><div className="arena-bet-panel arena-bet-layout"><div className="arena-bet-controls"><div className="arena-choice" style={{ gridTemplateColumns: `repeat(${displayedSides.length}, minmax(0, 1fr))` }}>{displayedSides.map(side => <button className="!px-1 text-[10px] sm:text-xs" key={side} style={{ backgroundColor: `${SIDE_COPY[side].color}cc` }} data-active={betSide === side} onClick={() => setBetSide(side)}>{SIDE_COPY[side].emoji} 投{contestantName(mode, side)}</button>)}</div><div className="arena-stakes">{ARENA_BET_OPTIONS.filter(value => value >= rules.minBet).map(value => <button className="inline-flex items-center justify-center gap-1" key={value} data-active="false" disabled={requiredStartingBalance(mode, stake + value) > balance || stake + value > rules.maxBet} onClick={() => setStake(current => Math.min(rules.maxBet, current + value))}>+ <GoldCoinIcon /> {value}</button>)}</div><div className="arena-bet-total flex items-center justify-between rounded-xl bg-black/25 px-3 py-2 text-sm"><strong className="flex items-center gap-1 text-yellow-300">累计投注：<GoldCoinIcon /> {stake} / {rules.maxBet}　赔率：{mode === 'team3' ? '击败+1倍，阵亡-1倍；一挑三另+2倍，一反三另+3倍' : mode === 'team' ? '击败+1倍，阵亡-1倍' : mode === 'billiards' ? '胜负均按胜方最长连号倍数' : `1赔${rules.profit}`}</strong><button className="text-white/60 underline" disabled={stake === 0} onClick={() => setStake(0)}>清空投注</button></div></div><div className="arena-start-controls"><button aria-label={stake < rules.minBet ? `最低投注 ${rules.minBet} 游戏币` : balance < requiredBalance ? '游戏币不足' : `投注 ${stake} 游戏币并开战`} className="arena-start arena-start-square" disabled={stake < rules.minBet || balance < requiredBalance} onClick={startSeries}>开战{battleCount > 1 ? <small>×{battleCount}</small> : null}</button><label className="arena-battle-count"><span>开战次数</span><select aria-label="开战次数" value={battleCount} onChange={event => setBattleCount(Number(event.currentTarget.value))}>{[1,10,20,50].map(count => <option key={count} value={count}>×{count}</option>)}</select></label></div></div></> : phase === 'result' && !series.active ? <div className="arena-bet-panel"><button className="arena-start" onClick={resetBetting}>再来一局</button></div> : null}
+    {series.started > 0 && series.total > 1 ? <div className="arena-series-status" role="status"><span>连续开战 {series.started} / {series.total}{series.active && phase === 'result' && series.started < series.total ? ' · 即将开始下一局' : !series.active ? ' · 已停止' : ''}</span>{series.active ? <button type="button" onClick={() => setSeries(current => ({ ...current, active: false }))}>{phase === 'running' ? '本局后停止' : '停止连续开战'}</button> : null}</div> : null}
     <CoinRewardPopup feedback={feedback} />
   </section></main>
 
@@ -353,7 +388,7 @@ function RedBlueArenaPage() {
 }
 
 function GoldCoinIcon() {
-  return <img alt="金币" className="inline-block h-4 w-4 shrink-0 object-contain" src="/images/coin-rewards/floating-gold-coin.webp" />
+  return <img alt="游戏币" className="inline-block h-4 w-4 shrink-0 object-contain" src="/images/coin-rewards/floating-gold-coin.webp" />
 }
 
 function getRoundResult(round: RoundState): ArenaResult {
@@ -518,6 +553,7 @@ function updateRound(round: RoundState, dt: number, audio?: ArenaAudio | null) {
     updateArenaParticles(round, dt)
     return
   }
+  const collidedFighters = new Set<number>()
   if (round.mode !== 'billiards') round.time -= dt
   updateWeaponClashes(round, dt, audio)
   if (!round.finalRush && round.time <= 10) {
@@ -619,7 +655,7 @@ function updateRound(round: RoundState, dt: number, audio?: ArenaAudio | null) {
     // Marble movement stays on one straight vector until a collision changes it.
     const speed = Math.hypot(fighter.vx, fighter.vy)
     const minSpeed = (fighter.speedBoost > 0 ? .24 : .12) / 2 ** fighter.slowStacks
-    const maximumSpeed = round.mode === 'billiards' ? ARENA_BASE_SPEED * (round.finalRush ? 7 : 5) : round.finalRush ? ARENA_RUSH_MAX_SPEED : ARENA_PRE_RUSH_MAX_SPEED
+    const maximumSpeed = (round.mode === 'billiards' ? ARENA_BASE_SPEED * (round.finalRush ? 7 : 5) : round.finalRush ? ARENA_RUSH_MAX_SPEED : ARENA_PRE_RUSH_MAX_SPEED)
     if (fighter.clashLaunchTimer <= 0 && speed > maximumSpeed) { fighter.vx *= maximumSpeed / speed; fighter.vy *= maximumSpeed / speed }
     else if (speed < minSpeed && speed > .0001) { fighter.vx *= minSpeed / speed; fighter.vy *= minSpeed / speed }
     else if (speed <= .0001) {
@@ -686,6 +722,7 @@ function updateRound(round: RoundState, dt: number, audio?: ArenaAudio | null) {
   round.pillars = round.pillars.filter(pillar => !brokenPillars.has(pillar.id))
   const dx = b.x - a.x; const dy = b.y - a.y; const distance = Math.hypot(dx, dy) || .001
   if (a.active && b.active && a.health > 0 && b.health > 0 && distance < a.radius + b.radius) {
+    collidedFighters.add(a.id); collidedFighters.add(b.id)
     spreadBurnOnCollision(round, a, b)
     const nx = dx / distance; const ny = dy / distance; const overlap = a.radius + b.radius - distance
     a.x -= nx * overlap / 2; a.y -= ny * overlap / 2; b.x += nx * overlap / 2; b.y += ny * overlap / 2
@@ -755,6 +792,7 @@ function updateRound(round: RoundState, dt: number, audio?: ArenaAudio | null) {
     if (!left.active || !right.active || left.health <= 0 || right.health <= 0) continue
     const pairDx = right.x - left.x; const pairDy = right.y - left.y; const pairDistance = Math.hypot(pairDx, pairDy) || .001
     if (pairDistance >= left.radius + right.radius) continue
+    collidedFighters.add(left.id); collidedFighters.add(right.id)
     spreadBurnOnCollision(round, left, right)
     const nx = pairDx / pairDistance; const ny = pairDy / pairDistance; const overlap = left.radius + right.radius - pairDistance
     left.x -= nx * overlap / 2; left.y -= ny * overlap / 2; right.x += nx * overlap / 2; right.y += ny * overlap / 2
@@ -1014,8 +1052,19 @@ function updateRound(round: RoundState, dt: number, audio?: ArenaAudio | null) {
   activateTeam3Reinforcements(round)
   for (const fighter of round.fighters) {
     if (!fighter.active) continue
+    if (fighter.health > 0) {
+      const clock = advanceArenaCollisionClock(fighter.collisionWait, dt, collidedFighters.has(fighter.id))
+      fighter.collisionWait = clock.seconds
+      if (clock.levels > 0) {
+        const speed = Math.hypot(fighter.vx, fighter.vy)
+        const maximumSpeed = round.finalRush ? ARENA_RUSH_MAX_SPEED : ARENA_PRE_RUSH_MAX_SPEED
+        const nextSpeed = arenaAcceleratedSpeed(speed, clock.levels, ARENA_BASE_SPEED, maximumSpeed)
+        const angle = speed > .0001 ? Math.atan2(fighter.vy, fighter.vx) : fighter.angle
+        fighter.vx = Math.cos(angle) * nextSpeed; fighter.vy = Math.sin(angle) * nextSpeed
+      }
+    }
     const speed = Math.hypot(fighter.vx, fighter.vy)
-    const maximumSpeed = round.finalRush ? ARENA_RUSH_MAX_SPEED : ARENA_PRE_RUSH_MAX_SPEED
+    const maximumSpeed = (round.finalRush ? ARENA_RUSH_MAX_SPEED : ARENA_PRE_RUSH_MAX_SPEED)
     if (speed > maximumSpeed) { fighter.vx *= maximumSpeed / speed; fighter.vy *= maximumSpeed / speed }
   }
   updateArenaParticles(round, dt)

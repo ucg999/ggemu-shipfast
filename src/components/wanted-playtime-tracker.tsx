@@ -1,6 +1,12 @@
-import { WantedActivityClock } from '#/lib/wanted-activity'
+import { createActivityThrottle, getWantedGameSurface, WantedActivityClock, isWantedPlayableRoute } from '#/lib/wanted-activity'
+import { hasRunningWantedGameplay } from '#/components/member-playtime-tracker'
+import { getCurrentMemberSession, useMemberSession } from '#/lib/member-client'
+import { readEmbeddedGameplay } from '#/lib/embedded-gameplay'
+import { hasActiveCartridge, subscribeCartridgePlaytime } from '#/lib/cartridge-playtime'
 import { useRouterState } from '@tanstack/react-router'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { ensureWantedSession } from '../../public/shared/wanted-session.js'
+import { canStartWantedClock } from '#/lib/wanted-request-policy'
 
 const GUEST_KEY_STORAGE = 'ucg999-wanted-guest-key'
 const FEATURED_GAME_STORAGE = 'ucg999-wanted-featured-game'
@@ -9,11 +15,20 @@ const ACTIVE_GAME_TAB_STORAGE = 'ucg999-wanted-active-game-tab'
 const ACTIVE_ONLINE_TAB_STORAGE = 'ucg999-wanted-active-online-tab'
 const IDLE_TIMEOUT_MS = 3 * 60_000
 let activeFeaturedGame: { path: string; multiplier: number } | null = null
+let pendingFlush: Promise<void> | null = null
+const inFlightPayloads = new Set<string>()
+
+async function sendPendingSubmission(payload: string) {
+  inFlightPayloads.add(payload)
+  try {
+    return await fetch('/api/wanted', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true })
+  } finally { inFlightPayloads.delete(payload) }
+}
 
 function readPendingSubmissions() {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(PENDING_SUBMISSIONS_STORAGE) || '[]')
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string').slice(-24) : []
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string').slice(-512) : []
   } catch {
     return []
   }
@@ -21,7 +36,7 @@ function readPendingSubmissions() {
 
 function writePendingSubmissions(items: string[]) {
   try {
-    if (items.length) window.localStorage.setItem(PENDING_SUBMISSIONS_STORAGE, JSON.stringify(items.slice(-24)))
+    if (items.length) window.localStorage.setItem(PENDING_SUBMISSIONS_STORAGE, JSON.stringify(items.slice(-512)))
     else window.localStorage.removeItem(PENDING_SUBMISSIONS_STORAGE)
   } catch {
     // A live request is still attempted when storage is unavailable.
@@ -37,28 +52,67 @@ function removePendingSubmission(payload: string) {
   writePendingSubmissions(readPendingSubmissions().filter(item => item !== payload))
 }
 
-async function flushPendingSubmissions() {
-  const items = readPendingSubmissions()
-  for (const payload of items) {
-    try {
-      const response = await fetch('/api/wanted', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true })
-      if (response.ok) removePendingSubmission(payload)
-    } catch {
-      break
+function flushPendingSubmissions() {
+  if (!getCurrentMemberSession()) return Promise.resolve()
+  if (pendingFlush) return pendingFlush
+  pendingFlush = (async () => {
+    await Promise.resolve()
+    const entries = readPendingSubmissions().filter(payload => !inFlightPayloads.has(payload))
+    for (let index = 0; index < entries.length; index += 16) {
+      try {
+        const chunk = entries.slice(index, index + 16)
+        const parsed = chunk.map(payload => JSON.parse(payload) as { submissionKey: string; expectedMember?: string })
+        const submissions = parsed.filter(item => !item.expectedMember || item.expectedMember === getCurrentMemberSession()?.id)
+        if (!submissions.length || !getCurrentMemberSession()) continue
+        const response = await sendPendingSubmission(JSON.stringify({ action: 'session-batch', submissions }))
+        if (!response.ok) break
+        const { completed } = await response.json() as { completed: string[] }
+        const keys = new Set(completed)
+        chunk.forEach((payload, i) => { if (keys.has(parsed[i].submissionKey)) removePendingSubmission(payload) })
+      } catch { break }
     }
-  }
+  })().finally(() => { pendingFlush = null })
+  return pendingFlush
 }
 
 export function WantedPlaytimeTracker() {
   useSiteVisitorPresence()
-  useWantedOnlineTime()
+  const memberId = useMemberSession()?.id
+  // The ranking page has no active game clock, but manual refresh must still
+  // acknowledge persisted checkpoints from games that have already closed.
+  useEffect(() => {
+    if (!memberId) return
+    const manual = (event: Event) => { (event as CustomEvent).detail?.waits?.push(flushPendingSubmissions()) }
+    window.addEventListener('ucg999-playtime-sync', manual)
+    return () => window.removeEventListener('ucg999-playtime-sync', manual)
+  }, [memberId])
+
   const pathname = useRouterState({ select: state => state.location.pathname })
   const hash = useRouterState({ select: state => state.location.hash })
-  const playing = isPlayableRoute(pathname)
+  const search = useRouterState({ select: state => state.location.searchStr })
+  const surface = getWantedGameSurface(pathname, search)
+  useEffect(() => {
+    if (!surface || !memberId) return
+    let active = true
+    let stop: (() => void) | undefined
+    const moduleUrl = '/shared/wanted-game-playtime.js?v=requests1'
+    void import(/* @vite-ignore */ moduleUrl).then(({ startWantedGameplayClock }) => {
+      if (!active) return
+      stop = startWantedGameplayClock(() => {
+        if (surface === 'coin-game') return hasRunningWantedGameplay()
+        const iframe = document.querySelector<HTMLIFrameElement>('iframe[data-wanted-game]')
+        const player = iframe?.contentWindow as (Window & { GGEMU_WANTED_GAME_RUNNING?: () => boolean }) | null
+        try { return Boolean(player?.GGEMU_WANTED_GAME_RUNNING?.()) } catch { return false }
+      }, memberId)
+    }).catch(() => {})
+    return () => { active = false; stop?.() }
+  }, [pathname, search, surface, memberId])
+  const cartridgePlaying = useSyncExternalStore(subscribeCartridgePlaytime, hasActiveCartridge, () => false)
+  const playing = isWantedPlayableRoute(pathname) || cartridgePlaying
   const proMode = isProRoute(pathname, hash)
   const featuredMultiplier = getFeaturedGameMultiplier(pathname)
   const featuredGame = featuredMultiplier !== null
-  const eligibleGame = playing || proMode
+  const eligibleGame = Boolean(memberId && canStartWantedClock(pathname, search, cartridgePlaying))
   const elapsedRef = useRef(0)
   const previousTickRef = useRef(0)
   const sessionRef = useRef('')
@@ -78,37 +132,60 @@ export function WantedPlaytimeTracker() {
     submittingRef.current = false
     finalizedRef.current = false
     pendingFinalRef.current = false
+    if (!eligibleGame) return
     const activity = new WantedActivityClock()
     const tabId = crypto.randomUUID()
     let lastInteractionAt = 0
+    let lastGameLockWriteAt = Number.NEGATIVE_INFINITY
+    const acceptInteraction = createActivityThrottle(1000)
+    const claimGameTab = (now: number, force = false) => {
+      if (!force && now - lastGameLockWriteAt < 2000) return
+      writeActiveGameTab(tabId, now)
+      lastGameLockWriteAt = now
+    }
     const guestKey = getWantedGuestKey()
     const guestName = `游客${guestKey.slice(-5).toUpperCase()}`
     const sessionType = featuredGame ? 'featured' : proMode ? 'pro' : 'game'
-    void startVerifiedTimer(sessionType, guestKey, guestName)
+    let verified = false, verification: Promise<unknown> | null = null
+    const verify = () => {
+      if (verified || verification) return
+      verification = ensureWantedSession({ sessionType, guestKey, expectedMember: memberId })
+        .then((ok: boolean) => { verified = ok }).finally(() => { verification = null })
+    }
     void flushPendingSubmissions()
 
     const tick = () => {
       const now = Date.now()
+      if (document.visibilityState !== 'visible') {
+        previousTickRef.current = now
+        return
+      }
       const activeTab = readActiveGameTab()
       const focusedGameFrame = document.activeElement instanceof HTMLIFrameElement
       if (eligibleGame && document.visibilityState === 'visible' && focusedGameFrame) {
         lastInteractionAt = now
-        writeActiveGameTab(tabId, now)
+        claimGameTab(now)
         activity.interact(true)
       }
       const isActiveGame = eligibleGame
+        && document.hasFocus()
+        && (() => {
+          const signals = Array.from(document.querySelectorAll<HTMLIFrameElement>('iframe')).filter(frame => frame.isConnected && frame.getBoundingClientRect().width > 0).map(readEmbeddedGameplay).filter(value => value !== null)
+          return !signals.length || signals.some(Boolean)
+        })()
         && document.visibilityState === 'visible'
         && now - lastInteractionAt <= IDLE_TIMEOUT_MS
         && activeTab?.tabId === tabId
         && now - activeTab.at <= 5_000
       if (isActiveGame) {
+        verify()
         activity.tick(now - previousTickRef.current)
-        writeActiveGameTab(tabId, now)
+        claimGameTab(now)
       }
       elapsedRef.current = activity.elapsed
       previousTickRef.current = now
     }
-    const submitSession = (final = false) => {
+    const submitSession = (final = false, force = false, sendNow = true) => {
       if (final && finalizedRef.current) return
       if (submittingRef.current) {
         if (final) pendingFinalRef.current = true
@@ -118,18 +195,21 @@ export function WantedPlaytimeTracker() {
       const totalSeconds = Math.min(12 * 60 * 60, Math.floor(elapsedRef.current / 1_000))
       const previousSubmittedSeconds = submittedSecondsRef.current
       const seconds = totalSeconds - previousSubmittedSeconds
-      if (seconds < (final ? 1 : 60)) return
+      if (seconds < (final || force ? 1 : 300)) return
       if (final) finalizedRef.current = true
       submittingRef.current = true
       submittedSecondsRef.current = totalSeconds
       submissionIndexRef.current += 1
-      const payload = JSON.stringify({ action: 'session', sessionType, guestKey, guestName, seconds, submissionKey: `wanted-v2:${sessionType}:${sessionRef.current}:${submissionIndexRef.current}` })
+      const payload = JSON.stringify({ action: 'session', sessionType, guestKey, guestName, expectedMember: memberId, seconds, submissionKey: `wanted-v2:${sessionType}:${sessionRef.current}:${submissionIndexRef.current}` })
       queuePendingSubmission(payload)
-      if (final && navigator.sendBeacon('/api/wanted', new Blob([payload], { type: 'application/json' }))) {
+      if (!sendNow) { submittingRef.current = false; return }
+      if (final) {
         submittingRef.current = false
+        if (readPendingSubmissions().includes(payload)) void flushPendingSubmissions()
+        else void sendPendingSubmission(payload).catch(() => {})
         return
       }
-      void fetch('/api/wanted', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true })
+      void sendPendingSubmission(payload)
         .then(response => {
           if (!response.ok) throw new Error(`wanted_session_failed:${response.status}`)
           removePendingSubmission(payload)
@@ -145,161 +225,92 @@ export function WantedPlaytimeTracker() {
     }
     const registerInteraction = (event: Event) => {
       if (!eligibleGame || document.visibilityState !== 'visible' || !event.isTrusted) return
+      const now = Date.now()
+      if (!acceptInteraction(now)) {
+        lastInteractionAt = now
+        return
+      }
       tick()
-      lastInteractionAt = Date.now()
-      writeActiveGameTab(tabId, lastInteractionAt)
+      lastInteractionAt = now
+      claimGameTab(now, true)
       activity.interact(true)
     }
     const registerFocusedGameFrame = () => {
       if (eligibleGame && document.visibilityState === 'visible' && document.activeElement instanceof HTMLIFrameElement) {
         tick()
         lastInteractionAt = Date.now()
-        writeActiveGameTab(tabId, lastInteractionAt)
+        claimGameTab(lastInteractionAt, true)
         activity.interact(true)
       }
     }
     // Wheel/touch/key events capture user scrolling without rewarding scripted scrolling.
     const events = ['click', 'wheel', 'keydown', 'touchstart', 'touchmove', 'pointerdown', 'pointermove']
     const documents = new Set<Document>()
+    const onFrameLoad = (event: Event) => {
+      const target = event.target as HTMLIFrameElement | null
+      if (target?.tagName !== 'IFRAME') return
+      try { if (target.contentDocument) attach(target.contentDocument) } catch { /* Cross-origin game frames remain isolated. */ }
+    }
     const attach = (doc: Document) => {
-      if (!documents.has(doc)) {
-        documents.add(doc)
-        events.forEach(name => doc.addEventListener(name, registerInteraction, { capture: true, passive: true }))
-      }
+      if (documents.has(doc)) return
+      documents.add(doc)
+      events.forEach(name => doc.addEventListener(name, registerInteraction, { capture: true, passive: true }))
+      doc.addEventListener('load', onFrameLoad, true)
       doc.querySelectorAll('iframe').forEach(frame => {
         try { if (frame.contentDocument) attach(frame.contentDocument) } catch { /* Cross-origin frames require their own activity integration. */ }
       })
     }
     attach(document)
-    let retryTicks = 0
+    let lastSyncAt = Date.now()
     const timer = window.setInterval(() => {
-      tick()
-      attach(document)
-      submitSession(false)
-      retryTicks += 1
-      if (retryTicks >= 30) {
-        retryTicks = 0
-        void flushPendingSubmissions()
+      submitSession(false, false, false)
+      if (Date.now() - lastSyncAt >= 3_600_000) {
+        submitSession(false, true, false); lastSyncAt = Date.now(); void flushPendingSubmissions()
       }
-    }, 1_000)
+    }, 2_000)
     window.addEventListener('blur', registerFocusedGameFrame)
-    const submitFinalSession = () => submitSession(true)
+    const manual = (event: Event) => { submitSession(false, true, false); lastSyncAt = Date.now(); (event as CustomEvent).detail?.waits?.push(flushPendingSubmissions()) }
+    const storageSync = (event: StorageEvent) => { if (event.key === 'ucg999-playtime-sync-request') { submitSession(false, true, false); void flushPendingSubmissions() } }
+    window.addEventListener('ucg999-playtime-sync', manual); window.addEventListener('storage', storageSync)
+    const submitFinalSession = () => { submitSession(true); void flushPendingSubmissions() }
     window.addEventListener('pagehide', submitFinalSession)
     return () => {
       window.clearInterval(timer)
       window.removeEventListener('blur', registerFocusedGameFrame)
+      window.removeEventListener('ucg999-playtime-sync', manual); window.removeEventListener('storage', storageSync)
       window.removeEventListener('pagehide', submitFinalSession)
-      documents.forEach(doc => events.forEach(name => doc.removeEventListener(name, registerInteraction, true)))
-      submitSession(true)
+      documents.forEach(doc => {
+        events.forEach(name => doc.removeEventListener(name, registerInteraction, true))
+        doc.removeEventListener('load', onFrameLoad, true)
+      })
+      submitSession(true); void flushPendingSubmissions()
     }
-  }, [pathname, featuredGame, featuredMultiplier, playing, proMode, eligibleGame])
+  }, [pathname, featuredGame, featuredMultiplier, playing, proMode, eligibleGame, memberId])
 
   return null
 }
 
-function useWantedOnlineTime() {
-  useEffect(() => {
-    const tabId = crypto.randomUUID()
-    const sessionId = crypto.randomUUID()
-    const guestKey = getWantedGuestKey()
-    const guestName = `游客${guestKey.slice(-5).toUpperCase()}`
-    let elapsedMs = 0
-    let submittedSeconds = 0
-    let submissionIndex = 0
-    let previousTick = Date.now()
-    let submitting = false
-    let finalized = false
-
-    void startVerifiedTimer('online', guestKey, guestName)
-
-    const claim = () => {
-      if (document.visibilityState === 'visible') writeTabLock(ACTIVE_ONLINE_TAB_STORAGE, tabId, Date.now())
-    }
-    const tick = () => {
-      const now = Date.now()
-      const lock = readTabLock(ACTIVE_ONLINE_TAB_STORAGE)
-      if (document.visibilityState === 'visible' && (!lock || lock.tabId === tabId || now - lock.at > 5_000)) {
-        elapsedMs += Math.max(0, Math.min(5_000, now - previousTick))
-        writeTabLock(ACTIVE_ONLINE_TAB_STORAGE, tabId, now)
-      }
-      previousTick = now
-    }
-    const submit = (final = false) => {
-      if (final && finalized) return
-      if (submitting) return
-      tick()
-      const totalSeconds = Math.floor(elapsedMs / 1_000)
-      const seconds = totalSeconds - submittedSeconds
-      if (seconds < (final ? 1 : 300)) return
-      if (final) finalized = true
-      submitting = true
-      submittedSeconds = totalSeconds
-      submissionIndex += 1
-      const payload = JSON.stringify({ action: 'session', sessionType: 'online', guestKey, guestName, seconds, submissionKey: `wanted-online-v1:${sessionId}:${submissionIndex}` })
-      queuePendingSubmission(payload)
-      if (final && navigator.sendBeacon('/api/wanted', new Blob([payload], { type: 'application/json' }))) {
-        submitting = false
-        return
-      }
-      void fetch('/api/wanted', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true })
-        .then(response => { if (response.ok) removePendingSubmission(payload) })
-        .finally(() => { submitting = false })
-    }
-
-    claim()
-    const timer = window.setInterval(() => { tick(); submit(false) }, 1_000)
-    const onVisibility = () => { if (document.visibilityState === 'visible') claim() }
-    const onPageHide = () => submit(true)
-    window.addEventListener('focus', claim)
-    document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('pagehide', onPageHide)
-    return () => {
-      window.clearInterval(timer)
-      window.removeEventListener('focus', claim)
-      document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('pagehide', onPageHide)
-      submit(true)
-    }
-  }, [])
-}
-
-async function startVerifiedTimer(sessionType: 'online' | 'featured' | 'pro' | 'game', guestKey: string, guestName: string) {
-  try {
-    await fetch('/api/wanted', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'session-start', sessionType, guestKey, guestName }),
-      keepalive: true,
-    })
-  } catch {
-    // The next regular submission will initialize the server-side timer.
-  }
-}
-
 function useSiteVisitorPresence() {
   useEffect(() => {
-    let lastSentAt = 0
-    const sendPresence = () => {
-      if (document.visibilityState !== 'visible' || Date.now() - lastSentAt < 240_000) return
-      lastSentAt = Date.now()
-      void fetch('/api/owner-site-stats', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ guestKey: getWantedGuestKey() }),
-        keepalive: true,
-      }).catch(() => { lastSentAt = 0 })
+    const key = 'ucg-visitor-reported-day'
+    let pending = false
+    const report = () => {
+      if (pending || document.visibilityState !== 'visible') return
+      const day = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+      try { if (localStorage.getItem(key) === day) return } catch {}
+      const send = async () => {
+        try { if (localStorage.getItem(key) === day) return } catch {}
+        const response = await fetch('/api/owner-site-stats', {
+          method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({guestKey:getWantedGuestKey()}),keepalive:true,
+        })
+        if (response.ok) { try { localStorage.setItem(key, day) } catch {} }
+      }
+      pending = true
+      void (navigator.locks ? navigator.locks.request('ucg-visitor-report', send) : send())
+        .catch(() => {}).finally(() => { pending = false })
     }
-    sendPresence()
-    const timer = window.setInterval(sendPresence, 240_000)
-    document.addEventListener('visibilitychange', sendPresence)
-    window.addEventListener('focus', sendPresence)
-    return () => {
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', sendPresence)
-      window.removeEventListener('focus', sendPresence)
-    }
+    report()
   }, [])
 }
 
@@ -321,10 +332,6 @@ export function markWantedFeaturedGame(gameId: string, multiplier: number) {
   } catch {
     // The game still opens normally when browser storage is unavailable.
   }
-}
-
-function isPlayableRoute(pathname: string) {
-  return /\/games\/[^/]+\/play(?:\/|$)/.test(pathname)
 }
 
 function isProRoute(pathname: string, hash: string) {

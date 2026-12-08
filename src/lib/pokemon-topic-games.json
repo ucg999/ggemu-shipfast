@@ -1,0 +1,512 @@
+[
+  {
+    "_id": "6aee0b54b8610d2a12b5c41f",
+    "url_slug": "pokemon-quetzal-cn-gba-2023",
+    "name": "宝可梦格查尔（简）",
+    "released_year": "2023",
+    "platform": "Game Boy Advance",
+    "game_cover": "https://storage.ggemu.com/games/6aee0b54b8610d2a12b5c41f/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "6a7034c3d46a19a590dfe86c",
+    "url_slug": "pokemon-ruby-gba-2002",
+    "name": "宝可梦红宝石",
+    "released_year": "2002",
+    "platform": "Game Boy Advance",
+    "game_cover": "https://storage.ggemu.com/games/6a7034c3d46a19a590dfe86c/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "6a70351cd46a19a590dfeb9b",
+    "url_slug": "pokemon-emerald-gba-2004",
+    "name": "宝可梦绿宝石",
+    "released_year": "2004",
+    "platform": "Game Boy Advance",
+    "game_cover": "https://storage.ggemu.com/games/6a70351cd46a19a590dfeb9b/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "6afd5a75a987b1c2ddc58bc5",
+    "url_slug": "pokemon-ultra-emerald-ash-version-gba-2019",
+    "name": "精灵宝可梦 · 究极绿宝石 小智版",
+    "released_year": "2019",
+    "platform": "Game Boy Advance",
+    "game_cover": "https://storage.ggemu.com/games/6afd5a75a987b1c2ddc58bc5/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "6af12f403ddea278a27f58c8",
+    "url_slug": "pokemon-soulsilver-nds-2009",
+    "name": "精灵宝可梦 魂银",
+    "released_year": "2009",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/6af12f403ddea278a27f58c8/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "6af12fcf3ddea278a27f58f7",
+    "url_slug": "pokemon-heartgold-nds-2009",
+    "name": "精灵宝可梦 心金",
+    "released_year": "2009",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/6af12fcf3ddea278a27f58f7/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69df9b3fb3f31da225db8352",
+    "url_slug": "pokemon-firered-game-boy-advance-2004",
+    "name": "口袋妖怪 - 火红",
+    "released_year": "2004",
+    "platform": "Game Boy Advance",
+    "game_cover": "https://storage.ggemu.com/games/69df9b3fb3f31da225db8352/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69df9bc5b3f31da225db8579",
+    "url_slug": "pokemon-leafgreen-game-boy-advance-2004",
+    "name": "口袋妖怪 - 叶绿",
+    "released_year": "2004",
+    "platform": "Game Boy Advance",
+    "game_cover": "https://storage.ggemu.com/games/69df9bc5b3f31da225db8579/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69df9c3db3f31da225db86e8",
+    "url_slug": "pokemon-mystery-dungeon-red-rescue-team-game-boy-advance-2005",
+    "name": "口袋妖怪不可思议迷宫赤之救助队",
+    "released_year": "2005",
+    "platform": "Game Boy Advance",
+    "game_cover": "https://storage.ggemu.com/games/69df9c3db3f31da225db86e8/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19295eb21396d619597b1",
+    "url_slug": "hey-you-pikachu-n64-1998",
+    "name": "Hey You, Pikachu!",
+    "released_year": "1998",
+    "platform": "Nintendo 64",
+    "game_cover": "https://storage.ggemu.com/games/69d19295eb21396d619597b1/game_cover.jpg",
+    "play_online": 0,
+    "downloadable": 1
+  },
+  {
+    "_id": "6ae9f4bb48185a6fd38c42b8",
+    "url_slug": "pokemon-black-nds-2010",
+    "name": "Pokemon Black",
+    "released_year": "2010",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/6ae9f4bb48185a6fd38c42b8/game_cover.jpeg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "6ae9f69f48185a6fd38c5c93",
+    "url_slug": "pokemon-black-2-nds-2012",
+    "name": "Pokemon Black 2",
+    "released_year": "2012",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/6ae9f69f48185a6fd38c5c93/game_cover.jpeg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19a4beb21396d6195a048",
+    "url_slug": "pok-mon-blaze-black-2-redux-nds-2021",
+    "name": "Pokémon Blaze Black 2 Redux",
+    "released_year": "2012",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/69d19a4beb21396d6195a048/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19938eb21396d61959bbb",
+    "url_slug": "pok-mon-blue-version-gb-1996",
+    "name": "Pokémon Blue Version",
+    "released_year": "1996",
+    "platform": "Game Boy",
+    "game_cover": "https://storage.ggemu.com/games/69d19938eb21396d61959bbb/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19939eb21396d61959bbe",
+    "url_slug": "pok-mon-crystal-version-gb-2000",
+    "name": "Pokémon Crystal Version",
+    "released_year": "2000",
+    "platform": "Game Boy",
+    "game_cover": "https://storage.ggemu.com/games/69d19939eb21396d61959bbe/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19a78eb21396d6195a132",
+    "url_slug": "pok-mon-dash-nds-2004",
+    "name": "Pokémon Dash",
+    "released_year": "2004",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/69d19a78eb21396d6195a132/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d1994aeb21396d61959c15",
+    "url_slug": "pok-mon-diamond-gb-2021",
+    "name": "Pokémon Diamond",
+    "released_year": "2006",
+    "platform": "Game Boy",
+    "game_cover": "https://storage.ggemu.com/games/69d1994aeb21396d61959c15/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19a49eb21396d6195a03f",
+    "url_slug": "pok-mon-diamond-version-nds-2006",
+    "name": "Pokémon Diamond Version",
+    "released_year": "2006",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/69d19a49eb21396d6195a03f/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69daa9c0eba13a33b9975ae9",
+    "url_slug": "pokemon-gold-gbc-1999",
+    "name": "Pokemon Gold",
+    "released_year": "1999",
+    "platform": "Game Boy Color",
+    "game_cover": "https://storage.ggemu.com/games/69daa9c0eba13a33b9975ae9/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d1993beb21396d61959bca",
+    "url_slug": "pok-mon-gold-version-gb-1999",
+    "name": "Pokémon Gold Version",
+    "released_year": "2000",
+    "platform": "Game Boy",
+    "game_cover": "https://storage.ggemu.com/games/69d1993beb21396d61959bca/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d1993ceb21396d61959bd3",
+    "url_slug": "pok-mon-green-version-gb-1996",
+    "name": "Pokémon Green Version",
+    "released_year": "1996",
+    "platform": "Game Boy",
+    "game_cover": "https://storage.ggemu.com/games/69d1993ceb21396d61959bd3/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19a55eb21396d6195a07b",
+    "url_slug": "pok-mon-heartgold-version-nds-2009",
+    "name": "Pokémon HeartGold Version",
+    "released_year": "2009",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/69d19a55eb21396d6195a07b/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19a5aeb21396d6195a096",
+    "url_slug": "pokemon-mystery-dungeon-explorers-of-fortune-nds-2024",
+    "name": "Pokemon Mystery Dungeon: Explorers of Fortune",
+    "released_year": "2008",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/69d19a5aeb21396d6195a096/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19a64eb21396d6195a0cc",
+    "url_slug": "pokemon-mystery-dungeon-explorers-of-heaven-nds-2025",
+    "name": "Pokemon Mystery Dungeon: Explorers of Heaven",
+    "released_year": "2009",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/69d19a64eb21396d6195a0cc/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19a52eb21396d6195a06c",
+    "url_slug": "pokemon-mystery-dungeon-explorers-of-sky-nds-2009",
+    "name": "Pokemon Mystery Dungeon: Explorers of Sky",
+    "released_year": "2009",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/69d19a52eb21396d6195a06c/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19a5beb21396d6195a099",
+    "url_slug": "pokemon-mystery-dungeon-explorers-of-the-spirit-nds-2023",
+    "name": "Pokemon Mystery Dungeon: Explorers of the Spirit",
+    "released_year": "2009",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/69d19a5beb21396d6195a099/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19a4feb21396d6195a060",
+    "url_slug": "pok-mon-pearl-version-nds-2006",
+    "name": "Pokémon Pearl Version",
+    "released_year": "2006",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/69d19a4feb21396d6195a060/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "6a383576dc2df26656f463ab",
+    "url_slug": "pokemon-pinball-gba-2003",
+    "name": "Pokemon Pinball",
+    "released_year": "2003",
+    "platform": "Game Boy Advance",
+    "game_cover": "https://storage.ggemu.com/games/6a383576dc2df26656f463ab/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19a44eb21396d6195a027",
+    "url_slug": "pok-mon-platinum-version-nds-2008",
+    "name": "Pokémon Platinum Version",
+    "released_year": "2008",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/69d19a44eb21396d6195a027/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19948eb21396d61959c0c",
+    "url_slug": "pok-mon-puzzle-challenge-gb-2000",
+    "name": "Pokémon Puzzle Challenge",
+    "released_year": "2000",
+    "platform": "Game Boy",
+    "game_cover": "https://storage.ggemu.com/games/69d19948eb21396d61959c0c/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19288eb21396d6195976f",
+    "url_slug": "pok-mon-puzzle-league-n64-2000",
+    "name": "Pokémon Puzzle League",
+    "released_year": "2000",
+    "platform": "Nintendo 64",
+    "game_cover": "https://storage.ggemu.com/games/69d19288eb21396d6195976f/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19a6eeb21396d6195a0fc",
+    "url_slug": "pok-mon-ranger-nds-2006",
+    "name": "Pokémon Ranger",
+    "released_year": "2006",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/69d19a6eeb21396d6195a0fc/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19a7aeb21396d6195a138",
+    "url_slug": "pok-mon-ranger-guardian-signs-nds-2010",
+    "name": "Pokémon Ranger: Guardian Signs",
+    "released_year": "2010",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/69d19a7aeb21396d6195a138/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19a77eb21396d6195a12c",
+    "url_slug": "pok-mon-ranger-shadows-of-almia-nds-2008",
+    "name": "Pokémon Ranger: Shadows of Almia",
+    "released_year": "2008",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/69d19a77eb21396d6195a12c/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19937eb21396d61959bb5",
+    "url_slug": "pok-mon-red-version-gb-1996",
+    "name": "Pokémon Red Version",
+    "released_year": "1996",
+    "platform": "Game Boy",
+    "game_cover": "https://storage.ggemu.com/games/69d19937eb21396d61959bb5/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69daa9feeba13a33b9975b0c",
+    "url_slug": "pokemon-silver-gbc-1999",
+    "name": "Pokemon Silver",
+    "released_year": "1999",
+    "platform": "Game Boy Color",
+    "game_cover": "https://storage.ggemu.com/games/69daa9feeba13a33b9975b0c/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d1993aeb21396d61959bc7",
+    "url_slug": "pok-mon-silver-version-gb-1985",
+    "name": "Pokémon Silver Version",
+    "released_year": "2000",
+    "platform": "Game Boy",
+    "game_cover": "https://storage.ggemu.com/games/69d1993aeb21396d61959bc7/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d1927feb21396d6195973f",
+    "url_slug": "pok-mon-snap-n64-1999",
+    "name": "Pokémon Snap",
+    "released_year": "1999",
+    "platform": "Nintendo 64",
+    "game_cover": "https://storage.ggemu.com/games/69d1927feb21396d6195973f/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19a46eb21396d6195a030",
+    "url_slug": "pok-mon-soulsilver-version-nds-2009",
+    "name": "Pokémon SoulSilver Version",
+    "released_year": "2009",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/69d19a46eb21396d6195a030/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19272eb21396d61959706",
+    "url_slug": "pok-mon-stadium-n64-1999",
+    "name": "Pokémon Stadium",
+    "released_year": "2000",
+    "platform": "Nintendo 64",
+    "game_cover": "https://storage.ggemu.com/games/69d19272eb21396d61959706/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19275eb21396d6195970f",
+    "url_slug": "pok-mon-stadium-2-n64-2000",
+    "name": "Pokémon Stadium 2",
+    "released_year": "2000",
+    "platform": "Nintendo 64",
+    "game_cover": "https://storage.ggemu.com/games/69d19275eb21396d6195970f/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69e00d4fb3f31da225dd7356",
+    "url_slug": "pokemon-team-rocket-game-boy-advance-2000",
+    "name": "Pokemon Team Rockect",
+    "released_year": "2000",
+    "platform": "Game Boy Advance",
+    "game_cover": "https://storage.ggemu.com/games/69e00d4fb3f31da225dd7356/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19942eb21396d61959beb",
+    "url_slug": "pok-mon-trading-card-game-gb-1998",
+    "name": "Pokémon Trading Card Game",
+    "released_year": "1998",
+    "platform": "Game Boy",
+    "game_cover": "https://storage.ggemu.com/games/69d19942eb21396d61959beb/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19947eb21396d61959c06",
+    "url_slug": "pok-mon-trading-card-game-2-the-invasion-of-team-gr-gb-2001",
+    "name": "Pokémon Trading Card Game 2: The Invasion of Team GR!",
+    "released_year": "2001",
+    "platform": "Game Boy",
+    "game_cover": "https://storage.ggemu.com/games/69d19947eb21396d61959c06/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69f778a98639a964960f3bb2",
+    "url_slug": "pokemon-unbound-gba-2020",
+    "name": "Pokemon Unbound",
+    "released_year": "2020",
+    "platform": "Game Boy Advance",
+    "game_cover": "https://storage.ggemu.com/games/69f778a98639a964960f3bb2/game_cover.jpeg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19a55eb21396d6195a07e",
+    "url_slug": "pok-mon-volt-white-2-redux-nds-2022",
+    "name": "Pokémon Volt White 2 Redux",
+    "released_year": "2012",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/69d19a55eb21396d6195a07e/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "6ae9f74c48185a6fd38c66ec",
+    "url_slug": "pokemon-white-nds-2010",
+    "name": "Pokemon White",
+    "released_year": "2010",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/6ae9f74c48185a6fd38c66ec/game_cover.webp",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "6ae9f7af48185a6fd38c6fac",
+    "url_slug": "pokemon-white-2-nds-2012",
+    "name": "Pokemon White 2",
+    "released_year": "2012",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/6ae9f7af48185a6fd38c6fac/game_cover.jpeg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19a45eb21396d6195a02d",
+    "url_slug": "pok-mon-white-version-nds-2010",
+    "name": "Pokémon White Version",
+    "released_year": "2010",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/69d19a45eb21396d6195a02d/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19a48eb21396d6195a039",
+    "url_slug": "pok-mon-white-version-2-nds-2012",
+    "name": "Pokémon White Version 2",
+    "released_year": "2012",
+    "platform": "Nintendo DS",
+    "game_cover": "https://storage.ggemu.com/games/69d19a48eb21396d6195a039/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  },
+  {
+    "_id": "69d19938eb21396d61959bb8",
+    "url_slug": "pok-mon-yellow-special-pikachu-edition-gb-1998",
+    "name": "Pokémon Yellow: Special Pikachu Edition",
+    "released_year": "1998",
+    "platform": "Game Boy",
+    "game_cover": "https://storage.ggemu.com/games/69d19938eb21396d61959bb8/game_cover.jpg",
+    "play_online": 1,
+    "downloadable": 1
+  }
+]

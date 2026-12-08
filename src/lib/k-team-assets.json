@@ -28,10 +28,22 @@
     "console": "/themes/es-k-team/favorites-console.png",
     "pointer": "/themes/es-k-team/favorites-pointer.png",
     "description": "在游戏库中收藏您最喜欢的游戏，以后可以在这里快速找到它们。",
-    "consolePosition": [0.182345, 0.68985],
-    "consoleSize": [0.50356, 0.50356],
-    "videoPosition": [0.18215, 0.6793],
-    "videoSize": [0.250497, 0.34520297]
+    "consolePosition": [
+      0.182345,
+      0.68985
+    ],
+    "consoleSize": [
+      0.50356,
+      0.50356
+    ],
+    "videoPosition": [
+      0.18215,
+      0.6793
+    ],
+    "videoSize": [
+      0.250497,
+      0.34520297
+    ]
   },
   "lastplayed": {
     "logo": "/themes/es-k-team/lastplayed-logo.png",
@@ -39,10 +51,22 @@
     "console": "/themes/es-k-team/lastplayed-console.png",
     "pointer": "/themes/es-k-team/lastplayed-pointer.png",
     "description": "显示当前浏览器最近玩过的游戏，按最后游玩顺序排列。",
-    "consolePosition": [0.182345, 0.68985],
-    "consoleSize": [0.50356, 0.50356],
-    "videoPosition": [0.18215, 0.6793],
-    "videoSize": [0.250497, 0.34520297]
+    "consolePosition": [
+      0.182345,
+      0.68985
+    ],
+    "consoleSize": [
+      0.50356,
+      0.50356
+    ],
+    "videoPosition": [
+      0.18215,
+      0.6793
+    ],
+    "videoSize": [
+      0.250497,
+      0.34520297
+    ]
   },
   "arcade": {
     "logo": "/themes/es-k-team/arcade-logo.png",
@@ -686,6 +710,29 @@
     "videoSize": [
       0.216,
       0.288
+    ]
+  },
+  "fbneohack": {
+    "logo": "/themes/es-k-team/fbneohack-logo.png",
+    "background": "/themes/es-k-team/fbneohack-background.jpeg",
+    "console": "/themes/es-k-team/fbneohack-console.png",
+    "pointer": "/themes/es-k-team/fbneohack-pointer.png",
+    "description": "FinalBurnNEO提供了可供模拟的各种不同类型的街机游戏，包括格斗类、射击类、运动类以及经典的红白机游戏等。这些游戏的ROM文件可以通过互联网下载获取，也可以从原始的街机游戏机上复制得到。",
+    "consolePosition": [
+      0.155,
+      0.5915
+    ],
+    "consoleSize": [
+      0.8165,
+      0.8165
+    ],
+    "videoPosition": [
+      0.055,
+      0.49799
+    ],
+    "videoSize": [
+      0.1997,
+      0.2677
     ]
   }
 }

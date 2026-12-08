@@ -1,8 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-import { getMemberFromRequest, jsonError, memberDb } from '#/lib/member-auth.server'
+import { env } from 'cloudflare:workers'
+import { readRecentVisitorActivity } from '#/lib/visitor-activity.server'
+import { cachedPublicRanking } from '#/lib/edge-ranking-cache.server'
+import { assertSameOrigin, getMemberFromRequest, jsonError, memberDb } from '#/lib/member-auth.server'
 
-type CountRow = { count: number | string }
 
 export const Route = createFileRoute('/api/owner-site-stats')({
   server: {
@@ -16,75 +18,45 @@ export const Route = createFileRoute('/api/owner-site-stats')({
           })
         }
 
-        await ensureVisitorStatsTable()
         const today = getShanghaiDateKey()
         const month = today.slice(0, 7)
-        const [online, daily, monthly] = await Promise.all([
-          memberDb().prepare(`
-            SELECT COUNT(DISTINCT visitor_key) AS count
-            FROM site_visitor_daily
-            WHERE last_seen_at >= ?
-          `).bind(toSqlTimestamp(Date.now() - 10 * 60_000)).first<CountRow>(),
-          memberDb().prepare(`
-            SELECT COUNT(*) AS count FROM site_visitor_daily WHERE visit_date = ?
-          `).bind(today).first<CountRow>(),
-          memberDb().prepare(`
-            SELECT COUNT(DISTINCT visitor_key) AS count
-            FROM site_visitor_daily WHERE substr(visit_date, 1, 7) = ?
-          `).bind(month).first<CountRow>(),
-        ])
+        const activeCount = await readRecentVisitorActivity(env.LEADERBOARD_DB)
+        const stats = await memberDb().prepare(`
+          SELECT
+           COUNT(CASE WHEN visit_date=? THEN 1 END) AS today,
+           COUNT(DISTINCT visitor_key) AS month
+          FROM site_visitor_daily WHERE visit_date>=?
+        `).bind(today,month+'-01')
+          .first<{today:number|string;month:number|string}>()
 
         return Response.json({
-          online: toCount(online),
-          today: toCount(daily),
-          month: toCount(monthly),
+          online: activeCount,
+          today: Number(stats?.today || 0),
+          month: Number(stats?.month || 0),
           updatedAt: Date.now(),
         }, { headers: { 'Cache-Control': 'private, no-store' } })
       },
       POST: async ({ request }) => {
         const body = await request.json().catch(() => ({})) as { guestKey?: unknown }
-        const member = await getMemberFromRequest(request)
-        const guestKey = normalizeGuestKey(body.guestKey)
-        const visitorKey = member ? `member:${member.id}` : guestKey
+        assertSameOrigin(request)
+        const visitorKey = normalizeGuestKey(body.guestKey)
         if (!visitorKey) return jsonError('访客信息无效')
-        if (member?.id === 'local-owner-00001') return Response.json({ recorded: true, preview: true })
-
-        await ensureVisitorStatsTable()
+        // Keep only the current month's visitor rows, once per shared cache window.
+        const monthStart = getShanghaiDateKey().slice(0,7)+'-01'
+        await cachedPublicRanking('visitor-retention:'+monthStart,86400,async()=>{
+          await memberDb().prepare('DELETE FROM site_visitor_daily WHERE visit_date < ?').bind(monthStart).run()
+          return { cleaned:true }
+        })
         await memberDb().prepare(`
           INSERT INTO site_visitor_daily (visitor_key, visit_date, first_seen_at, last_seen_at)
           VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-          ON CONFLICT(visitor_key, visit_date) DO UPDATE SET last_seen_at = CURRENT_TIMESTAMP
-          WHERE site_visitor_daily.last_seen_at < ?
-        `).bind(visitorKey, getShanghaiDateKey(), toSqlTimestamp(Date.now() - 4 * 60_000)).run()
+          ON CONFLICT(visitor_key, visit_date) DO NOTHING
+        `).bind(visitorKey, getShanghaiDateKey()).run()
         return Response.json({ recorded: true }, { headers: { 'Cache-Control': 'no-store' } })
       },
     },
   },
 })
-
-let tableReady: Promise<void> | null = null
-
-function ensureVisitorStatsTable() {
-  tableReady ??= (async () => {
-    await memberDb().prepare(`
-      CREATE TABLE IF NOT EXISTS site_visitor_daily (
-        visitor_key TEXT NOT NULL,
-        visit_date TEXT NOT NULL,
-        first_seen_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        last_seen_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (visitor_key, visit_date)
-      )
-    `).run()
-    await memberDb().prepare(`
-      CREATE INDEX IF NOT EXISTS site_visitor_daily_last_seen_idx
-      ON site_visitor_daily (last_seen_at)
-    `).run()
-  })().catch((error) => {
-    tableReady = null
-    throw error
-  })
-  return tableReady
-}
 
 function normalizeGuestKey(value: unknown) {
   const key = typeof value === 'string' ? value.trim() : ''
@@ -97,10 +69,3 @@ function getShanghaiDateKey() {
   }).format(new Date())
 }
 
-function toCount(row: CountRow | null) {
-  return Math.max(0, Math.floor(Number(row?.count) || 0))
-}
-
-function toSqlTimestamp(value: number) {
-  return new Date(value).toISOString().replace('T', ' ').replace('Z', '')
-}

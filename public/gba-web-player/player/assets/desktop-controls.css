@@ -1,0 +1,117 @@
+.desktop-controls {
+  width: min(460px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 16px;
+  border: 1px solid #60718d;
+  border-radius: 16px;
+  background: #142139;
+  color: #eef4ff;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.desktop-controls::backdrop { background: #000b; }
+.desktop-controls h2 { margin: 0; font-size: 20px; }
+.desktop-controls p { margin: 8px 0; color: #d4e0f0; font-size: 13px; line-height: 1.5; }
+.desktop-controls p:empty { display: none; }
+.desktop-controls table { width: 100%; table-layout: fixed; border-spacing: 6px 4px; }
+.desktop-controls th:first-child { width: 60px; text-align: left; }
+.desktop-controls th { font-size: 13px; }
+.desktop-controls button { min-height: 32px; padding: 4px 8px; border: 1px solid #7a8ba7; border-radius: 7px; background: #293e60; color: inherit; font-size: 13px; cursor: pointer; }
+.desktop-controls td button { width: 100%; overflow-wrap: anywhere; }
+.desktop-controls button[aria-pressed="true"] { background: #34498d; border-color: #a7baff; }
+.desktop-controls form { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.gba-desktop-key-label { display: none; }
+.screen-bottom-band [data-action="exit-game"] { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .console-shell .screen-bottom-band { height: 58px; padding-top: 16px; }
+  .console-shell .screen-bottom-band .orientation-toggle {
+    min-width: 66px;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+  .screen-bottom-band [data-action="exit-game"] { display: inline-block; }
+}
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .gba-desktop-key-label {
+    display: block;
+    position: fixed;
+    z-index: 9;
+    min-width: 34px;
+    min-height: 22px;
+    max-width: 104px;
+    padding: 1px 5px;
+    border: 1px solid #8290a6;
+    border-radius: 5px;
+    background: #14243d;
+    color: #fff;
+    font: 600 12px Arial, sans-serif;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  .gba-desktop-key-label:hover { background: #293e60; }
+  .gba-desktop-key-label:not([style]),
+  body:has(.combo-position-toolbar:not([hidden])) .gba-desktop-key-label { visibility: hidden; }
+}
+@media (min-width: 900px) and (min-height: 500px) and (orientation: landscape) and (hover: hover) and (pointer: fine) {
+  body:not(.manual-landscape) .console-shell .screen-frame {
+    width: min(880px, calc(100% - 420px), calc((100dvh - 160px) * 1.35));
+  }
+}
+body.desktop-landscape .console-shell {
+  --game-width: min(920px, calc(100% - 360px), calc((100dvh - 170px) * 1.5));
+  display: block;
+  max-width: 1280px;
+}
+body.desktop-landscape .console-shell .screen-frame {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  width: var(--game-width);
+  max-width: none;
+  transform: translateX(-50%);
+}
+body.desktop-landscape .console-shell .controls {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  pointer-events: none;
+}
+body.desktop-landscape .controls button,
+body.desktop-landscape .controls .dpad { pointer-events: auto; }
+body.desktop-landscape .console-shell .controls .dpad,
+body.desktop-landscape .console-shell .controls .action-buttons {
+  top: 50%;
+  transform: translateY(-50%) scale(.88);
+}
+body.desktop-landscape .console-shell .controls .dpad {
+  left: max(12px, calc((100% - var(--game-width)) / 2 - 160px));
+  transform-origin: left center;
+}
+body.desktop-landscape .console-shell .controls .action-buttons {
+  right: max(12px, calc((100% - var(--game-width)) / 2 - 160px));
+  transform-origin: right center;
+}
+body.desktop-landscape .console-shell .system-buttons {
+  top: auto;
+  right: auto;
+  left: 50%;
+  bottom: 64px;
+  margin-left: -82px;
+}
+body.desktop-landscape .console-shell .function-bar {
+  position: absolute;
+  right: auto;
+  left: 50%;
+  bottom: 12px;
+  width: min(420px, 80%);
+  max-width: none;
+  margin: 0;
+  transform: translateX(-50%);
+}

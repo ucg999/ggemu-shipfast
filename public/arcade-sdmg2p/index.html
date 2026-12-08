@@ -1,0 +1,46 @@
+<!doctype html><script src="/shared/arcade-core-cache.js?v=1"></script>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>超级大满贯2加强版</title>
+
+<link rel="stylesheet" href="../raiden-online/assets/rank-design.css"><link rel="stylesheet" href="style.css?layout=golden-middle&v=4">
+<script type="application/x-member-game" data-member-type="module" data-member-src="/shared/wanted-static-game.js?v=presence-1"></script><script src="/shared/hourly-data.js?v=2"></script><script src="/shared/local-member-wallet.js?v=hourly-exit-1"></script><script defer src="/shared/member-access.js?v=hourly-exit-1"></script><script defer src="/shared/member-game-gate.js?v=hourly-exit-1"></script><link rel="stylesheet" href="/shared/arcade-interface-lock.css?v=2"><script defer src="/shared/arcade-interface-lock.js?v=2"></script></head>
+<body><main>
+
+<div class="game-screen"><canvas id="canvas" width="512" height="384" tabindex="0" aria-label="超级大满贯2加强版游戏画面"></canvas></div>
+<section class="wallet-info" aria-label="游戏币信息"><span>浏览器游戏币<strong id="browser-coins">—</strong></span><span>会员游戏币<strong id="member-coins">—</strong></span><span>本局已投游戏币<strong id="invested-coins">0</strong></span><span>本局已得游戏币<strong id="earned-coins">0</strong></span></section>
+<p id="account-status" role="status"></p><div class="load-state"><div id="loading-status" role="status">正在加载…</div><button id="start" hidden>重新加载</button></div>
+<nav aria-label="游戏操作">
+<section class="key-zone system-keys" aria-label="投退币与开局"><select id="coin-amount" hidden><option value="1" selected>1</option></select><button id="paid-coin">投币</button>
+<button id="cashout">退币</button>
+<button data-code="Digit3" data-key="3">押注</button>
+<button data-code="KeyN" data-key="n">摸打</button>
+<button data-code="Digit1" data-key="1">开始</button></section>
+<section class="key-zone action-keys" aria-label="麻将操作"><button data-code="Space" data-key=" ">吃</button>
+<button data-code="AltLeft" data-key="Alt">碰</button>
+<button data-code="ControlLeft" data-key="Control">杠</button>
+<button data-code="ShiftLeft" data-key="Shift">听</button>
+<button data-code="KeyZ" data-key="z">胡</button></section>
+<section class="key-zone tile-keys" aria-label="选择手牌"><button data-code="KeyA" data-key="a">A</button>
+<button data-code="KeyB" data-key="b">B</button>
+<button data-code="KeyC" data-key="c">C</button>
+<button data-code="KeyD" data-key="d">D</button>
+<button data-code="KeyE" data-key="e">E</button>
+<button data-code="KeyF" data-key="f">F</button>
+<button data-code="KeyG" data-key="g">G</button>
+<button data-code="KeyH" data-key="h">H</button>
+<button data-code="KeyI" data-key="i">I</button>
+<button data-code="KeyJ" data-key="j">J</button>
+<button data-code="KeyK" data-key="k">K</button>
+<button data-code="KeyL" data-key="l">L</button>
+<button data-code="KeyM" data-key="m">M</button>
+<button data-code="KeyN" data-key="n">N</button></section>
+<section class="key-zone action-keys" aria-label="收分与比大小"><button data-code="ControlRight" data-key="Control">得分</button><button data-code="ShiftRight" data-key="Shift">比大小</button><button data-code="Enter" data-key="Enter">大</button><button data-code="Backspace" data-key="Backspace">小</button></section>
+<section class="key-zone extra-keys" aria-label="排行榜与退币"><button id="open-ranks" style="display:none" disabled>排行榜</button><button id="exit-game">退币退出</button></section>
+</nav>
+
+<small>18+ · 禁止赌博 · 仅供娱乐<span id="cycle-mode"> · 普通模式</span></small></main><dialog id="ranks" aria-labelledby="rank-title"><header class="rank-header"><h2 id="rank-title">超级大满贯2加强版全国排行榜</h2><button id="close-ranks" aria-label="关闭排行榜">关闭</button></header><div class="rank-tabs"><button data-rank="score" aria-pressed="true">累计赢游戏币数</button><button data-rank="time" aria-pressed="false">游玩时长榜</button></div><p id="rank-status" role="status"></p><div id="rank-podium" class="rank-podium"></div><ol id="rank-rows"></ol><button id="refresh-ranks">刷新</button><p>累计每局实际赢得的游戏币，投币不计得分。<span id="rank-sync-status" role="status"></span></p></dialog>
+<dialog id="portrait-notice" aria-labelledby="portrait-title"><div class="portrait-icon" aria-hidden="true">↻</div><h2 id="portrait-title">请转回竖屏游玩</h2><p>游戏已暂停，转回竖屏后继续。</p></dialog>
+<script type="application/x-member-game" data-member-src="portrait.js"></script><script type="application/x-member-game" data-member-src="../shared/arcade-hold-bet.js"></script><script type="application/x-member-game" data-member-src="../shared/arcade-low-power.js" data-frameskip="0"></script><script type="application/x-member-game" data-member-src="chance-cycle.js?v=ordinary-reach-5-reward-1"></script><script type="application/x-member-game" data-member-src="native-wallet.js?v=hourly-exit-1"></script><script type="application/x-member-game" data-member-src="player.js?v=ordinary-reach-5-reward-1"></script><script type="application/x-member-game" data-member-src="wallet.js?v=hourly-exit-1"></script><script type="application/x-member-game" data-member-src="../shared/arcade-rank-podium.js"></script><script type="application/x-member-game" data-member-src="info.js"></script><script type="application/x-member-game" data-member-src="session.js?v=guest5-1"></script></body></html>

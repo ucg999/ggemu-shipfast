@@ -1,90 +1,64 @@
+import { GAME_RANKINGS_ENABLED } from '#/lib/game-rankings'
+import { MAX_MEMBER_COIN_BALANCE } from '../lib/member-coin-limits.ts'
+import { ensureOriginalGameSchema } from '#/lib/original-game-storage.server'
+import { claimOriginalGameRewards } from '#/lib/original-game-claims.server'
+import { readHistoricalRankingData, type HistoricalRankings } from '#/lib/coin-historical-rankings.server'
 import { BONUS_RANK_NAMES } from '#/lib/coin-bonus-ranking'
 import { createFileRoute } from '@tanstack/react-router'
 
-import { assertSameOrigin, getMemberFromRequest, jsonError, leaderboardDb, memberDb } from '#/lib/member-auth.server'
+import { assertSameOrigin, getMemberFromRequest, jsonError, originalGameDb as leaderboardDb, originalGamesUseSupabase, memberDb } from '#/lib/member-auth.server'
+import { cachedPublicRanking as cachePublicRanking } from '#/lib/edge-ranking-cache.server'
+import { COIN_WEEKLY_REWARDS_SQL, settleBombWeeklyRewards } from '#/lib/coin-weekly-rewards.server'
 
 type RankRow = { display_name: string; score: number; wins: number; losses: number; updated_at: string }
 type WeeklyCoinRow = { player_id: string; display_name: string; coins: number }
+type CoinWeeklyAward = { period_key: string; reward_coins: number; reward_type: 'cashout' | 'bomb' }
 type PresenceRow = { member_id: string; display_name: string; bets_json: string; game_mode: string; credits: number; room_id: string | null; room_seat: number | null; last_seen_at: string }
 type SharedRoundRow = { round_token: string; starts_at_ms: number; target_index: number; award_member_id: string | null; award_amount: number; competition_round: number; competition_jackpot: number }
 type CompetitionRow = { round_number: number; jackpot: number; win_counts_json: string; win_coins_json: string; last_round_token: string | null }
+
+function readCachedPublicRanking<T>(key:string, ttl:number, load:()=>Promise<T>, force=false) {
+ return cachePublicRanking((originalGamesUseSupabase()?'original-forward-v1:':'original-d1:')+key,ttl,load,force)
+}
+async function ensureStorage() { if(originalGamesUseSupabase()) await ensureOriginalGameSchema(leaderboardDb()) }
 
 export const Route = createFileRoute('/api/coin-challenge-community')({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        if (!GAME_RANKINGS_ENABLED) return Response.json({ leaderboard: [], pendingRewards: [], disabled: true })
+        await ensureStorage()
         const searchParams = new URL(request.url).searchParams
+        const force = searchParams.get('refresh') === '1'
+        const cachedPublicRanking = <T>(key:string, ttl:number, load:()=>Promise<T>) => readCachedPublicRanking(key,ttl,load,force)
+        const rewardsOnly = searchParams.get('rewardsOnly') === '1'
         const channel = normalizeChatChannel(searchParams.get('channel'))
         const leaderboardMode = normalizeArenaMode(searchParams.get('mode'))
         if (searchParams.get('round') === '1' || searchParams.get('room') === '1') {
           return jsonError('联机功能已关闭', 410)
         }
-        if (searchParams.get('round') === '1') {
-          const sharedRound = await memberDb().prepare(`
-            SELECT round_token, starts_at_ms, target_index, award_member_id, award_amount, competition_round, competition_jackpot FROM coin_challenge_shared_rounds WHERE room_id = '1'
-          `).first<SharedRoundRow>()
-          return Response.json({
-            sharedRound: sharedRound && sharedRound.starts_at_ms >= Date.now() - 12_000
-              ? sharedRoundView(sharedRound)
-              : null,
-          }, { headers: { 'Cache-Control': 'private, no-store' } })
-        }
         const member = await getMemberFromRequest(request)
-        if (searchParams.get('room') === '1') {
-          const [onlineResult, sharedRound, competition] = await Promise.all([
-            memberDb().prepare(`
-              SELECT member_id, display_name, bets_json, game_mode, credits, room_id, room_seat, last_seen_at
-              FROM coin_challenge_presence WHERE game_channel = ? AND last_seen_at >= datetime('now', '-30 minutes')
-              ORDER BY last_seen_at DESC LIMIT 30
-            `).bind(channel).all<PresenceRow>(),
-            memberDb().prepare(`SELECT round_token, starts_at_ms, target_index, award_member_id, award_amount, competition_round, competition_jackpot FROM coin_challenge_shared_rounds WHERE room_id = '1'`).first<SharedRoundRow>(),
-            memberDb().prepare(`SELECT round_number, jackpot, win_counts_json, win_coins_json, last_round_token FROM coin_challenge_room_competitions WHERE room_id = '1'`).first<CompetitionRow>(),
-          ])
-          const now = Date.now()
-          return Response.json({
-            online: onlineResult.results.length,
-            winCounts: parseWinCounts(competition?.win_counts_json),
-            winCoins: parseWinCounts(competition?.win_coins_json),
-            sharedRound: sharedRound && sharedRound.starts_at_ms >= now - 12_000 ? sharedRoundView(sharedRound) : null,
-            room: {
-              joined: Boolean(member && onlineResult.results.some(row => row.member_id === member.id && row.room_id === '1')),
-              count: onlineResult.results.filter(row => row.room_id === '1').length,
-              capacity: 4,
-            },
-            players: onlineResult.results.map(row => ({
-              memberId: row.member_id, displayName: row.display_name, bets: parseBets(row.bets_json),
-              mode: row.game_mode, credits: Math.max(0, Number(row.credits) || 0),
-              inRoom: row.room_id === '1', seat: row.room_seat,
-            })),
-          }, { headers: { 'Cache-Control': 'private, no-store' } })
-        }
         const leaderboardGame = channel === 'ghost-hunter' ? 'ghost-hunter' : channel === 'red-blue-arena' ? 'red-blue-arena' : 'coin-challenge'
         const leaderboardPeriodKey = channel === 'red-blue-arena' ? leaderboardMode : 'all'
         const leaderboardMetric = channel === 'red-blue-arena' ? 's.wins' : 's.score'
-        if (channel === 'red-blue-arena') await settleArenaWeeks()
-        if (channel === 'coin-challenge') await Promise.all([settleCoinChallengeWeeks(), settleCoinChallengeBombWeeks()])
-        if (channel === 'ghost-hunter') await settleGhostHunterWeeks()
-        const rankPromise = leaderboardDb().prepare(`
+        await cachedPublicRanking(`community-settlement-${channel}-${getArenaWeekKey(Date.now())}`, 3600, async () => {
+          if (channel === 'red-blue-arena') await settleArenaWeeks()
+          if (channel === 'coin-challenge') await settleCoinChallengeBombWeeks()
+          if (channel === 'ghost-hunter') await settleGhostHunterWeeks()
+          return true
+        })
+        const rankPromise = rewardsOnly ? Promise.resolve({ results: [] as RankRow[] }) : cachedPublicRanking<{ results: RankRow[] }>(`community-main-${leaderboardGame}-${leaderboardPeriodKey}`, 3600, () => leaderboardDb().prepare(`
           SELECT p.nickname AS display_name, ${leaderboardMetric} AS score, s.wins, s.losses, s.updated_at
           FROM leaderboard_scores s JOIN leaderboard_players p ON p.player_id = s.player_id
           WHERE s.game_id = ? AND s.period_type = 'all' AND s.period_key = ? AND ${channel === 'red-blue-arena' ? '(s.wins + s.losses)' : leaderboardMetric} > 0
           ORDER BY ${leaderboardMetric} DESC, s.losses ASC, s.updated_at ASC LIMIT ${channel === 'coin-challenge' ? 3 : 10}
-        `).bind(leaderboardGame, leaderboardPeriodKey).all<RankRow>()
-        const [onlineResult, sharedRound, competition, rankResult] = await Promise.all([
-          memberDb().prepare(`
-            SELECT member_id, display_name, bets_json, game_mode, credits, room_id, room_seat, last_seen_at
-            FROM coin_challenge_presence WHERE game_channel = ? AND last_seen_at >= datetime('now', '-30 minutes')
-            ORDER BY last_seen_at DESC LIMIT 30
-          `).bind(channel).all<PresenceRow>(),
-          memberDb().prepare(`SELECT round_token, starts_at_ms, target_index, award_member_id, award_amount, competition_round, competition_jackpot FROM coin_challenge_shared_rounds WHERE room_id = '1'`).first<SharedRoundRow>(),
-          memberDb().prepare(`SELECT round_number, jackpot, win_counts_json, win_coins_json, last_round_token FROM coin_challenge_room_competitions WHERE room_id = '1'`).first<CompetitionRow>(),
-          rankPromise,
-        ])
+        `).bind(leaderboardGame, leaderboardPeriodKey).all<RankRow>())
+        const rankResult = await rankPromise
         const now = Date.now()
         const weeklyKey = getArenaWeekKey(now)
         const expiredRewards = member ? await expireCommunityRewards(member.id, channel) : []
-        const [bountyResult, arrestResult] = channel === 'red-blue-arena'
-          ? await Promise.all([
+        const [bountyResult, arrestResult] = !rewardsOnly && channel === 'red-blue-arena'
+          ? await cachedPublicRanking<[{ results: WeeklyCoinRow[] }, { results: WeeklyCoinRow[] }]>(`community-arena-week-${weeklyKey}`, 3600, () => Promise.all([
               leaderboardDb().prepare(`
                 SELECT s.player_id, p.nickname AS display_name, s.won_coins AS coins
                 FROM arena_weekly_coin_scores s JOIN leaderboard_players p ON p.player_id = s.player_id
@@ -97,17 +71,17 @@ export const Route = createFileRoute('/api/coin-challenge-community')({
                 WHERE s.period_key = ? AND s.lost_coins > 0
                 ORDER BY s.lost_coins DESC, s.updated_at ASC LIMIT 10
               `).bind(weeklyKey).all<WeeklyCoinRow>(),
-            ])
+            ]))
           : [{ results: [] as WeeklyCoinRow[] }, { results: [] as WeeklyCoinRow[] }]
-        const lastWeekChampion = channel === 'red-blue-arena'
-          ? await leaderboardDb().prepare(`
+        const lastWeekChampion = !rewardsOnly && channel === 'red-blue-arena'
+          ? await cachedPublicRanking<{ display_name: string | null } | null>(`community-arena-champion-${weeklyKey}`, 3600, () => leaderboardDb().prepare(`
               SELECT CASE WHEN x.reward_coins > 0 THEN arrest.nickname ELSE bounty.nickname END AS display_name
               FROM arena_weekly_settlements x
               LEFT JOIN leaderboard_players bounty ON bounty.player_id = x.bounty_player_id
               LEFT JOIN leaderboard_players arrest ON arrest.player_id = x.arrest_player_id
               WHERE x.period_key < ?
               ORDER BY x.period_key DESC LIMIT 1
-            `).bind(weeklyKey).first<{ display_name: string | null }>()
+            `).bind(weeklyKey).first<{ display_name: string | null }>())
           : null
         const pendingArenaRewards = channel === 'red-blue-arena' && member
           ? await leaderboardDb().prepare(`
@@ -117,57 +91,53 @@ export const Route = createFileRoute('/api/coin-challenge-community')({
               ORDER BY period_key ASC
             `).bind(member.id).all<{ period_key: string; reward_coins: number }>()
           : { results: [] as Array<{ period_key: string; reward_coins: number }> }
-        const coinWeeklyResult = channel === 'coin-challenge'
-          ? await leaderboardDb().prepare(`
+        const coinWeeklyResult = !rewardsOnly && channel === 'coin-challenge'
+          ? await cachedPublicRanking<{ results: WeeklyCoinRow[] }>(`community-coin-week-top5-${weeklyKey}`, 3600, () => leaderboardDb().prepare(`
               SELECT s.player_id, p.nickname AS display_name, s.cashout_coins AS coins
               FROM coin_challenge_weekly_cashouts s JOIN leaderboard_players p ON p.player_id = s.player_id
               WHERE s.period_key = ? AND s.cashout_coins > 0
-              ORDER BY s.cashout_coins DESC, s.updated_at ASC LIMIT 10
-            `).bind(weeklyKey).all<WeeklyCoinRow>()
+              ORDER BY s.cashout_coins DESC, s.updated_at ASC, s.player_id ASC LIMIT 5
+            `).bind(weeklyKey).all<WeeklyCoinRow>())
           : { results: [] as WeeklyCoinRow[] }
-        const bombWeeklyResult = channel === 'coin-challenge'
-          ? await leaderboardDb().prepare(`
+        const bombWeeklyResult = !rewardsOnly && channel === 'coin-challenge'
+          ? await cachedPublicRanking<{ results: WeeklyCoinRow[] }>(`community-bomb-week-top5-${weeklyKey}`, 3600, () => leaderboardDb().prepare(`
               SELECT s.player_id, p.nickname AS display_name, (s.bomb_hits + s.ghost_hits) AS coins
               FROM coin_challenge_weekly_special_hits s JOIN leaderboard_players p ON p.player_id = s.player_id
               WHERE s.period_key = ? AND (s.bomb_hits + s.ghost_hits) > 0
-              ORDER BY coins DESC, s.updated_at ASC LIMIT 10
-            `).bind(weeklyKey).all<WeeklyCoinRow>()
+              ORDER BY coins DESC, s.updated_at ASC, s.player_id ASC LIMIT 5
+            `).bind(weeklyKey).all<WeeklyCoinRow>())
           : { results: [] as WeeklyCoinRow[] }
-        const lastCoinChampion = channel === 'coin-challenge'
-          ? await leaderboardDb().prepare(`
+        const lastCoinChampion = !rewardsOnly && channel === 'coin-challenge'
+          ? await cachedPublicRanking<{ display_name: string | null } | null>(`community-coin-champion-${weeklyKey}`, 3600, () => leaderboardDb().prepare(`
               SELECT p.nickname AS display_name
               FROM coin_challenge_weekly_settlements x
               LEFT JOIN leaderboard_players p ON p.player_id = x.champion_player_id
               WHERE x.period_key < ? ORDER BY x.period_key DESC LIMIT 1
-            `).bind(weeklyKey).first<{ display_name: string | null }>()
+            `).bind(weeklyKey).first<{ display_name: string | null }>())
           : null
         const pendingCoinRewards = channel === 'coin-challenge' && member
           ? await leaderboardDb().prepare(`
-              SELECT period_key, reward_coins FROM (
-                SELECT period_key, reward_coins FROM coin_challenge_weekly_settlements
-                WHERE champion_player_id = ? AND reward_coins > 0 AND reward_applied = 0
-                UNION ALL
-                SELECT period_key, reward_coins FROM coin_challenge_bomb_weekly_settlements
-                WHERE champion_player_id = ? AND reward_coins > 0 AND reward_applied = 0
-              ) WHERE datetime('now') < datetime(period_key, '+7 days', '+19 hours')
+              SELECT period_key, reward_coins, reward_type FROM (
+                ${COIN_WEEKLY_REWARDS_SQL}
+              ) AS pending WHERE datetime('now') < datetime(period_key, '+7 days', '+19 hours')
               ORDER BY period_key ASC
-            `).bind(member.id, member.id).all<{ period_key: string; reward_coins: number }>()
-          : { results: [] as Array<{ period_key: string; reward_coins: number }> }
-        const ghostWeeklyResult = channel === 'ghost-hunter'
-          ? await leaderboardDb().prepare(`
+            `).bind(member.id, member.id).all<CoinWeeklyAward>()
+          : { results: [] as CoinWeeklyAward[] }
+        const ghostWeeklyResult = !rewardsOnly && channel === 'ghost-hunter'
+          ? await cachedPublicRanking<{ results: WeeklyCoinRow[] }>(`community-ghost-week-${weeklyKey}`, 3600, () => leaderboardDb().prepare(`
               SELECT s.player_id, p.nickname AS display_name, s.score AS coins
               FROM leaderboard_scores s JOIN leaderboard_players p ON p.player_id = s.player_id
               WHERE s.game_id = 'ghost-hunter' AND s.period_type = 'weekly' AND s.period_key = ? AND s.score > 0
               ORDER BY s.score DESC, s.updated_at ASC LIMIT 10
-            `).bind(weeklyKey).all<WeeklyCoinRow>()
+            `).bind(weeklyKey).all<WeeklyCoinRow>())
           : { results: [] as WeeklyCoinRow[] }
-        const lastGhostChampion = channel === 'ghost-hunter'
-          ? await leaderboardDb().prepare(`
+        const lastGhostChampion = !rewardsOnly && channel === 'ghost-hunter'
+          ? await cachedPublicRanking<{ display_name: string | null } | null>(`community-ghost-champion-${weeklyKey}`, 3600, () => leaderboardDb().prepare(`
               SELECT p.nickname AS display_name
               FROM ghost_hunter_weekly_settlements x
               LEFT JOIN leaderboard_players p ON p.player_id = x.champion_player_id
               WHERE x.period_key < ? ORDER BY x.period_key DESC LIMIT 1
-            `).bind(weeklyKey).first<{ display_name: string | null }>()
+            `).bind(weeklyKey).first<{ display_name: string | null }>())
           : null
         const pendingGhostRewards = channel === 'ghost-hunter' && member
           ? await leaderboardDb().prepare(`
@@ -177,53 +147,28 @@ export const Route = createFileRoute('/api/coin-challenge-community')({
               ORDER BY period_key ASC
             `).bind(member.id).all<{ period_key: string; reward_coins: number }>()
           : { results: [] as Array<{ period_key: string; reward_coins: number }> }
-        const singleCashouts = channel === 'coin-challenge' ? await leaderboardDb().prepare(`
-          SELECT p.nickname AS display_name, MAX(s.score) AS coins
-          FROM leaderboard_submissions s JOIN leaderboard_players p ON p.player_id = s.player_id
-          WHERE s.game_id = 'coin-challenge' AND s.score > 0
-          GROUP BY s.player_id, p.nickname ORDER BY coins DESC, s.player_id ASC LIMIT 3
-        `).all<WeeklyCoinRow>() : { results: [] }
-        const bonusChampions = channel === 'coin-challenge' ? await Promise.all(Object.keys(BONUS_RANK_NAMES).map(async kind => {
-          const row = await leaderboardDb().prepare(`
-            SELECT p.nickname AS display_name, COUNT(*) AS hits
-            FROM leaderboard_submissions s JOIN leaderboard_players p ON p.player_id = s.player_id
-            WHERE s.game_id = ? GROUP BY s.player_id, p.nickname
-            ORDER BY hits DESC, MAX(s.created_at) ASC, s.player_id ASC LIMIT 1
-          `).bind('coin-bonus:' + kind).first<{ display_name: string; hits: number }>()
-          return { kind, displayName: row?.display_name ?? '', count: Number(row?.hits ?? 0) }
-        })) : []
+        const historicalRankings = !rewardsOnly && channel === 'coin-challenge'
+          ? await getHistoricalRankings(force)
+          : { singleCashouts: [], bonusChampions: [] }
         return Response.json({
-          singleCashoutLeaderboard: singleCashouts.results.map((row: WeeklyCoinRow, index: number) => ({ rank: index + 1, displayName: row.display_name, coins: row.coins })),
-          bonusChampions,
+          singleCashoutLeaderboard: historicalRankings.singleCashouts.map((row, index) => ({ rank: index + 1, displayName: row.display_name, coins: row.coins })),
+          bonusChampions: historicalRankings.bonusChampions,
           leaderboard: rankResult.results.map((row: RankRow, index: number) => ({ rank: index + 1, displayName: row.display_name, score: row.score, wins: row.wins, losses: row.losses, updatedAt: row.updated_at })),
           bountyLeaderboard: bountyResult.results.map((row, index) => ({ rank: index + 1, displayName: row.display_name, coins: row.coins })),
           arrestLeaderboard: arrestResult.results.map((row, index) => ({ rank: index + 1, displayName: row.display_name, coins: row.coins })),
           weeklyLeaderboard: (channel === 'ghost-hunter' ? ghostWeeklyResult.results : coinWeeklyResult.results).map((row, index) => ({ rank: index + 1, displayName: row.display_name, coins: row.coins })),
           bombWeeklyLeaderboard: bombWeeklyResult.results.map((row, index) => ({ rank: index + 1, displayName: row.display_name, coins: row.coins })),
           lastWeekChampion: channel === 'coin-challenge' ? lastCoinChampion?.display_name ?? null : channel === 'ghost-hunter' ? lastGhostChampion?.display_name ?? null : lastWeekChampion?.display_name ?? null,
-          pendingRewards: (channel === 'coin-challenge' ? pendingCoinRewards.results : channel === 'ghost-hunter' ? pendingGhostRewards.results : pendingArenaRewards.results).map(row => ({ periodKey: row.period_key, coins: row.reward_coins })),
+          pendingRewards: (channel === 'coin-challenge' ? pendingCoinRewards.results : channel === 'ghost-hunter' ? pendingGhostRewards.results : pendingArenaRewards.results)
+            .map((row: { period_key: string; reward_coins: number; reward_type?: CoinWeeklyAward['reward_type'] }) => ({ periodKey: row.period_key, coins: row.reward_coins, kind: row.reward_type })),
           expiredRewards,
           member,
-          online: onlineResult.results.length,
-          winCounts: parseWinCounts(competition?.win_counts_json),
-          winCoins: parseWinCounts(competition?.win_coins_json),
-          sharedRound: sharedRound && sharedRound.starts_at_ms >= now - 12_000
-            ? sharedRoundView(sharedRound)
-            : null,
-          room: {
-            joined: Boolean(member && onlineResult.results.some((row: PresenceRow) => row.member_id === member.id && row.room_id === '1')),
-            count: onlineResult.results.filter((row: PresenceRow) => row.room_id === '1').length,
-            capacity: 4,
-          },
-          players: onlineResult.results.map((row: PresenceRow) => ({
-            memberId: row.member_id,
-            displayName: row.display_name,
-            bets: parseBets(row.bets_json),
-            mode: row.game_mode,
-            credits: Math.max(0, Number(row.credits) || 0),
-            inRoom: row.room_id === '1',
-            seat: row.room_seat,
-          })),
+          online: 0,
+          winCounts: {},
+          winCoins: {},
+          sharedRound: null,
+          room: { joined: false, count: 0, capacity: 4 },
+          players: [],
         }, { headers: { 'Cache-Control': 'private, no-store' } })
       },
       POST: async ({ request }) => {
@@ -232,34 +177,41 @@ export const Route = createFileRoute('/api/coin-challenge-community')({
           const member = await getMemberFromRequest(request)
           if (!member) return jsonError('请先登录玩家账号', 401)
           if (member.needsNickname) return jsonError('请先完成必填昵称设置', 428)
+          await ensureStorage()
           const body = await request.json() as Record<string, unknown>
+          if (body.action === 'claim-weekly-reward' && body.expectedMember !== undefined && body.expectedMember !== member.id) return jsonError('账号已切换，请重新登录后领取', 409)
           const channel = normalizeChatChannel(body.channel)
+          if (body.action === 'claim-weekly-reward' && originalGamesUseSupabase()) {
+            if(channel==='coin-challenge') await settleCoinChallengeBombWeeks()
+            else if(channel==='red-blue-arena') await settleArenaWeeks()
+            else await settleGhostHunterWeeks()
+            const credited=await claimOriginalGameRewards(leaderboardDb(),member.id,channel)
+            return Response.json({ok:true,coins:credited})
+          }
           if (body.action === 'claim-weekly-reward' && channel === 'coin-challenge') {
-            await Promise.all([settleCoinChallengeWeeks(), settleCoinChallengeBombWeeks()])
+            await settleCoinChallengeBombWeeks()
             const ranking = leaderboardDb()
             const awards = await ranking.prepare(`
               SELECT period_key, reward_coins, reward_type FROM (
-                SELECT period_key, reward_coins, 'cashout' AS reward_type FROM coin_challenge_weekly_settlements
-                WHERE champion_player_id = ? AND reward_coins > 0 AND reward_applied = 0
-                UNION ALL
-                SELECT period_key, reward_coins, 'bomb' AS reward_type FROM coin_challenge_bomb_weekly_settlements
-                WHERE champion_player_id = ? AND reward_coins > 0 AND reward_applied = 0
-              ) WHERE datetime('now') < datetime(period_key, '+7 days', '+19 hours')
+                ${COIN_WEEKLY_REWARDS_SQL}
+              ) AS pending WHERE datetime('now') < datetime(period_key, '+7 days', '+19 hours')
               ORDER BY period_key ASC
-            `).bind(member.id, member.id).all<{ period_key: string; reward_coins: number; reward_type: string }>()
-            const total = awards.results.reduce((sum, row) => sum + Math.max(0, Number(row.reward_coins) || 0), 0)
+            `).bind(member.id, member.id).all<CoinWeeklyAward>()
+            const total = awards.results.reduce((sum: number, row: CoinWeeklyAward) => sum + Math.max(0, Number(row.reward_coins) || 0), 0)
             if (total <= 0) return Response.json({ ok: true, coins: 0 })
-            const rewardKey = `coin-challenge-weekly:${awards.results.map(row => `${row.reward_type}:${row.period_key}`).join(',')}`
+            const rewardKey = `coin-challenge-weekly:${awards.results.map((row: CoinWeeklyAward) => `${row.reward_type}:${row.period_key}`).join(',')}`
             const account = await memberDb().prepare('SELECT coin_balance FROM members WHERE id = ?').bind(member.id).first<{ coin_balance: number }>()
-            const credited = Math.min(total, Math.max(0, 99_999 - (Number(account?.coin_balance) || 0)))
+            const credited = Math.min(total, Math.max(0, MAX_MEMBER_COIN_BALANCE - (Number(account?.coin_balance) || 0)))
             if (account && credited > 0) await memberDb().batch([
               memberDb().prepare(`UPDATE members SET coin_balance = coin_balance + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND NOT EXISTS (SELECT 1 FROM member_coin_transactions WHERE member_id = ? AND idempotency_key = ?)`)
                 .bind(credited, member.id, member.id, rewardKey),
               memberDb().prepare(`INSERT OR IGNORE INTO member_coin_transactions (member_id, amount, balance_after, reason, idempotency_key) SELECT id, ?, coin_balance, 'coin_challenge_weekly_reward', ? FROM members WHERE id = ?`)
                 .bind(credited, rewardKey, member.id),
             ])
-            await ranking.prepare(`UPDATE coin_challenge_weekly_settlements SET reward_applied = 1, settled_at = CURRENT_TIMESTAMP WHERE champion_player_id = ? AND reward_applied = 0`).bind(member.id).run()
-            await ranking.prepare(`UPDATE coin_challenge_bomb_weekly_settlements SET reward_applied = 1, settled_at = CURRENT_TIMESTAMP WHERE champion_player_id = ? AND reward_applied = 0`).bind(member.id).run()
+            await ranking.batch(awards.results.map((row: CoinWeeklyAward) => {
+              const table = row.reward_type === 'bomb' ? 'coin_challenge_bomb_weekly_settlements' : 'coin_challenge_weekly_settlements'
+              return ranking.prepare(`UPDATE ${table} SET reward_applied = 1, settled_at = CURRENT_TIMESTAMP WHERE period_key = ? AND champion_player_id = ? AND reward_applied = 0`).bind(row.period_key, member.id)
+            }))
             return Response.json({ ok: true, coins: credited })
           }
           if (body.action === 'claim-weekly-reward' && channel === 'red-blue-arena') {
@@ -275,7 +227,7 @@ export const Route = createFileRoute('/api/coin-challenge-community')({
             if (total <= 0) return Response.json({ ok: true, coins: 0 })
             const rewardKey = `red-blue-weekly:${awards.results.map(row => row.period_key).join(',')}`
             const account = await memberDb().prepare('SELECT coin_balance FROM members WHERE id = ?').bind(member.id).first<{ coin_balance: number }>()
-            const credited = Math.min(total, Math.max(0, 99_999 - (Number(account?.coin_balance) || 0)))
+            const credited = Math.min(total, Math.max(0, MAX_MEMBER_COIN_BALANCE - (Number(account?.coin_balance) || 0)))
             if (account && credited > 0) await memberDb().batch([
               memberDb().prepare(`UPDATE members SET coin_balance = coin_balance + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND NOT EXISTS (SELECT 1 FROM member_coin_transactions WHERE member_id = ? AND idempotency_key = ?)`)
                 .bind(credited, member.id, member.id, rewardKey),
@@ -298,7 +250,7 @@ export const Route = createFileRoute('/api/coin-challenge-community')({
             if (total <= 0) return Response.json({ ok: true, coins: 0 })
             const rewardKey = `ghost-hunter-weekly:${awards.results.map(row => row.period_key).join(',')}`
             const account = await memberDb().prepare('SELECT coin_balance FROM members WHERE id = ?').bind(member.id).first<{ coin_balance: number }>()
-            const credited = Math.min(total, Math.max(0, 99_999 - (Number(account?.coin_balance) || 0)))
+            const credited = Math.min(total, Math.max(0, MAX_MEMBER_COIN_BALANCE - (Number(account?.coin_balance) || 0)))
             if (account && credited > 0) await memberDb().batch([
               memberDb().prepare(`UPDATE members SET coin_balance = coin_balance + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND NOT EXISTS (SELECT 1 FROM member_coin_transactions WHERE member_id = ? AND idempotency_key = ?)`)
                 .bind(credited, member.id, member.id, rewardKey),
@@ -408,6 +360,12 @@ export const Route = createFileRoute('/api/coin-challenge-community')({
               ranking.prepare(`INSERT INTO leaderboard_players (player_id, nickname) VALUES (?, ?) ON CONFLICT(player_id) DO UPDATE SET nickname = excluded.nickname, updated_at = CURRENT_TIMESTAMP`).bind(member.id, member.displayName),
               ranking.prepare(`INSERT OR IGNORE INTO leaderboard_submissions (submission_key, game_id, player_id, score) VALUES (?, ?, ?, 1)`).bind('bonus:' + member.id + ':' + eventId, 'coin-bonus:' + kind, member.id),
             ]
+            if (originalGamesUseSupabase()) statements.push(ranking.prepare(`
+              INSERT INTO original_game_bonus_summary (player_id, kind, hit_count)
+              SELECT ?, ?, 1 WHERE changes() > 0
+              ON CONFLICT(player_id, kind) DO UPDATE SET
+                hit_count = original_game_bonus_summary.hit_count + 1, updated_at = CURRENT_TIMESTAMP
+            `).bind(member.id,kind))
             if (isWeeklySpecial) statements.push(ranking.prepare(`
               INSERT INTO coin_challenge_weekly_special_hits (player_id, period_key, bomb_hits, ghost_hits)
               SELECT ?, ?, ?, ? WHERE changes() > 0
@@ -424,7 +382,7 @@ export const Route = createFileRoute('/api/coin-challenge-community')({
             const submissionKey = typeof body.submissionKey === 'string' ? body.submissionKey.slice(0, 96) : ''
             if (score < 1 || score > 99_999 || !submissionKey) return jsonError('这次中奖记录不能上传')
             const ranking = leaderboardDb()
-            await ranking.batch([
+            const statements = [
               ranking.prepare(`
                 INSERT INTO leaderboard_players (player_id, nickname) VALUES (?, ?)
                 ON CONFLICT(player_id) DO UPDATE SET nickname = excluded.nickname, updated_at = CURRENT_TIMESTAMP
@@ -443,7 +401,12 @@ export const Route = createFileRoute('/api/coin-challenge-community')({
                   cashout_coins = MAX(cashout_coins, excluded.cashout_coins),
                   updated_at = CURRENT_TIMESTAMP
               `).bind(member.id, getArenaWeekKey(Date.now()), score),
-            ])
+            ]
+            if(originalGamesUseSupabase()) statements.push(ranking.prepare(`
+              INSERT INTO original_game_cashout_summary (player_id, cashout_coins) VALUES (?, ?)
+              ON CONFLICT(player_id) DO UPDATE SET cashout_coins = GREATEST(original_game_cashout_summary.cashout_coins, excluded.cashout_coins), updated_at = CURRENT_TIMESTAMP
+            `).bind(member.id,score))
+            await ranking.batch(statements)
             return Response.json({ ok: true, score })
           }
           if (body.action === 'game-score') {
@@ -525,6 +488,11 @@ function parseBets(value: string) {
   }
 }
 
+async function getHistoricalRankings(force = false): Promise<HistoricalRankings> {
+  return readCachedPublicRanking('coin-history-summary-v3', 3600,
+    () => readHistoricalRankingData(leaderboardDb(), originalGamesUseSupabase()), force)
+}
+
 function normalizeChatChannel(value: unknown) {
   return value === 'red-blue-arena' || value === 'ghost-hunter' ? value : 'coin-challenge'
 }
@@ -550,12 +518,8 @@ async function expireCommunityRewards(memberId: string, channel: string) {
   if (channel === 'coin-challenge') {
     const expired = await ranking.prepare(`
       SELECT period_key, reward_coins FROM (
-        SELECT period_key, reward_coins FROM coin_challenge_weekly_settlements
-        WHERE champion_player_id = ? AND reward_coins > 0 AND reward_applied = 0
-        UNION ALL
-        SELECT period_key, reward_coins FROM coin_challenge_bomb_weekly_settlements
-        WHERE champion_player_id = ? AND reward_coins > 0 AND reward_applied = 0
-      ) WHERE datetime('now') >= datetime(period_key, '+7 days', '+19 hours')
+        ${COIN_WEEKLY_REWARDS_SQL}
+      ) AS pending WHERE datetime('now') >= datetime(period_key, '+7 days', '+19 hours')
     `).bind(memberId, memberId).all<{ period_key: string; reward_coins: number }>()
     if (expired.results.length) await ranking.batch([
       ranking.prepare(`
@@ -648,7 +612,7 @@ async function settleCoinChallengeWeeks() {
     const champion = await ranking.prepare(`
       SELECT player_id, cashout_coins FROM coin_challenge_weekly_cashouts
       WHERE period_key = ? AND cashout_coins > 0
-      ORDER BY cashout_coins DESC, updated_at ASC LIMIT 1
+      ORDER BY cashout_coins DESC, updated_at ASC, player_id ASC LIMIT 1
     `).bind(period.period_key).first<{ player_id: string; cashout_coins: number }>()
     await ranking.prepare(`
       INSERT OR IGNORE INTO coin_challenge_weekly_settlements
@@ -659,29 +623,8 @@ async function settleCoinChallengeWeeks() {
 }
 
 async function settleCoinChallengeBombWeeks() {
-  const ranking = leaderboardDb()
-  const currentKey = getArenaWeekKey(Date.now())
-  const periods = await ranking.prepare(`
-    SELECT DISTINCT s.period_key
-    FROM coin_challenge_weekly_special_hits s
-    LEFT JOIN coin_challenge_bomb_weekly_settlements x ON x.period_key = s.period_key
-    WHERE s.period_key < ? AND x.period_key IS NULL
-    ORDER BY s.period_key ASC LIMIT 8
-  `).bind(currentKey).all<{ period_key: string }>()
-
-  for (const period of periods.results) {
-    const champion = await ranking.prepare(`
-      SELECT player_id, (bomb_hits + ghost_hits) AS hit_count
-      FROM coin_challenge_weekly_special_hits
-      WHERE period_key = ? AND (bomb_hits + ghost_hits) > 0
-      ORDER BY hit_count DESC, updated_at ASC LIMIT 1
-    `).bind(period.period_key).first<{ player_id: string; hit_count: number }>()
-    await ranking.prepare(`
-      INSERT OR IGNORE INTO coin_challenge_bomb_weekly_settlements
-        (period_key, champion_player_id, hit_count, reward_coins, reward_applied)
-      VALUES (?, ?, ?, 1000, ?)
-    `).bind(period.period_key, champion?.player_id ?? null, Math.max(0, Number(champion?.hit_count) || 0), champion ? 0 : 1).run()
-  }
+  await settleCoinChallengeWeeks()
+  await settleBombWeeklyRewards(leaderboardDb(), getArenaWeekKey(Date.now()))
 }
 
 async function settleGhostHunterWeeks() {

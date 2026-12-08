@@ -1,0 +1,1 @@
+import{p as e}from"./lazyRouteComponent-DMD7Rj6X.js";import{o as t}from"./i18n-CoJE7t-t.js";import{r as n,t as r}from"./index-Y-5J1fvP.js";var i=e(),a=()=>(0,i.jsx)(n,{game:r.useLoaderData(),lang:t(r.useParams().locale),platform:`switch2`});export{a as component};

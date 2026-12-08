@@ -1,0 +1,1 @@
+var e=new Set,t=new Set;function n(){let n=Symbol();return e.add(n),t.forEach(e=>e()),()=>{e.delete(n),t.forEach(e=>e())}}var r=()=>e.size>0,i=e=>(t.add(e),()=>{t.delete(e)});export{n,i as r,r as t};

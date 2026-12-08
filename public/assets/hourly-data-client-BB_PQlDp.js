@@ -1,0 +1,1 @@
+function e(){return window.UcgHourlyData}export{e as t};

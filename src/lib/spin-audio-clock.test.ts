@@ -67,3 +67,17 @@ test('blocked playback finishes silently; stopping freezes progress', async () =
   tick(2500)
   assert.equal(clock.elapsed(), 2500)
 })
+
+test('a late registration can finish its exit animation after the sound without restarting the clock', () => {
+  const { media, clock, tick } = setup(undefined, 10000)
+  media.duration = 5
+  media.currentTime = 1
+  assert.equal(clock.elapsed(), 1000)
+  media.ended = true
+  assert.equal(clock.elapsed(), 5000)
+  tick(1600)
+  assert.equal(clock.elapsed(), 6600)
+  clock.stop()
+  tick(500)
+  assert.equal(clock.elapsed(), 6600)
+})

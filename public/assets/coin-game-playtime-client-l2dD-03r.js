@@ -1,0 +1,1 @@
+import{E as e}from"./coin-wallet-CVGuY00c.js";import{t}from"./preload-helper-Czpn1I53.js";function n(t){let n=/^\/(?:zh-CN|zh-TW|en|ja)\/([^/]+)\/?$/.exec(t)?.[1];return e.find(e=>`route`in e&&e.route===n)?.id??null}async function r(e,n){return(await t(()=>import(`/shared/coin-game-playtime.js?v=presence-1`),[])).createCoinGamePlaytime(e,n)}export{r as n,n as t};

@@ -1,0 +1,55 @@
+<!doctype html><script src="/shared/mahjong-repair.js?v=1"></script><script src="/shared/arcade-core-cache.js?v=repair1"></script>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>电子基盘</title>
+
+<link rel="stylesheet" href="../raiden-online/assets/rank-design.css"><link rel="stylesheet" href="style.css?v=seabed-5-repair1">
+<script type="application/x-member-game" data-member-type="module" data-member-src="/shared/wanted-static-game.js?v=mjelctrb-1"></script><script src="/shared/hourly-data.js?v=2"></script><script src="/shared/local-member-wallet.js?v=fun10-1"></script><script defer src="/shared/member-access.js?v=hourly-exit-1"></script><script defer src="/shared/member-game-gate.js?v=mjelctrb-1"></script><link rel="stylesheet" href="/shared/arcade-interface-lock.css?v=2"><script defer src="/shared/arcade-interface-lock.js?v=2"></script><script src="/shared/browser-only-coins.js?v=compat-140-20261206"></script></head>
+<body><script src="config.js?v=2"></script><main>
+
+<div class="game-screen"><canvas id="canvas" width="512" height="384" tabindex="0" aria-label="超级电子基盘游戏画面"></canvas></div>
+
+<p id="account-status" role="status"></p><div class="load-state"><div id="loading-status" role="status">正在加载…</div><button id="start" hidden>重新加载</button></div>
+<nav aria-label="游戏操作">
+<section class="key-zone system-keys" aria-label="投退币与开局"><button id="paid-coin">投币<span class="challenge-bet-label">10币</span></button>
+
+<button data-code="Digit3" data-key="3">押注<span id="challenge-bet-label" class="challenge-bet-label">1分</span></button>
+<button data-code="KeyY" data-key="y" title="原机倒牌键（Y）">倒牌</button>
+<button data-code="ControlRight" data-key="Control">得分</button><button data-code="Digit1" data-key="1">开始</button></section>
+<section class="key-zone action-keys" aria-label="麻将操作"><button data-code="Space" data-key=" ">吃</button>
+<button data-code="AltLeft" data-key="Alt">碰</button>
+<button data-code="ControlLeft" data-key="Control">杠</button>
+<button data-code="ShiftLeft" data-key="Shift">听</button>
+<button data-code="KeyZ" data-key="z">胡</button><button data-code="AltRight" data-key="Alt" title="原机末次机会（右Alt）">海底</button></section>
+<section class="key-zone tile-keys" aria-label="选择手牌"><button data-code="KeyA" data-key="a">A</button>
+<button data-code="KeyB" data-key="b">B</button>
+<button data-code="KeyC" data-key="c">C</button>
+<button data-code="KeyD" data-key="d">D</button>
+<button data-code="KeyE" data-key="e">E</button>
+<button data-code="KeyF" data-key="f">F</button>
+<button data-code="KeyG" data-key="g">G</button>
+<button data-code="KeyH" data-key="h">H</button>
+<button data-code="KeyI" data-key="i">I</button>
+<button data-code="KeyJ" data-key="j">J</button>
+<button data-code="KeyK" data-key="k">K</button>
+<button data-code="KeyL" data-key="l">L</button>
+<button data-code="KeyM" data-key="m">M</button>
+<button data-code="KeyN" data-key="n">N</button></section>
+<section class="key-zone extra-keys" aria-label="退出游戏与摸牌"><button id="open-ranks" style="display:none" disabled>排行榜</button><button id="challenge-help" class="challenge-help-button" type="button" aria-label="挑战说明与退币规则" title="挑战说明与退币规则" aria-haspopup="dialog">ⓘ</button><button id="exit-game">退出游戏</button><button id="draw-tile" data-code="KeyN" data-key="n" title="选择第14张手牌（N）">摸打</button></section>
+<section class="challenge-save-bar"><button id="repair-game" type="button">修复重进</button><button id="challenge-save" type="button" disabled>保存暂停 · 10币</button></section></nav>
+
+</main><dialog id="challenge-rules-dialog" aria-labelledby="challenge-rules-title"><h2 id="challenge-rules-title">挑战说明与退币规则</h2><p>A～N选择对应手牌；N为第14张牌的摸打键，Y为原机倒牌键。吃：空格，碰：左Alt，杠：左Ctrl，听：左Shift，胡：Z。胡牌后可按“得分”收分；海底（原机末次机会）为右Alt，听牌后的海底流程结束后才判定本局成败。</p><p>中途离开可点击“保存暂停”，每次成功保存花费10浏览币；余额不足不能保存，保存失败不扣币。本浏览器重开后可继续原牌局，继续本局不再投币；失败或退币后的记录不能重复恢复。</p><p>未胡牌、流局或对手胡牌即挑战失败，本次所有得分和押分档位清零。失败后可选择继续挑战或退出；重新挑战需投10游戏币。</p><p>游戏分数达到500分时，会弹窗提示退币或继续挑战；退币按1分兑换1游戏币退回原投币来源。初始押分锁定1分，重复点击和长按不会加码。选择继续：500分后解锁2分，1000分后解锁3分，1500分后解锁4分，以此类推；每个500分档位提示一次；挑战封顶5000分，达到或超过后只能退币，最多退5000游戏币。</p><button id="challenge-rules-close" type="button">知道了</button></dialog><dialog id="challenge-failure" aria-labelledby="challenge-failure-title"><h2 id="challenge-failure-title">挑战失败</h2><p>本局未胡牌或对手胡牌，本次所有得分清零。</p><p id="challenge-status">正在清零并结算本次挑战…</p><button id="challenge-retry">继续挑战</button><button id="challenge-exit">退出游戏</button></dialog>
+<dialog id="challenge-offer" aria-labelledby="challenge-offer-title"><h2 id="challenge-offer-title">可以退币了</h2><p>当前游戏内分数：<strong id="challenge-score">0</strong>分，可按1分=1游戏币退回原投币来源。</p><p id="challenge-next-rule">选择继续后，压分为<strong id="challenge-next-multiplier">2</strong>倍；未胡牌或对手胡牌会使本次所有得分清零。</p><p id="challenge-offer-status" role="status"></p><button id="challenge-cashout">退币</button><button id="challenge-continue">继续挑战</button></dialog><dialog id="portrait-notice" aria-labelledby="portrait-title"><div class="portrait-icon" aria-hidden="true">↻</div><h2 id="portrait-title">请转回竖屏游玩</h2><p>游戏已暂停，转回竖屏后继续。</p></dialog>
+<script type="application/x-member-game" data-member-src="portrait.js"></script>
+
+<script type="application/x-member-game" data-member-src="../shared/arcade-hold-bet.js"></script>
+<script type="application/x-member-game" data-member-src="../shared/arcade-low-power.js?v=mjelctrb-seabed-5"></script>
+<script type="application/x-member-game" data-member-src="native-wallet.js?v=mjelctrb-seabed-5"></script><script type="application/x-member-game" data-member-src="player.js?v=mjelctrb-seabed-5-repair1"></script><script type="application/x-member-game" data-member-src="/shared/mahjong-save.js?v=mjelctrb-seabed-5"></script><script type="application/x-member-game" data-member-src="wallet.js?v=mjelctrb-seabed-5"></script>
+<script type="application/x-member-game" data-member-src="/shared/mahjong-challenge.js?v=mjelctrb-seabed-5"></script><script type="application/x-member-game" data-member-src="session.js?v=mjelctrb-seabed-5"></script></body></html>
+
+
+
+
+

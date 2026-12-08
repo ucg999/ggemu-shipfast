@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>免费本地智能语音连接教程</title>
+<link rel="stylesheet" href="../ai-companion-local-settings.css?v=4">
+<style>body{max-width:780px;margin:30px auto;padding:0 18px;background:#f0f1ee;color:#39433d;font:15px/1.8 system-ui}h1{font-size:25px}main{min-width:0}a{color:#426c52}button{font:inherit}main>details>summary{font-size:17px}</style>
+</head>
+<body>
+<h1>免费本地智能语音连接教程</h1>
+<p>在游戏的“陪玩设置 → 让搭子开口说话”中，按“下载模型 → 启动软件 → 连接试玩”接入。下面是其他软件与详细准备方法；命令由你在自己的电脑中执行，网站不托管模型，也不会替你安装软件。</p>
+<main id="guides"></main>
+<noscript>请启用JavaScript以查看内置教程。官方说明：<a href="https://docs.ollama.com/faq">Ollama</a>、<a href="https://github.com/remsky/Kokoro-FastAPI">Kokoro-FastAPI</a>、<a href="https://speaches.ai/installation/">Speaches</a>。</noscript>
+<script type="module">
+import {mountLocalGuides} from '../ai-companion-local-guides.js';
+mountLocalGuides(document.getElementById('guides'));
+document.querySelector('[data-local-guides]').open=true;
+document.querySelector('[data-local-guides]>a:last-child')?.remove();
+</script>
+</body></html>

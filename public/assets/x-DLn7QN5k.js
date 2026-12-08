@@ -1,0 +1,1 @@
+import{p as e}from"./lazyRouteComponent-DMD7Rj6X.js";import{wt as t}from"./index-D1wiVpk3.js";var n=e();function r(){let{url:e}=t.useSearch();return(0,n.jsxs)(`main`,{children:[(0,n.jsx)(`h1`,{children:`X URL`}),e?(0,n.jsx)(`a`,{href:e,target:`_blank`,rel:`noreferrer`,children:e}):(0,n.jsx)(`p`,{children:`No URL provided.`})]})}export{r as component};

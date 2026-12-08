@@ -1,3 +1,4 @@
+import { MAX_BROWSER_COIN_TRANSFER, MAX_MEMBER_COIN_BALANCE } from './member-coin-limits.ts'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 
 export const MEMBER_SESSION_EVENT = 'ucg999-member-session-change'
@@ -10,13 +11,25 @@ export type MemberSession = {
   coinBalance: number
   playerNumber: number
   needsNickname: boolean
+  nicknameConflict?: boolean
+  playtimeMs?: number
 }
 
 let currentMember: MemberSession | null = null
-let memberSessionRequest: Promise<{ member: MemberSession | null; remainingToday: number }> | null = null
+type MemberSessionResult = { member: MemberSession | null; remainingToday: number; nextTransferAt: number }
+let memberSessionRequest: Promise<MemberSessionResult> | null = null
+let memberSessionSnapshot: { expiresAt: number; value: MemberSessionResult } | undefined
 const memberListeners = new Set<() => void>()
+let serverClockOffsetMs = 0
+export const memberServerTime = () => Date.now() + serverClockOffsetMs
 
 function publishMember(member: MemberSession | null) {
+  memberSessionSnapshot = undefined
+  if (member && currentMember?.id === member.id) member = {
+    ...member,
+    nicknameConflict: member.nicknameConflict ?? (currentMember.displayName === member.displayName && currentMember.nicknameConflict),
+    playtimeMs: Math.max(member.playtimeMs ?? 0, currentMember.playtimeMs ?? 0),
+  }
   currentMember = member
   memberListeners.forEach(listener => listener())
   if (typeof window !== 'undefined') {
@@ -25,19 +38,31 @@ function publishMember(member: MemberSession | null) {
   }
 }
 
-export function useMemberSession() {
+export function syncMemberPlaytime(memberId: string, playtimeMs: number) {
+  if (currentMember?.id === memberId && Number.isSafeInteger(playtimeMs) && playtimeMs >= 0) {
+    publishMember({ ...currentMember, playtimeMs: Math.max(currentMember.playtimeMs ?? 0, playtimeMs) })
+  }
+}
+
+export function useMemberSession(enabled = true) {
   return useSyncExternalStore(
     listener => {
+      if (!enabled) return () => {}
       memberListeners.add(listener)
       return () => memberListeners.delete(listener)
     },
-    () => currentMember,
+    () => enabled ? currentMember : null,
     () => null,
   )
 }
 
 export function getCurrentMemberSession() {
   return currentMember
+}
+
+export function syncMemberCoinBalance(memberId: string, balance: number) {
+  if (!currentMember || currentMember.id !== memberId || !Number.isSafeInteger(balance) || balance < 0 || balance > MAX_MEMBER_COIN_BALANCE) return
+  if (currentMember.coinBalance !== balance) publishMember({ ...currentMember, coinBalance: balance })
 }
 
 export function useRequiredMemberAccess(enabled = true) {
@@ -50,7 +75,7 @@ export function useRequiredMemberAccess(enabled = true) {
       return
     }
     let cancelled = false
-    void getMemberSession().then(({ member: sessionMember }) => {
+    void getMemberSession({ reuseRecent: true }).then(({ member: sessionMember }) => {
       if (cancelled) return
       setChecked(true)
       if (!sessionMember || sessionMember.needsNickname) window.setTimeout(requestMemberLogin, 100)
@@ -69,17 +94,22 @@ export function requestMemberLogin() {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(MEMBER_LOGIN_REQUEST_EVENT))
 }
 
-export async function getMemberSession() {
+export async function getMemberSession({ reuseRecent = true, force = false } = {}) {
   if (memberSessionRequest) return memberSessionRequest
+  if (!force && reuseRecent && memberSessionSnapshot && Date.now() < memberSessionSnapshot.expiresAt) return memberSessionSnapshot.value
 
   memberSessionRequest = (async () => {
-    const response = await fetch('/api/member', { credentials: 'same-origin' })
+    const response = await fetch(force ? '/api/member?refresh=1' : '/api/member', { credentials: 'same-origin' })
     if (!response.ok) throw new Error(`member_session_request_failed:${response.status}`)
-    const data = await response.json() as { member: MemberSession | null; remainingToday?: number }
+    const data = await response.json() as { member: MemberSession | null; remainingToday?: number; nextTransferAt?: number; serverNow?: number }
+    if (Number.isFinite(data.serverNow)) serverClockOffsetMs = data.serverNow! - Date.now()
     // Only a successful response is authoritative. A network/database error must
     // never turn a signed-in player into a guest in the browser.
     publishMember(data.member)
-    return { member: data.member, remainingToday: data.remainingToday ?? 999 }
+    const value = { member: currentMember, remainingToday: data.remainingToday ?? MAX_BROWSER_COIN_TRANSFER, nextTransferAt: data.nextTransferAt ?? 0 }
+    const updatedAt = Math.min(Date.now(), Number(response.headers.get('X-Data-Updated-At')) || Date.now())
+    memberSessionSnapshot = { expiresAt: updatedAt + 3_600_000, value }
+    return value
   })().finally(() => {
     memberSessionRequest = null
   })
@@ -87,16 +117,18 @@ export async function getMemberSession() {
   return memberSessionRequest
 }
 
-export async function submitMemberCredentials(action: 'login' | 'register' | 'reset-password', username: string, password: string, recoveryCode?: string, invitationCode?: string) {
+export async function submitMemberCredentials(action: 'login' | 'register' | 'reset-password', username: string, password: string, recoveryCode?: string, invitationCode?: string, email?: string, emailCode?: string) {
   const response = await fetch('/api/member', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, username, password, recoveryCode, invitationCode }),
+    body: JSON.stringify({ action, username, password, recoveryCode, invitationCode, ...(action === 'register' ? { email, emailCode } : {}) }),
   })
-  const data = await response.json() as { error?: string; member?: MemberSession; recoveryCode?: string; needsNickname?: boolean }
+  const data = await response.json() as { error?: string; member?: MemberSession; recoveryCode?: string; needsNickname?: boolean; serverNow?: number }
   if (!response.ok || !data.member) throw new Error(data.error || '操作失败')
+  if (Number.isFinite(data.serverNow)) serverClockOffsetMs = data.serverNow! - Date.now()
   publishMember(data.member)
+  try { localStorage.setItem('ucg-member-access-revision', JSON.stringify({ loggedIn: true, at: Date.now() })) } catch { /* Login does not depend on browser storage. */ }
   return { member: data.member, recoveryCode: data.recoveryCode, needsNickname: data.needsNickname ?? false }
 }
 
@@ -124,6 +156,8 @@ export async function updateMemberPassword(action: 'change-password' | 'new-reco
 export async function logoutMember() {
   await fetch('/api/member', { method: 'DELETE', credentials: 'same-origin' })
   publishMember(null)
+  try { localStorage.setItem('ucg-member-access-revision', JSON.stringify({ loggedIn: false, at: Date.now() })) } catch { /* Logout still completes. */ }
+  window.dispatchEvent(new Event('ucg-member-logout'))
 }
 
 export async function transferBrowserCoinsToMember(amount: number) {
@@ -133,10 +167,10 @@ export async function transferBrowserCoinsToMember(amount: number) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ amount, idempotencyKey: crypto.randomUUID() }),
   })
-  const data = await response.json() as { error?: string; member?: MemberSession; remainingToday?: number; transferred?: number }
+  const data = await response.json() as { error?: string; member?: MemberSession; remainingToday?: number; transferred?: number; nextTransferAt?: number }
   if (!response.ok || !data.member || !data.transferred) throw new Error(data.error || '转入失败')
   publishMember(data.member)
-  return { member: data.member, remainingToday: data.remainingToday ?? 0, transferred: data.transferred }
+  return { member: data.member, remainingToday: data.remainingToday ?? 0, transferred: data.transferred, nextTransferAt: data.nextTransferAt ?? 0 }
 }
 
 export function spendMemberCoinsOptimistic(amount: number) {

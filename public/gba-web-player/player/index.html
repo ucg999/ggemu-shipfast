@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+    <meta name="theme-color" content="#d6d6d8" />
+    <title>宝可梦·漆黑的魅影 中文版 - 纯 JS GBA</title>
+    <link rel="stylesheet" href="./assets/style.css" />
+    <style>
+      /* 扩大十字键透明触控区，保持可见按键尺寸与原位置不变。 */
+      .dpad {
+        top: 64px;
+        left: 1px;
+        width: 166px;
+        height: 166px;
+        padding: 14px;
+        grid-template: repeat(3, 46px) / repeat(3, 46px);
+      }
+    </style>
+    <link rel="stylesheet" href="./assets/minitool-fixes.css?v=welcome-halo4" />
+    <link rel="stylesheet" href="./assets/arcade-shell.css?v=gba40-welcome1">
+    <link rel="stylesheet" href="./assets/save-card-preview.css">
+    <link rel="stylesheet" href="./assets/game-presets.css?v=1">
+    <link rel="stylesheet" href="./assets/desktop-controls.css?v=7">
+    <link rel="stylesheet" href="./assets/mobile-landscape.css?v=1">
+<script src="/shared/hourly-data.js?v=2"></script><script src="/shared/local-member-wallet.js?v=hourly-exit-1"></script><script src="/shared/member-access.js?v=hourly-exit-1"></script></head>
+  <body>
+    <main class="console-shell">
+      <button type="button" class="hud-toggle" aria-label="隐藏功能按钮" aria-pressed="false" hidden></button>
+      <section class="screen-frame" aria-label="GBA 游戏画面">
+        <div class="screen-top-band" aria-hidden="true"></div>
+        <div class="screen-ratio"><canvas id="screen" width="240" height="160"></canvas></div>
+        <div class="screen-bottom-band">
+          <span class="console-brand">ucg999游戏历险记</span>
+          <button class="orientation-toggle" data-action="haptic" aria-pressed="true">振动开</button>
+          <button class="orientation-toggle" data-action="orientation">横屏</button>
+          <button class="orientation-toggle" data-action="sound" aria-pressed="true">声音开</button>
+          <button class="orientation-toggle" data-action="shell-color">变色</button>
+          <button class="orientation-toggle" type="button" data-action="exit-game" aria-haspopup="dialog">退出游戏</button>
+        </div>
+        <div id="loading-tip">正在准备纯 JavaScript GBA 核心……</div>
+      </section>
+      <section class="controls" aria-label="GBA 虚拟按键">
+        <div class="dpad" data-direction-color="black" aria-label="方向键">
+          <span class="diagonal-mark diagonal-ul" aria-hidden="true"></span>
+          <span class="diagonal-mark diagonal-ur" aria-hidden="true"></span>
+          <span class="diagonal-mark diagonal-dl" aria-hidden="true"></span>
+          <span class="diagonal-mark diagonal-dr" aria-hidden="true"></span>
+          <button class="direction up" data-key="6" aria-label="上"></button>
+          <button class="direction left" data-key="5" aria-label="左"></button>
+          <i></i>
+          <button class="direction right" data-key="4" aria-label="右"></button>
+          <button class="direction down" data-key="7" aria-label="下"></button>
+          <div class="joystick" aria-hidden="true" hidden>
+            <svg class="joystick-markers" viewBox="0 0 100 100" focusable="false">
+              <path d="M50 5l-3 5.5h6z"/>
+              <path d="M50 5l-3 5.5h6z" transform="rotate(45 50 50)"/>
+              <path d="M50 5l-3 5.5h6z" transform="rotate(90 50 50)"/>
+              <path d="M50 5l-3 5.5h6z" transform="rotate(135 50 50)"/>
+              <path d="M50 5l-3 5.5h6z" transform="rotate(180 50 50)"/>
+              <path d="M50 5l-3 5.5h6z" transform="rotate(225 50 50)"/>
+              <path d="M50 5l-3 5.5h6z" transform="rotate(270 50 50)"/>
+              <path d="M50 5l-3 5.5h6z" transform="rotate(315 50 50)"/>
+            </svg>
+            <span class="joystick-thumb"></span>
+          </div>
+        </div>
+        <div class="action-buttons">
+          <button class="action l" data-key="9"><span>L</span></button>
+          <button class="action b" data-key="1"><span>B</span></button>
+          <button class="action a" data-key="0"><span>A</span></button>
+          <button class="action r" data-key="8"><span>R</span></button>
+        </div>
+        <div class="system-buttons">
+          <button data-key="2"><span>SELECT</span></button>
+          <button data-key="3"><span>START</span></button>
+        </div>
+        <div class="combo-key-layer"><button class="combo-key" data-combo-slot="1" data-keys="0,1" aria-label="组合键1：A+B" hidden><span>A+B</span></button><button class="combo-key" data-combo-slot="2" data-keys="0,1" aria-label="组合键2：A+B" hidden><span>A+B</span></button><button class="combo-key" data-combo-slot="3" data-keys="0,1" aria-label="组合键3：A+B" hidden><span>A+B</span></button></div>
+      </section>
+      <nav class="function-bar" aria-label="游戏功能">
+        <button data-action="save">存档</button>
+        <button data-action="cheats" aria-haspopup="dialog">金手指</button>
+        <button data-action="menu" aria-haspopup="dialog">菜单</button>
+      </nav>
+      <div id="status" role="status"></div>
+    </main>
+    <div class="combo-position-toolbar" hidden><span>拖动按键或功能区调整位置</span><div class="key-scale-controls"><button data-action="shrink-control" aria-label="缩小选中按键">−</button><output id="key-scale-status">先点选要缩放的按键</output><button data-action="grow-control" aria-label="放大选中按键">＋</button></div><button data-action="reset-control-positions">恢复默认</button><button data-action="confirm-combo-position">确认位置</button></div>
+    <div class="save-dialog-backdrop" id="utility-menu" hidden>
+      <section class="save-dialog utility-panel" role="dialog" aria-modal="true" aria-labelledby="utility-title">
+        <h2 id="utility-title">游戏菜单</h2>
+        <div class="utility-options">
+          <div class="direction-mode-options" role="group" aria-label="方向控制">
+            <button type="button" data-direction-mode="dpad" aria-pressed="true">十字键</button>
+            <button type="button" data-direction-mode="joystick" aria-pressed="false">摇杆</button>
+          </div>
+          <div class="direction-color-options" role="group" aria-label="方向键配色">
+            <button type="button" data-direction-color="black" aria-pressed="true" aria-label="黑色"></button>
+            <button type="button" data-direction-color="red" aria-pressed="false" aria-label="大红"></button>
+            <button type="button" data-direction-color="yellow" aria-pressed="false" aria-label="亮黄"></button>
+            <button type="button" data-direction-color="green" aria-pressed="false" aria-label="绿色"></button>
+            <button type="button" data-direction-color="blue" aria-pressed="false" aria-label="蓝色"></button>
+          </div>
+          <button type="button" data-action="combo">组合键（关）</button>
+          <button type="button" data-action="position-controls">调整按键位置</button>
+          <button type="button" data-action="rapid">按键连发（关）</button>
+          <button type="button" data-action="hold-settings" aria-haspopup="dialog">按键长按（关）</button>
+          <button type="button" data-action="operation-settings" aria-haspopup="dialog">操作设置</button>
+          <div id="picture-filter-title">画面滤镜</div>
+          <div class="picture-filter-options" role="group" aria-labelledby="picture-filter-title">
+            <button type="button" data-picture-filter="original" aria-pressed="true">原画</button>
+            <button type="button" data-picture-filter="enhanced" aria-pressed="false">增强</button>
+            <button type="button" data-picture-filter="gb" aria-pressed="false">点对点</button>
+            <button type="button" data-picture-filter="crt" aria-pressed="false">CRT 扫描线</button>
+          </div>
+          <p id="picture-filter-feedback" role="status"></p>
+          <button type="button" data-action="screenshot">截图</button>
+          <button type="button" data-action="restart-game">重新进入游戏</button>
+          <button type="button" data-action="close-menu">关闭菜单</button>
+        </div>
+      </section>
+    </div>
+    <div class="save-dialog-backdrop" id="hold-dialog" hidden>
+      <section class="save-dialog utility-panel" role="dialog" aria-modal="true" aria-labelledby="hold-title">
+        <h2 id="hold-title">按键长按</h2>
+        <p id="hold-help" class="cheat-help">勾选要启用长按的按键。回到游戏后，每个键点一下持续按住，再点一下松开。</p>
+        <div class="combo-options" role="group" aria-label="可长按的按键" aria-describedby="hold-help">
+          <label><input type="checkbox" value="0">A</label>
+          <label><input type="checkbox" value="1">B</label>
+          <label><input type="checkbox" value="9">L</label>
+          <label><input type="checkbox" value="8">R</label>
+        </div>
+        <p id="hold-status" role="status">已选择 0/4</p>
+        <button type="button" data-action="apply-hold">确定并返回游戏</button>
+        <button type="button" data-action="close-hold">返回菜单</button>
+      </section>
+    </div>
+    <div class="save-dialog-backdrop" id="combo-dialog" hidden>
+      <section class="save-dialog utility-panel" role="dialog" aria-modal="true" aria-labelledby="combo-title" tabindex="-1">
+        <h2 id="combo-title">组合键设置</h2>
+        <label for="combo-slot">选择组合键</label><select id="combo-slot"><option value="0">组合键1</option><option value="1">组合键2</option><option value="2">组合键3</option></select>
+        <p class="cheat-help">从方向键和A、B、L、R中选择1至4个，最多建立3个组合键，可独立调整位置。</p>
+        <div class="combo-options"><label><input type="checkbox" value="0" checked>A</label><label><input type="checkbox" value="1" checked>B</label><label><input type="checkbox" value="9" >L</label><label><input type="checkbox" value="8" >R</label><label><input type="checkbox" value="6" >上</label><label><input type="checkbox" value="7" >下</label><label><input type="checkbox" value="5" >左</label><label><input type="checkbox" value="4" >右</label></div>
+        <p id="combo-status" role="status">已选择2/4：A+B</p>
+        <button data-action="apply-combo">保存并开启组合键</button>
+        <button data-action="disable-combo">关闭当前组合键</button>
+        <button data-action="disable-all-combos">关闭所有组合键</button>
+        <button data-action="close-combo">返回菜单</button>
+      </section>
+    </div>
+    <div class="save-dialog-backdrop" id="cheats-dialog" hidden>
+      <section class="save-dialog utility-panel" role="dialog" aria-modal="true" aria-labelledby="cheats-title">
+        <h2 id="cheats-title">金手指</h2>
+        <fieldset class="speed-options">
+          <legend>游戏速度</legend>
+          <div class="speed-choices">
+            <label><input type="radio" name="game-speed" value="1" checked><span>×1</span></label>
+            <label><input type="radio" name="game-speed" value="2"><span>×2</span></label>
+            <label><input type="radio" name="game-speed" value="3"><span>×3</span></label>
+            <label><input type="radio" name="game-speed" value="5"><span>×5</span></label>
+          </div>
+        </fieldset>
+        <details id="cheat-editor">
+          <summary>添加金手指</summary>
+          <form id="cheat-form">
+            <label for="cheat-description">描述（备注）</label>
+            <input type="text" id="cheat-description" maxlength="60" autocomplete="off" placeholder="给这条金手指起个名字">
+            <label for="cheat-format">代码类型</label>
+            <select id="cheat-format">
+              <option value="detect">自动识别（Auto Detect）</option>
+              <option value="raw">RAW（带冒号）</option>
+              <option value="shark">GameShark（8+8）</option>
+              <option value="codebreaker">CodeBreaker（8+4）</option>
+              <optgroup label="手动指定版本和加密方式">
+                <option value="shark-raw">GameShark / AR v1–v2（原码）</option>
+                <option value="shark-encrypted">GameShark / AR v1–v2（加密）</option>
+                <option value="replay-raw">Action Replay v3 / AR MAX（原码）</option>
+                <option value="replay-encrypted">Action Replay v3 / AR MAX（加密）</option>
+              </optgroup>
+            </select>
+            <label for="cheat-codes">代码（每行一条）</label>
+            <textarea id="cheat-codes" rows="3" maxlength="6000" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="cheat-help" placeholder="粘贴适用于当前游戏版本的代码"></textarea>
+            <p id="cheat-help">RAW 用冒号分隔地址和值。GameShark 为 8+8 位，CodeBreaker 为 8+4 位，均为十六进制。CodeBreaker 支持 2／3／6／8／E 指令。</p>
+            <button type="submit">确定</button>
+          </form>
+        </details>
+        <p id="cheat-status" role="status"></p>
+        <details id="custom-cheat-records">
+          <summary id="cheat-list-title">已添加的金手指</summary>
+          <p id="cheat-empty">暂无记录，添加后可勾选启用。</p>
+          <ul id="cheat-list" aria-labelledby="cheat-list-title"></ul>
+        </details>
+        <button data-action="close-cheats">关闭</button>
+      </section>
+    </div>
+    <div class="save-dialog-backdrop" id="game-recovery" hidden>
+      <section class="save-dialog utility-panel" role="alertdialog" aria-modal="true" aria-labelledby="recovery-title" aria-describedby="recovery-message recovery-help">
+        <h2 id="recovery-title">游戏恢复</h2>
+        <p id="recovery-message"></p>
+        <p id="recovery-help">先点「重新进入游戏」重试。能进入存档菜单时，可先导出 PNG 存档卡备份。</p>
+        <button data-action="retry-game">重新进入游戏</button>
+        <button data-action="continue-game" hidden>继续等待</button>
+      </section>
+    </div>
+    <div class="save-dialog-backdrop" id="save-dialog" hidden>
+      <section class="save-dialog" role="dialog" aria-modal="true" aria-labelledby="save-dialog-title">
+        <header>
+          <h2 id="save-dialog-title">即时存档</h2>
+          <button class="save-dialog-close" data-action="close-save-dialog" aria-label="关闭">×</button>
+        </header>
+        <div class="save-slot" data-slot="0">
+          <div><strong>存档 1</strong><span>空存档</span></div>
+          <div class="save-slot-actions"><button data-load-slot="0" hidden>读档</button><button data-save-slot="0">存档</button></div>
+        </div>
+        <div class="save-slot" data-slot="1">
+          <div><strong>存档 2</strong><span>空存档</span></div>
+          <div class="save-slot-actions"><button data-load-slot="1" hidden>读档</button><button data-save-slot="1">存档</button></div>
+        </div>
+        <div class="save-slot" data-slot="2">
+          <div><strong>自动备份</strong><span>空存档</span></div>
+          <div class="save-slot-actions"><button data-load-slot="2" hidden>读档</button></div>
+        </div>
+        <div class="save-slot" data-slot="3">
+          <div><strong>离开备份</strong><span>空存档</span></div>
+          <div class="save-slot-actions"><button data-load-slot="3" hidden>读档</button></div>
+        </div>
+        <section class="save-slot">
+          <div><strong>游戏内存档</strong><span>使用游戏自己的记录功能后可导出 .sav。</span></div>
+          <div class="save-slot-actions">
+            <button data-action="import-sav">导入 .sav</button>
+            <button data-action="export-sav">导出 .sav</button>
+          </div>
+          <input type="file" id="sav-file" accept=".sav,application/octet-stream" hidden>
+        </section>
+        <p id="save-feedback" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+    <dialog class="desktop-controls" id="exit-game-dialog" aria-labelledby="exit-game-title" aria-describedby="exit-game-help">
+      <h2 id="exit-game-title">退出游戏</h2>
+      <p id="exit-game-help">退出前建议先手动存档。直接退出时也会保存离开备份。</p>
+      <p id="exit-game-feedback" role="status"></p>
+      <form method="dialog">
+        <button value="cancel">继续游戏</button>
+        <button value="save" autofocus>去存档</button>
+        <button value="exit">直接退出</button>
+      </form>
+    </dialog>
+    <dialog class="desktop-controls" id="desktop-controls" aria-labelledby="desktop-controls-title">
+      <h2 id="desktop-controls-title">操作设置</h2>
+      <p>点一下要修改的键位，再按下键盘或手柄按键。手柄连接后，先按任意键激活。</p>
+      <table>
+        <thead><tr><th scope="col">GBA</th><th scope="col">键盘</th><th scope="col">手柄</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p role="status"></p>
+      <form method="dialog">
+        <button type="button" data-action="reset-inputs">恢复默认</button>
+        <button value="done">完成</button>
+      </form>
+    </dialog>
+    <script src="../core/util.js?v=gba40-web1"></script>
+    <script src="../core/core.js?v=gba40-web3"></script>
+    <script src="../core/arm.js?v=gba40-web1"></script>
+    <script src="../core/thumb.js?v=gba40-web1"></script>
+    <script src="../core/mmu.js?v=gba40-web2"></script>
+    <script src="../core/io.js?v=gba40-web1"></script>
+    <script src="../core/audio.js?v=gba40-web2"></script>
+    <script src="../core/video-software.js?v=gba40-web1"></script>
+    <script src="../core/video.js?v=gba40-web1"></script>
+    <script src="../core/irq.js?v=gba40-web2"></script>
+    <script src="../core/keypad.js?v=gba40-web1"></script>
+    <script src="../core/sio.js?v=gba40-web1"></script>
+    <script src="../core/savedata.js?v=gba40-web1"></script>
+    <script src="../core/gpio.js?v=gba40-web1"></script>
+    <script src="../core/gba.js?v=gba40-web3"></script>
+    <script src="../core/biosbin.js?v=gba40-web1"></script>
+    <script src="../download.js"></script>
+    <script src="./assets/png-decoder.js"></script>
+
+<script src="./assets/combo-position.js?v=mobile-landscape1"></script>
+<script src="./assets/cheats.js?v=menu-guard1"></script>
+<script src="./assets/cheat-safety.js?v=menu-exit1"></script>
+<script src="./assets/fixed-cheats.js?v=exp-stop1"></script>
+<script type="module" src="./bootstrap.js?v=ace-kirby1"></script>
+
+
+<script src="/shared/crt-filter.js?v=20261104-1"></script>
+<script src="/raiden-online/assets/scalehq-shader.js?v=1"></script>
+<script src="./assets/picture-enhancement.js?v=1"></script>
+<script src="./assets/mobile-landscape.js?v=1"></script>
+<script src="./assets/whole-console.js?v=mobile-landscape1"></script>
+  </body>
+</html>

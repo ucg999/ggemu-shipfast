@@ -1,0 +1,57 @@
+/* Arcade adaptation of frozen GBA3.1, independent copy. */
+.action-buttons .action.a {left:2%;top:40%;} .action-buttons .action.b {left:56%;top:40%;}
+.controls .action span {font-size:18px;font-weight:500;text-shadow:none;}
+#cheat-editor,#cheat-list-title,#cheat-list,#cheat-empty,#cheat-help {display:none;}
+.welcome-screen .welcome-start {position:relative;flex-shrink:0;}
+.welcome-start::after {content:"";position:absolute;top:-5px;right:-5px;bottom:-5px;left:-5px;border:1px solid #dbe8ff;border-radius:16px;box-shadow:0 0 10px #bfd8ff;pointer-events:none;animation:welcome-start-halo 2.4s ease-in-out infinite;}
+.screen-ratio .welcome-screen .welcome-recommendation {margin:13px 0 0;color:#aeb1bc;font-size:11px;line-height:1.5;}
+@keyframes welcome-start-halo {0%,100%{opacity:.4}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.welcome-start::after{animation:none;opacity:.7}}
+
+/* Larger matching action/combination buttons, local test update. */
+.console-shell .controls .action {width:76px;height:76px;border:0;border-radius:50%;}
+.console-shell .combo-key.action {padding:0;background:#91c9ee;color:#354252;box-shadow:0 5px 0 var(--action-shadow-color,#638ca7),0 7px 9px var(--action-shadow-ambient,rgba(0,0,0,.22)),inset 0 1px 2px rgba(255,255,255,.32);font:500 16px Arial,sans-serif;transition:margin-top .1s ease-out,box-shadow .1s ease-out;}
+.console-shell .combo-key.action span {padding:5px;white-space:normal;word-break:break-all;text-align:center;font-size:16px;line-height:1.2;pointer-events:none;}
+.console-shell .controls .action.pressed {margin-top:4px;margin-bottom:-4px;box-shadow:0 1px 0 var(--action-shadow-color,#638ca7),0 2px 3px var(--action-shadow-ambient,rgba(0,0,0,.22)),inset 0 2px 4px rgba(0,0,0,.24);filter:brightness(.94);}
+#combo-name {display:block;width:100%;padding:9px;border:1px solid #aaa;border-radius:8px;background:#fff;color:#35353a;font-size:16px;touch-action:auto;-webkit-user-select:text;user-select:text;}
+
+.screen-ratio .welcome-screen .character-choices {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-gap:6px;width:100%;max-width:340px;margin:0 0 14px;flex-shrink:0;}
+.screen-ratio .welcome-screen .character-choices button {min-width:0;min-height:36px;padding:6px 2px;font-size:12px;background:#20252e;color:#dfdfdf;border:1px solid #626877;box-shadow:none;}
+.screen-ratio .welcome-screen .character-choices button[aria-pressed="true"] {background:#dbc18b;color:#17191d;border-color:#f2dfb6;}
+.screen-ratio .welcome-screen h1 {font-size:18px;}
+.screen-ratio .welcome-screen p {margin:6px 0 10px;}
+
+.utility-panel .companion-rescue {display:block;width:100%;min-height:36px;margin:12px 0 0;border:1px solid #969ba5;border-radius:8px;background:transparent;color:#252830;font-size:13px;cursor:pointer;}
+.utility-panel .companion-rescue:active {background:#d0d3da;}
+.utility-panel .companion-rescue-help {font-size:10px;line-height:1.5;color:#686b73;margin:5px 0 9px;}
+
+/* Main visible console canvas. Existing DOM remains the input/accessibility layout. */
+.console-shell > .whole-console-canvas{position:absolute;left:0;top:0;width:100%;height:100%;z-index:4;pointer-events:none;touch-action:none;}
+
+/* No picture filters: display native pixels directly. */
+#screen{filter:none!important;image-rendering:pixelated;}
+
+/* Fixed dark socket under the independently moving joystick ball. */
+.dpad.joystick-mode .joystick::before{content:"";position:absolute;left:50%;top:50%;width:40%;height:40%;transform:translate(-50%,-50%);border-radius:50%;background:#050506;border:2px solid rgba(0,0,0,.65);box-shadow:inset 0 3px 6px rgba(0,0,0,.8);pointer-events:none;}
+.console-shell .screen-frame{border-top-left-radius:0;border-top-right-radius:0;}
+
+.screen-bottom-band{padding-top:12px;}
+.screen-bottom-band .console-brand{position:absolute;left:0;right:0;top:1px;height:11px;line-height:11px;margin:0;font:9px/11px Arial,"Microsoft YaHei",sans-serif;letter-spacing:.15px;color:#aaaab0;text-align:center;pointer-events:none;}
+.screen-bottom-band [data-action="haptic"]{margin-left:0;}
+
+/* Raise branding by 6px, preserving game aspect ratio and controls position. */
+.screen-top-band{height:9px;}
+.screen-bottom-band{height:40px;padding-top:18px;}
+
+@media (orientation: portrait) and (max-width: 999px) {
+  body:not(.manual-landscape):not(.web-desktop) .console-shell .screen-frame {
+    margin-bottom: 48px;
+  }
+  body:not(.manual-landscape):not(.web-desktop) .console-shell .combo-key[data-combo-slot="1"] {
+    width: 56px;
+    height: 56px;
+  }
+  body:not(.manual-landscape):not(.web-desktop) .console-shell .action-buttons {
+    margin-top: 16px;
+  }
+}

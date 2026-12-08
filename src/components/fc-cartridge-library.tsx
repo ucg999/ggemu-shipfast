@@ -1,23 +1,28 @@
+import { MEMBER_LIBRARY_COLLECTION_PRICE, freeLibraryCopy } from '#/lib/library-collection-price'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { Locale } from '#/lib/ggemu'
 import { SiteLayout } from '#/components/site-layout'
 import { CartridgeControlsDialog, CartridgePlayerDialog } from '#/components/cartridge-controls-dialog'
-import { addCoinBalance, readCoinBalance, spendBrowserCoinBalance } from '#/lib/coin-wallet'
-import { getMemberSession, useMemberSession } from '#/lib/member-client'
+import { getMemberSession, requestMemberLogin, useMemberSession } from '#/lib/member-client'
 import { collectionApiUrl, getGuestCollectorId } from '#/lib/library-collection-client'
 
 const OWNED_CARTRIDGES_KEY = 'ucg999-fc-owned-cartridges'
 const OWNED_CARTRIDGES_MIGRATION_KEY = 'ucg999-fc-owned-cartridges-migrated'
-const CARTRIDGE_PRICE = 10
+const CARTRIDGE_PRICE = MEMBER_LIBRARY_COLLECTION_PRICE
 const MAIN_SITE_TRIAL_SLUGS: Readonly<Record<string, string>> = {
+  'donkey-kong': 'donkey-kong-nes-1983',
+  'donkey-kong-jr': 'donkey-kong-jr-nes-1983',
+  'mario-bros': 'luigi-bros-nes-2013',
+  'championship-lode-runner': 'championship-lode-runner-nes-1985',
+  popeye: 'popeye-nes-1982',
+  'happy-cat': 'mappy-nes-1984',
+  fengshenbang: 'feng-shen-bang-fu-mo-san-tai-zi-nes-1995',
+  'lode-runner': 'lode-runner-nes-1984',
+  tennis: 'tennis-nes-1984',
   'balloon-fight': 'balloon-fight-nes-1986',
   'ice-climber': 'ice-climber-nes-1985',
   'kung-fu': 'yie-ar-kung-fu-nes-1985',
-}
-
-function isLocalDevelopment() {
-  return typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname)
 }
 
 const PRISON_BREAK_GUIDE = {
@@ -223,13 +228,18 @@ type FcRankings = {
 }
 
 const FC_CARTRIDGES = [
+  { id: 'lode-runner', number: '018号', title: '淘金者', cover: '/fc-player/assets/cartridges/lode-runner.webp', genre: '益智', releaseDate: '1984-07-31', publisher: 'HUDSON', initial: 'T', edition: '原版' },
+  { id: 'tennis', number: '010号', title: '网球', cover: '/fc-player/assets/cartridges/tennis.webp', genre: '体育', releaseDate: '1984-01-14', publisher: '任天堂', initial: 'W', edition: '原版' },
+  { id: 'pinball', number: '011号', title: '弹珠台', cover: '/fc-player/assets/cartridges/pinball.webp', genre: '益智', releaseDate: '1984-02-02', publisher: '任天堂', initial: 'D', edition: '原版' },
+  { id: 'duck-hunt', number: '013号', title: '打鸭子', cover: '/fc-player/assets/cartridges/duck-hunt.webp', genre: '射击', releaseDate: '1984-04-21', publisher: '任天堂', initial: 'D', edition: '原版' },
+  { id: 'fengshenbang', number: '1059号', title: '封神榜 伏魔三太子', cover: '/fc-player/assets/cartridges/fengshenbang.webp', genre: '角色扮演', releaseDate: '1995', publisher: '全崴资讯', initial: 'F', edition: '国产' },
   {
-    id: 'donkey-kong', number: '001号', title: '森喜刚', cover: '/fc-player/assets/cartridges/donkey-kong.min.webp',
-    genre: '动作', releaseDate: '1983-07-15', publisher: '任天堂', initial: 'S', edition: '原版',
+    id: 'donkey-kong', number: '001号', title: '大金刚', cover: '/fc-player/assets/cartridges/donkey-kong.min.webp',
+    genre: '动作', releaseDate: '1983-07-15', publisher: '任天堂', initial: 'D', edition: '原版',
   },
   {
-    id: 'donkey-kong-jr', number: '002号', title: '森喜刚JR.', cover: '/fc-player/assets/cartridges/donkey-kong-jr.min.webp',
-    genre: '动作', releaseDate: '1983-07-15', publisher: '任天堂', initial: 'S', edition: '原版',
+    id: 'donkey-kong-jr', number: '002号', title: '大金刚JR', cover: '/fc-player/assets/cartridges/donkey-kong-jr.min.webp',
+    genre: '动作', releaseDate: '1983-07-15', publisher: '任天堂', initial: 'D', edition: '原版',
   },
   {
     id: 'popeye', number: '003号', title: '大力水手', cover: '/fc-player/assets/cartridges/popeye.min.webp',
@@ -273,12 +283,12 @@ const FC_CARTRIDGES = [
   {
     id: 'happy-cat',
     number: '027号',
-    title: '快乐猫',
+    title: '猫抓老鼠',
     cover: '/fc-player/assets/cartridges/happy-cat.min.webp',
     genre: '动作',
     releaseDate: '1984-11-14',
     publisher: 'NAMCO',
-    initial: 'K',
+    initial: 'M',
     edition: '原版',
   },
   {
@@ -310,6 +320,14 @@ const FC_CARTRIDGES = [
     genre: '益智', releaseDate: '1985-06-18', publisher: '任天堂', initial: 'C', edition: '原版',
   },
   {
+    id: 'dragon-ball-shenlong-no-nazo', number: '163号', title: '龙珠 神龙之谜', cover: '/fc-player/assets/cartridges/dragon-ball-shenlong-no-nazo.webp',
+    genre: '动作冒险', releaseDate: '1986-11-27', publisher: 'BANDAI', initial: 'L', edition: '原版',
+  },
+  {
+    id: 'sangokushi-ii-haou-no-tairiku', number: '937号', title: '三国志2 霸王的大陆', cover: '/fc-player/assets/cartridges/sangokushi-ii-haou-no-tairiku.webp',
+    genre: '策略', releaseDate: '1992-06-10', publisher: 'NAMCO', initial: 'S', edition: '原版',
+  },
+  {
     id: 'karateka-street-fighter',
     number: '1054号',
     title: '空手道 街霸版',
@@ -329,7 +347,7 @@ const FC_CARTRIDGES = [
     releaseDate: '1996-01-01',
     publisher: '外星科技',
     initial: 'B',
-    edition: '改版',
+    edition: '国产',
   },
   {
     id: 'prison-break-nine-characters',
@@ -367,6 +385,11 @@ const FC_CARTRIDGES = [
 ] as const
 
 const FC_CARTRIDGE_UPDATED_AT: Record<string, string> = {
+  'lode-runner': '2026-10-27T00:00:00+08:00',
+  'tennis': '2026-10-27T00:00:00+08:00',
+  'pinball': '2026-10-27T00:00:00+08:00',
+  'duck-hunt': '2026-10-27T00:00:00+08:00',
+  'fengshenbang': '2026-10-27T00:00:00+08:00',
   'donkey-kong': '2026-10-05T18:17:37+08:00',
   'donkey-kong-jr': '2026-10-05T18:17:36+08:00',
   'popeye': '2026-10-05T18:17:43+08:00',
@@ -385,6 +408,8 @@ const FC_CARTRIDGE_UPDATED_AT: Record<string, string> = {
   'championship-lode-runner': '2026-10-16T18:30:00+08:00',
   'kung-fu': '2026-10-16T18:30:00+08:00',
   'wrecking-crew': '2026-10-16T18:30:00+08:00',
+  'dragon-ball-shenlong-no-nazo': '2026-10-25T00:00:00+08:00',
+  'sangokushi-ii-haou-no-tairiku': '2026-10-25T00:00:00+08:00',
   'karateka-street-fighter': '2026-10-05T18:17:44+08:00',
   'baoxiao-sanguo': '2026-10-07T11:24:38+08:00',
   'prison-break-nine-characters': '2026-10-11T12:14:55+08:00',
@@ -393,7 +418,8 @@ const FC_CARTRIDGE_UPDATED_AT: Record<string, string> = {
 }
 
 export function FcCartridgeLibrary({ lang }: { lang: Locale }) {
-  const copy = getCopy(lang)
+  const free = freeLibraryCopy(lang)
+  const copy = { ...getCopy(lang), collect: free.label, buy: free.label, buyLabel: free.label, confirmTitle: free.title, confirmMessage: (..._args: unknown[]) => free.message, confirmCollect: free.label }
   const member = useMemberSession()
   const [owned, setOwned] = useState<string[]>([])
   const [notice, setNotice] = useState('')
@@ -431,11 +457,6 @@ export function FcCartridgeLibrary({ lang }: { lang: Locale }) {
   }
 
   useEffect(() => {
-    if (isLocalDevelopment()) {
-      setOwned(FC_CARTRIDGES.map(cartridge => cartridge.id))
-      void refreshRankings()
-      return
-    }
     if (!member) {
       setOwned([])
       void fetch(collectionApiUrl('/api/fc-cartridges'), { credentials: 'same-origin', cache: 'no-store' })
@@ -452,7 +473,7 @@ export function FcCartridgeLibrary({ lang }: { lang: Locale }) {
     void (async () => {
       let legacyOwned: string[] = []
       let cachedOwned: string[] = []
-      const accountCacheKey = `${OWNED_CARTRIDGES_KEY}:${member.id}`
+      const accountCacheKey = `${OWNED_CARTRIDGES_KEY}:${member?.id ?? 'guest:' + getGuestCollectorId()}`
       try {
         const cached = JSON.parse(window.localStorage.getItem(accountCacheKey) || '[]')
         cachedOwned = Array.isArray(cached) ? cached.filter((value): value is string => typeof value === 'string') : []
@@ -491,7 +512,7 @@ export function FcCartridgeLibrary({ lang }: { lang: Locale }) {
     const filtered = FC_CARTRIDGES.filter((cartridge) => {
       const values = searchField ? [cartridge[searchField]] : [cartridge.title, cartridge.number, cartridge.genre, cartridge.publisher, cartridge.releaseDate]
       return (!selectedInitial || cartridge.initial === selectedInitial)
-        && (!modifiedOnly || cartridge.edition === '改版')
+        && (!modifiedOnly || cartridge.edition === '国产' || cartridge.edition === '改版')
         && (!keyword || values.some(value => value.toLocaleLowerCase().includes(keyword)))
     })
     const result = [...filtered]
@@ -504,15 +525,11 @@ export function FcCartridgeLibrary({ lang }: { lang: Locale }) {
 
   const filters = [
     ['name', copy.gameName], ['random', copy.random], ['updatedAt', copy.updatedAt], ['genre', copy.genre], ['publisher', copy.publisher],
-    ['releaseDate', copy.releaseDate], ['modified', copy.modified],
+    ['releaseDate', copy.releaseDate], ['modified', copy.modifiedFilter],
   ] as const
 
   function handleCartridge(cartridgeId: string) {
-    if (isLocalDevelopment()) {
-      window.location.assign(`/fc?cartridge=${encodeURIComponent(cartridgeId)}`)
-      return
-    }
-    if (owned.includes(cartridgeId)) {
+    if (member && owned.includes(cartridgeId)) {
       window.location.assign(`/fc?cartridge=${encodeURIComponent(cartridgeId)}`)
       return
     }
@@ -523,36 +540,41 @@ export function FcCartridgeLibrary({ lang }: { lang: Locale }) {
     setPreviewing(cartridgeId)
   }
 
-  function playOrCollect(cartridgeId: string) {
+  async function playOrCollect(cartridgeId: string) {
+    if (member && owned.includes(cartridgeId)) {
+      try {
+        const response = await fetch('/api/fc-cartridges', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cartridgeId, guestId: getGuestCollectorId() }) })
+        if (!response.ok) throw new Error('registration_failed')
+        setCollectionCounts(counts => ({ ...counts, [cartridgeId]: (counts[cartridgeId] ?? 0) + 1 }))
+      } catch { setNotice(copy.failed); return }
+    }
     if (owned.includes(cartridgeId) && window.matchMedia('(min-width: 1024px) and (pointer: fine)').matches) setPlaying(cartridgeId)
     else handleCartridge(cartridgeId)
   }
 
   async function confirmPurchase() {
+    if (!member) { requestMemberLogin(); return }
     const cartridgeId = pendingPurchase
     if (!cartridgeId) return
     setPendingPurchase(null)
-    const paidFromBrowser = !member
-    if (paidFromBrowser && (readCoinBalance() < CARTRIDGE_PRICE || !spendBrowserCoinBalance(CARTRIDGE_PRICE))) { setNotice(copy.insufficient); return }
     const previous = owned
     try {
       let next = [...new Set([...owned, cartridgeId])]
       const response = await fetch('/api/fc-cartridges', {
         method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cartridgeId, guestId: getGuestCollectorId(), guestPaid: paidFromBrowser, paymentId: paidFromBrowser ? crypto.randomUUID() : undefined }),
+        body: JSON.stringify({ cartridgeId, guestId: getGuestCollectorId() }),
       })
       const result = await response.json() as { owned?: string[]; error?: string }
       if (!response.ok) throw new Error(result.error || 'collection_save_failed')
       next = Array.isArray(result.owned) ? result.owned : next
-      window.localStorage.setItem(member ? `${OWNED_CARTRIDGES_KEY}:${member.id}` : OWNED_CARTRIDGES_KEY, JSON.stringify(next))
+      window.localStorage.setItem(`${OWNED_CARTRIDGES_KEY}:${member?.id ?? 'guest:' + getGuestCollectorId()}`, JSON.stringify(next))
       setOwned(next)
       setNotice(copy.purchased)
-      if (member) await getMemberSession().catch(() => null)
+      await getMemberSession().catch(() => null)
       void refreshRankings()
     } catch (error) {
-      if (paidFromBrowser) addCoinBalance(CARTRIDGE_PRICE)
       setOwned(previous)
-      setNotice(error instanceof Error && error.message.includes('金币不足') ? copy.insufficient : copy.failed)
+      setNotice(error instanceof Error && error.message.includes('游戏币不足') ? copy.insufficient : copy.failed)
     }
   }
   return (
@@ -565,7 +587,6 @@ export function FcCartridgeLibrary({ lang }: { lang: Locale }) {
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/50">
                 <span>{copy.count(FC_CARTRIDGES.length)}，{copy.collectionHint}</span>
                 <span className="font-semibold text-amber-500">{copy.ownedCount(owned.length)}</span>
-                <button className="font-semibold text-base-content underline underline-offset-2" type="button" onClick={() => setRankingsOpen(true)}>{copy.rankings}</button>
               </div>
             </div>
             <div className="relative flex w-full max-w-full flex-nowrap items-center justify-start gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:w-auto sm:justify-end">
@@ -630,24 +651,24 @@ export function FcCartridgeLibrary({ lang }: { lang: Locale }) {
                   <h2 className="truncate text-center text-sm font-semibold text-base-content sm:text-base" title={cartridge.title}>{cartridge.title}</h2>
                   <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[10px] text-base-content/60 sm:text-xs">
                     <div className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-center">
-                      <span>{cartridge.number}</span>{cartridge.edition === '改版' ? <> · <span className="font-semibold text-error">{copy.modified}</span></> : null}{' · '}<time>{cartridge.releaseDate}</time>{' · '}<span>{cartridge.publisher}</span>
+                      <span>{cartridge.number}</span>{cartridge.edition !== '原版' ? <> · <span className={`font-semibold ${cartridge.edition === '国产' ? 'text-green-600' : 'text-error'}`}>{cartridge.edition === '国产' ? copy.domestic : copy.modified}</span></> : null}{' · '}<time>{cartridge.releaseDate}</time>{' · '}<span>{cartridge.publisher}</span>
                     </div>
                     <button
                       aria-label={`${owned.includes(cartridge.id) ? copy.open : copy.buy}${cartridge.title}`}
                       className={`ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-sm transition sm:h-7 sm:w-7 ${owned.includes(cartridge.id) ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200' : 'bg-amber-300 text-black hover:bg-amber-200'}`}
-                      title={owned.includes(cartridge.id) ? copy.play : `${CARTRIDGE_PRICE} ${copy.buyLabel}`}
+                      title={owned.includes(cartridge.id) ? copy.play : free.label}
                       onClick={() => playOrCollect(cartridge.id)}
                       type="button"
                     >
                       {owned.includes(cartridge.id)
                         ? <i className="ri-play-fill" />
-                        : <img alt="" className="h-4 w-4 object-contain sm:h-[18px] sm:w-[18px]" src="/images/coin-rewards/pixel-reward-coin.webp" />}
+                        : <i className="ri-add-line" />}
                     </button>
                   </div>
                 </div>
                 <div className="pointer-events-none absolute inset-x-1 bottom-1 z-30 hidden rounded-lg bg-black/90 px-3 py-2 text-left text-xs leading-relaxed text-white shadow-xl group-hover:block">
                   <strong className="block text-sm font-semibold">{cartridge.title}</strong>
-                  <span className="block">{cartridge.number} · {cartridge.genre} · {cartridge.edition}</span>
+                  <span className="block">{cartridge.number} · {cartridge.genre} · <span className={cartridge.edition === '国产' ? 'text-green-600' : undefined}>{cartridge.edition}</span></span>
                   <span className="block">{cartridge.releaseDate} · {cartridge.publisher}</span>
                 </div>
               </article>
@@ -663,7 +684,7 @@ export function FcCartridgeLibrary({ lang }: { lang: Locale }) {
               : cartridge.id === 'green-beret-captain-america'
                 ? GREEN_BERET_CAPTAIN_AMERICA_GUIDE
                 : undefined
-            return <CartridgeControlsDialog actionHint={lang === 'en' ? 'No loading · Dedicated emulator' : lang === 'zh-TW' ? '無需載入，專用模擬器' : '无需加载，专用模拟器'} actionLabel={owned.includes(cartridge.id) ? copy.play : copy.buyLabel} collectionLabel={lang === 'en' ? `${collectionCounts[cartridge.id] ?? 0} collectors` : `${collectionCounts[cartridge.id] ?? 0}人已收藏`} cover={cartridge.cover} details={`${cartridge.number} · ${cartridge.genre} · ${cartridge.releaseDate} · ${cartridge.publisher}`} guide={guide} onAction={() => {
+            return <CartridgeControlsDialog actionHint={lang === 'en' ? 'No loading · Dedicated emulator' : lang === 'zh-TW' ? '無需載入，專用模擬器' : '无需加载，专用模拟器'} actionLabel={owned.includes(cartridge.id) ? copy.play : copy.buyLabel} collectionLabel={lang === 'en' ? `${collectionCounts[cartridge.id] ?? 0} collections` : `${collectionCounts[cartridge.id] ?? 0}次收藏`} cover={cartridge.cover} details={`${cartridge.number} · ${cartridge.genre} · ${cartridge.releaseDate} · ${cartridge.publisher}`} guide={guide} onAction={() => {
               setPreviewing(null)
               if (!owned.includes(cartridge.id)) {
                 handleCartridge(cartridge.id)
@@ -675,13 +696,13 @@ export function FcCartridgeLibrary({ lang }: { lang: Locale }) {
               ? () => { window.location.assign(`/${lang}/games/mahjong-nes-1983/play?autoplay=%221%22&inline=%221%22`) }
               : MAIN_SITE_TRIAL_SLUGS[cartridge.id]
                 ? () => { window.location.assign(`/${lang}/games/${MAIN_SITE_TRIAL_SLUGS[cartridge.id]}/play?autoplay=%221%22&inline=%221%22`) }
-                : undefined} title={cartridge.title} trialHint={cartridge.id === 'mahjong' || MAIN_SITE_TRIAL_SLUGS[cartridge.id] ? (lang === 'en' ? 'Loading required' : lang === 'zh-TW' ? '需要載入' : '需要加载') : undefined} trialLabel={lang === 'en' ? 'Try now' : lang === 'zh-TW' ? '立即試玩' : '立即试玩'} />
+                : undefined} title={cartridge.title} trialHint={cartridge.id === 'mahjong' || MAIN_SITE_TRIAL_SLUGS[cartridge.id] ? (lang === 'en' ? 'Loading required' : lang === 'zh-TW' ? '需要載入' : '需要加载') : undefined} trialLabel={lang === 'en' ? 'Guest trial' : lang === 'zh-TW' ? '遊客試用' : '游客试用'} />
           })() : null}
           {playing ? <CartridgePlayerDialog
             onClose={() => setPlaying(null)}
-            src={playing === 'green-beret-captain-america'
-              ? '/fc-1058/index.html?v=20261022-3&cartridge=green-beret-captain-america'
-              : `/fc-player/index.html?v=20261016-5&cartridge=${encodeURIComponent(playing)}`}
+            src={['green-beret-captain-america', 'sangokushi-ii-haou-no-tairiku', 'fengshenbang'].includes(playing)
+              ? `/fc-1058/index.html?v=20261025-1&cartridge=${encodeURIComponent(playing)}`
+              : `/fc-player/index.html?v=20261025-1&cartridge=${encodeURIComponent(playing)}`}
             title={FC_CARTRIDGES.find(item => item.id === playing)?.title ?? 'FC游戏机'}
           /> : null}
           {rankingsOpen ? <div className="fixed inset-0 z-[240] flex items-center justify-center bg-black/35 px-4" role="dialog" aria-modal="true" aria-labelledby="fc-rankings-title" onClick={() => setRankingsOpen(false)}>
@@ -696,10 +717,10 @@ export function FcCartridgeLibrary({ lang }: { lang: Locale }) {
           {pendingPurchase ? <div className="fixed inset-0 z-[240] flex items-center justify-center bg-black/35 px-4" role="dialog" aria-modal="true" aria-labelledby="fc-purchase-title">
             <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center text-black shadow-2xl">
               <h2 className="text-lg font-semibold" id="fc-purchase-title">{copy.confirmTitle}</h2>
-              <p className="mt-2 text-sm text-black/65">{copy.confirmMessage(FC_CARTRIDGES.find(item => item.id === pendingPurchase)?.title ?? '', CARTRIDGE_PRICE)}{!member ? (lang === 'en' ? ' Guest collections last 24 hours.' : lang === 'ja' ? ' ゲストのコレクションは24時間有効です。' : lang === 'zh-TW' ? ' 遊客收藏有效24小時。' : ' 游客收藏有效24小时。') : ''}</p>
+              <p className="mt-2 text-sm text-black/65">{copy.confirmMessage(FC_CARTRIDGES.find(item => item.id === pendingPurchase)?.title ?? '', CARTRIDGE_PRICE)}</p>
               <div className="mt-5 flex justify-center gap-3">
                 <button className="btn btn-ghost btn-sm" type="button" onClick={() => setPendingPurchase(null)}>{copy.cancel}</button>
-                <button className="btn btn-warning btn-sm" type="button" onClick={confirmPurchase}>{copy.confirmCollect}</button>
+                <button className="btn btn-warning btn-sm" type="button" onClick={() => { void confirmPurchase() }}>{copy.confirmCollect}</button>
               </div>
             </div>
           </div> : null}
@@ -711,9 +732,9 @@ export function FcCartridgeLibrary({ lang }: { lang: Locale }) {
 }
 
 function getCopy(lang: Locale) {
-  if (lang === 'en') return { title: 'FC Cartridge Collection', chinese: 'Chinese', gameName: 'Game name', random: 'Random', genre: 'Game genre', publisher: 'Publisher', releaseDate: 'Release date', updatedAt: 'Last updated', modified: 'Modified', allLetters: 'All', rankings: 'FC rankings', popularRanking: 'Most collected cartridges', collectorRanking: 'Top collectors', noRankings: 'No ranking data yet', peopleCount: (count: number) => `${count} players`, cartridgeCount: (count: number) => `${count} cartridges`, search: 'Search', searchPlaceholder: 'Game name or keyword', confirm: 'Confirm', confirmTitle: 'Collect cartridge?', confirmMessage: (title: string, price: number) => `Spend ${price} coins to collect ${title}?`, cancel: 'Cancel', confirmCollect: 'Collect', open: 'Play ', buy: 'Collect ', buyLabel: 'Collect', play: 'Collected · Play', loginRequired: '', insufficient: `Not enough coins. ${CARTRIDGE_PRICE} coins required.`, purchased: 'Cartridge added to FC Collection', failed: 'Collection could not be saved', count: (count: number) => `${count} cartridges available`, collectionHint: 'collected cartridges can be switched and played directly in the mobile FC Collection', ownedCount: (count: number) => `${count} collected` }
-  if (lang === 'zh-TW') return { title: 'FC卡帶收藏', chinese: '中文', gameName: '遊戲名稱', random: '隨機', genre: '遊戲類型', publisher: '遊戲廠商', releaseDate: '發行日期', updatedAt: '更新時間', modified: '改版', allLetters: '全部', rankings: 'FC排行榜', popularRanking: '最多人收藏的卡帶', collectorRanking: '收藏卡帶最多的玩家', noRankings: '暫無排行資料', peopleCount: (count: number) => `${count}人收藏`, cartridgeCount: (count: number) => `${count}款`, search: '搜尋', searchPlaceholder: '遊戲名稱或關鍵詞', confirm: '確認', confirmTitle: '確認收藏卡帶？', confirmMessage: (title: string, price: number) => `將花費 ${price} 個金幣收藏《${title}》，是否繼續？`, cancel: '取消', confirmCollect: '確認收藏', open: '遊玩', buy: '收藏', buyLabel: '收藏', play: '已收藏 · 遊玩', loginRequired: '請先登入玩家帳號再收藏卡帶', insufficient: `金幣不足，需要${CARTRIDGE_PRICE}個金幣`, purchased: '收藏成功，卡帶已加入FC遊戲機', failed: '卡帶收藏記錄保存失敗', count: (count: number) => `目前共有 ${count} 款卡帶`, collectionHint: '收藏後可直接在手機FC遊戲機換卡帶遊玩', ownedCount: (count: number) => `已收藏 ${count} 款` }
-  if (lang === 'ja') return { title: 'FCカセットコレクション', chinese: '中国語', gameName: 'ゲーム名', random: 'ランダム', genre: 'ジャンル', publisher: 'メーカー', releaseDate: '発売日', updatedAt: '更新日時', modified: '改造版', allLetters: 'すべて', rankings: 'FCランキング', popularRanking: '人気カセット', collectorRanking: 'トップコレクター', noRankings: 'ランキングデータはまだありません', peopleCount: (count: number) => `${count}人`, cartridgeCount: (count: number) => `${count}本`, search: '検索', searchPlaceholder: 'ゲーム名またはキーワード', confirm: '確認', confirmTitle: 'カセットをコレクションしますか？', confirmMessage: (title: string, price: number) => `${price}コインで「${title}」をコレクションしますか？`, cancel: 'キャンセル', confirmCollect: 'コレクション', open: 'プレイ：', buy: 'コレクション：', buyLabel: 'コレクション', play: '収集済み・プレイ', loginRequired: 'カセットのコレクションにはログインが必要です', insufficient: `コインが不足しています（${CARTRIDGE_PRICE}枚必要）`, purchased: 'FCコレクションに追加しました', failed: 'コレクション情報を保存できませんでした', count: (count: number) => `${count}本のカセット`, collectionHint: 'コレクション後はスマホのFCコレクションで交換して遊べます', ownedCount: (count: number) => `${count}本収集済み` }
-  return { title: 'FC卡带收藏', chinese: '中文', gameName: '游戏名称', random: '随机', genre: '游戏类型', publisher: '游戏厂商', releaseDate: '发行日期', updatedAt: '更新时间', modified: '改版', allLetters: '全部', rankings: 'FC排行榜', popularRanking: '最多人收藏的卡带', collectorRanking: '收藏卡带最多的玩家', noRankings: '暂无排行数据', peopleCount: (count: number) => `${count}人收藏`, cartridgeCount: (count: number) => `${count}款`, search: '搜索', searchPlaceholder: '游戏名称或关键词', confirm: '确认', confirmTitle: '确认收藏卡带？', confirmMessage: (title: string, price: number) => `将花费 ${price} 个金币收藏《${title}》，是否继续？`, cancel: '取消', confirmCollect: '确认收藏', open: '游玩', buy: '收藏', buyLabel: '收藏', play: '已收藏 · 游玩', loginRequired: '', insufficient: `金币不足，需要${CARTRIDGE_PRICE}个金币`, purchased: '收藏成功，卡带已加入FC游戏机', failed: '卡带收藏记录保存失败', count: (count: number) => `目前共有 ${count} 款卡带`, collectionHint: '收藏可直接在手机FC游戏机换卡带游玩', ownedCount: (count: number) => `已收藏 ${count} 款` }
+  if (lang === 'en') return { title: 'FC Cartridge Collection', chinese: 'Chinese', gameName: 'Game name', random: 'Random', genre: 'Game genre', publisher: 'Publisher', releaseDate: 'Release date', updatedAt: 'Last updated', modified: 'Modified', modifiedFilter: 'Chinese-made or modified', domestic: 'Chinese-made', allLetters: 'All', rankings: 'FC rankings', popularRanking: 'Most collected cartridges', collectorRanking: 'Top collectors', noRankings: 'No ranking data yet', peopleCount: (count: number) => `${count} players`, cartridgeCount: (count: number) => `${count} cartridges`, search: 'Search', searchPlaceholder: 'Game name or keyword', confirm: 'Confirm', confirmTitle: 'Collect cartridge?', confirmMessage: (title: string, price: number) => `Spend ${price} coins to collect ${title}?`, cancel: 'Cancel', confirmCollect: 'Collect', open: 'Play ', buy: 'Collect ', buyLabel: 'Collect', play: 'Collected · Play', loginRequired: '', insufficient: `Not enough coins. ${CARTRIDGE_PRICE} coins required.`, purchased: 'Cartridge added to FC Collection', failed: 'Collection could not be saved', count: (count: number) => `${count} cartridges available`, collectionHint: 'collected cartridges can be switched and played directly in the mobile FC Collection', ownedCount: (count: number) => `${count} collected` }
+  if (lang === 'zh-TW') return { title: 'FC卡帶收藏', chinese: '中文', gameName: '遊戲名稱', random: '隨機', genre: '遊戲類型', publisher: '遊戲廠商', releaseDate: '發行日期', updatedAt: '更新時間', modified: '改版', modifiedFilter: '國產或改版', domestic: '國產', allLetters: '全部', rankings: 'FC排行榜', popularRanking: '最多人收藏的卡帶', collectorRanking: '收藏卡帶最多的玩家', noRankings: '暫無排行資料', peopleCount: (count: number) => `${count}人收藏`, cartridgeCount: (count: number) => `${count}款`, search: '搜尋', searchPlaceholder: '遊戲名稱或關鍵詞', confirm: '確認', confirmTitle: '確認收藏卡帶？', confirmMessage: (title: string, price: number) => `將花費 ${price} 個遊戲幣收藏《${title}》，是否繼續？`, cancel: '取消', confirmCollect: '確認收藏', open: '遊玩', buy: '收藏', buyLabel: '收藏', play: '已收藏 · 遊玩', loginRequired: '請先登入玩家帳號再收藏卡帶', insufficient: `遊戲幣不足，需要${CARTRIDGE_PRICE}個遊戲幣`, purchased: '收藏成功，卡帶已加入FC遊戲機', failed: '卡帶收藏記錄保存失敗', count: (count: number) => `目前共有 ${count} 款卡帶`, collectionHint: '收藏後可直接在手機FC遊戲機換卡帶遊玩', ownedCount: (count: number) => `已收藏 ${count} 款` }
+  if (lang === 'ja') return { title: 'FCカセットコレクション', chinese: '中国語', gameName: 'ゲーム名', random: 'ランダム', genre: 'ジャンル', publisher: 'メーカー', releaseDate: '発売日', updatedAt: '更新日時', modified: '改造版', modifiedFilter: '中国製・改造版', domestic: '中国製', allLetters: 'すべて', rankings: 'FCランキング', popularRanking: '人気カセット', collectorRanking: 'トップコレクター', noRankings: 'ランキングデータはまだありません', peopleCount: (count: number) => `${count}人`, cartridgeCount: (count: number) => `${count}本`, search: '検索', searchPlaceholder: 'ゲーム名またはキーワード', confirm: '確認', confirmTitle: 'カセットをコレクションしますか？', confirmMessage: (title: string, price: number) => `${price}コインで「${title}」をコレクションしますか？`, cancel: 'キャンセル', confirmCollect: 'コレクション', open: 'プレイ：', buy: 'コレクション：', buyLabel: 'コレクション', play: '収集済み・プレイ', loginRequired: 'カセットのコレクションにはログインが必要です', insufficient: `コインが不足しています（${CARTRIDGE_PRICE}枚必要）`, purchased: 'FCコレクションに追加しました', failed: 'コレクション情報を保存できませんでした', count: (count: number) => `${count}本のカセット`, collectionHint: 'コレクション後はスマホのFCコレクションで交換して遊べます', ownedCount: (count: number) => `${count}本収集済み` }
+  return { title: 'FC卡带收藏', chinese: '中文', gameName: '游戏名称', random: '随机', genre: '游戏类型', publisher: '游戏厂商', releaseDate: '发行日期', updatedAt: '更新时间', modified: '改版', modifiedFilter: '国产或改版', domestic: '国产', allLetters: '全部', rankings: 'FC排行榜', popularRanking: '最多人收藏的卡带', collectorRanking: '收藏卡带最多的玩家', noRankings: '暂无排行数据', peopleCount: (count: number) => `${count}人收藏`, cartridgeCount: (count: number) => `${count}款`, search: '搜索', searchPlaceholder: '游戏名称或关键词', confirm: '确认', confirmTitle: '确认收藏卡带？', confirmMessage: (title: string, price: number) => `将花费 ${price} 个游戏币收藏《${title}》，是否继续？`, cancel: '取消', confirmCollect: '确认收藏', open: '游玩', buy: '收藏', buyLabel: '收藏', play: '已收藏 · 游玩', loginRequired: '', insufficient: `游戏币不足，需要${CARTRIDGE_PRICE}个游戏币`, purchased: '收藏成功，卡带已加入FC游戏机', failed: '卡带收藏记录保存失败', count: (count: number) => `目前共有 ${count} 款卡带`, collectionHint: '收藏可直接在手机FC游戏机换卡带游玩', ownedCount: (count: number) => `已收藏 ${count} 款` }
 }
 

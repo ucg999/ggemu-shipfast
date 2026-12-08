@@ -1,6 +1,41 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+/shared/ai-companion-local*
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/shared/ai-companion/local-guide.html
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/shared/coin-game-playtime.js
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/shared/member-static-playtime.js
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/shared/wanted-static-game.js
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/shared/wanted-game-playtime.js
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/arcade-online/dino/assets/voice/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/kof97-boss/assets/rom/*
+  Content-Type: application/octet-stream
+  Content-Encoding: gzip
+  Cache-Control: public, max-age=31536000, immutable
+
+/kof97-boss/assets/kof97-native.*
+  Cache-Control: public, max-age=31536000, immutable
+
+/kof97-boss/index.html
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/kof97-boss/
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
 /images/*
   Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
 
@@ -33,3 +68,105 @@
 
 /themes/es-k-team/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/poke-arena/game/*
+  Content-Security-Policy: default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' blob:; worker-src 'self' blob:; img-src 'self' data:; frame-ancestors 'self'; object-src 'none'
+
+/poke-arena/sprites/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/poke-arena/game/index.wasm.gz
+  Cache-Control: public, max-age=31536000, immutable
+
+/poke-arena/game/index.wasm.part*
+  Cache-Control: public, max-age=31536000, immutable
+
+/poke-arena/game/index.html
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/poke-arena/game/wasm-manifest.json
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/poke-arena/game/index.pck
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/poke-arena/game/index.js
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/65/assets/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/65/shared/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/114/assets/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/114/shared/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/104/assets/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/104/shared/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/arcade-mgdh/core.bin
+  Cache-Control: public, max-age=86400
+
+/arcade-mgdh/core.js
+  Cache-Control: public, max-age=86400
+
+/arcade-mgdh/mgdh.zip
+  Cache-Control: public, max-age=86400
+
+/arcade-mgdh/
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/arcade-mgdh/index.html
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/arcade-online/dino/index.html
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=()
+
+/arcade-online/dinodw/index.html
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=()
+
+/arcade-online/ffight/index.html
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=()
+
+/arcade-online/captcomm/index.html
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=()
+
+/arcade-online/wof/index.html
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=()
+
+/arcade-online/knights/index.html
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=()
+
+/arcade-online/fireshrk/index.html
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=()
+
+/arcade-online/karatblz/index.html
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=()
+
+/raiden-online/index.html
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=()
+
+/arcade-online/sf2cemtbd/index.html
+  Permissions-Policy: camera=(), microphone=(self), geolocation=(), payment=()
+/shared/companion-auto/v1/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/shared/ai-companion-auto.js
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/shared/ai-companion-system-voice.js
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/shared/playtime-policy.js
+  Cache-Control: no-cache, max-age=0, must-revalidate
+
+/shared/wanted-session.js
+  Cache-Control: no-cache, max-age=0, must-revalidate
+

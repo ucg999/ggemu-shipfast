@@ -1,0 +1,97 @@
+.fighter-portraits{max-height:36vh;overflow-y:auto;touch-action:pan-y!important;grid-template-columns:repeat(5,minmax(0,1fr))!important}
+#challenge-wallet{font:12px/1.5 system-ui;color:#dfd9c2;text-align:center}#challenge-wallet p{margin:6px 0}#funding{font:inherit;padding:5px}#wallet-status{min-height:18px}.screen-bottom-band a{color:white;font:12px system-ui}.rank-panel{display:none!important}
+#status{max-height:100%;overflow-y:auto;touch-action:pan-y;padding:8px!important}
+#status:not([hidden]){display:flex!important;flex-direction:column;justify-content:flex-start!important;align-items:center;gap:3px}
+#status.show-result:not([hidden]){justify-content:center!important}
+.fighter-picker,#challenge-wallet,#begin,#result-message{flex-shrink:0!important}
+.fighter-picker{width:100%}.fighter-portraits{height:100px!important;overflow-y:auto!important}
+.fighter-portraits{height:112px!important;grid-gap:4px!important}
+.fighter-portraits button{padding:3px!important;min-height:54px;border-radius:7px}
+.fighter-portraits button img{display:block;width:48px!important;height:48px!important;max-width:100%;margin:0 auto!important;object-fit:contain;image-rendering:pixelated}
+.fighter-portraits button>span{display:none!important}
+.fighter-portraits{max-height:120px!important}.fighter-picker>p{margin:2px!important;font-size:11px!important}
+#challenge-wallet{font-size:11px}#challenge-wallet p{margin:2px 0}#challenge-wallet label{display:flex;align-items:center;justify-content:center;gap:5px}#challenge-wallet button,#funding{padding:3px;font-size:11px}#wallet-status{min-height:14px}#begin{margin-top:4px!important;padding:7px 16px!important;font-size:13px!important}
+@media(orientation:landscape){.fighter-portraits{grid-template-columns:repeat(7,minmax(0,1fr))!important;max-height:30vh}#challenge-wallet{font-size:11px}}
+@media(orientation:landscape) and (hover:none){
+ .console-shell{max-width:none!important;width:100%!important;height:100dvh!important;padding:0!important;display:block!important}
+ .console-shell .screen-frame{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;border:0!important;border-radius:0!important;transform:none!important}
+ .console-shell .screen-ratio{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;padding:0!important}
+ #video{width:100%!important;height:100%!important;object-fit:contain;background:transparent!important}
+ .screen-top-band,.function-bar,.console-brand{display:none!important}
+ .console-shell .screen-bottom-band{position:absolute!important;top:8px!important;left:28px!important;right:auto!important;bottom:auto!important;width:auto!important;height:auto!important;background:transparent!important;z-index:25;padding:0!important}
+ .console-shell .controls{position:absolute;inset:0;height:100%;pointer-events:none;background:transparent!important}
+ .console-shell .controls button,.console-shell .dpad{pointer-events:auto}
+ .console-shell .dpad{top:auto!important;bottom:34px;left:22px!important;transform:scale(.85);transform-origin:left bottom;opacity:.55}
+ .console-shell .action-buttons{top:auto!important;bottom:34px;right:22px!important;transform:scale(.85);transform-origin:right bottom;opacity:.6}
+}
+/* Expand the picker over the controls until a paid round starts. */
+body.kof97-selecting #status:not([hidden]){position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-height:none!important;z-index:100!important;overflow:hidden!important;border-radius:0!important;background:#101113!important;padding:16px!important;justify-content:center!important;gap:6px}
+body.kof97-selecting .fighter-picker{max-width:420px;width:100%}
+body.kof97-selecting .fighter-portraits{grid-template-columns:repeat(6,minmax(0,1fr))!important;height:auto!important;max-height:none!important;overflow:visible!important;grid-gap:4px!important}
+body.kof97-selecting .fighter-portraits button{min-height:0!important;padding:2px!important}
+body.kof97-selecting .fighter-portraits button img{width:48px!important;height:48px!important}
+body.kof97-selecting .screen-bottom-band{visibility:hidden!important}
+body.kof97-selecting{--portrait-size:min(48px,calc((100vw - 64px)/6 - 6px))}
+body.kof97-selecting .fighter-portraits button{width:calc(var(--portrait-size) + 6px)!important;height:calc(var(--portrait-size) + 6px)!important;aspect-ratio:1;justify-self:center;box-sizing:border-box;border-radius:0!important}
+body.kof97-selecting .fighter-portraits button img{width:var(--portrait-size)!important;height:var(--portrait-size)!important;object-fit:cover;border-radius:0!important}
+@media(orientation:landscape){
+ body.kof97-selecting{--portrait-size:clamp(16px,calc((100dvh - 215px)/5 - 6px),48px)}
+ body.kof97-selecting #status:not([hidden]){padding:4px!important;gap:2px}
+ body.kof97-selecting #begin{padding:5px 16px!important;margin-top:2px!important}
+}
+#rush-progress{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:30;color:#fff2ba;background:#111c;border-radius:6px;padding:4px 10px;font:12px system-ui;pointer-events:none;white-space:nowrap}
+body.kof97-selecting #rush-progress{display:none}
+
+body.kof97-wide .console-shell{max-width:none!important;width:100%!important;height:100dvh!important;padding:0!important;display:block!important}
+body.manual-landscape .console-shell{position:fixed;top:50%;left:50%;width:100dvh!important;height:100dvw!important;transform:translate(-50%,-50%) rotate(90deg)}
+body.kof97-wide .console-shell .screen-frame{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;border:0!important;border-radius:0!important;transform:none!important}
+body.kof97-wide .console-shell .screen-ratio{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;padding:0!important}
+body.kof97-wide #video{width:100%!important;height:100%!important;object-fit:contain;background:transparent!important}
+body.kof97-wide .screen-top-band,body.kof97-wide .function-bar,body.kof97-wide .console-brand{display:none!important}
+body.kof97-wide .console-shell .screen-bottom-band{position:absolute!important;top:8px!important;left:12px!important;right:auto!important;bottom:auto!important;width:auto!important;height:auto!important;background:transparent!important;z-index:25;padding:0!important;gap:4px}
+body.kof97-wide .console-shell .controls{position:absolute!important;inset:0!important;height:100%!important;width:100%!important;pointer-events:none;background:transparent!important}
+body.kof97-wide .console-shell .controls button,body.kof97-wide .console-shell .dpad{pointer-events:auto}
+body.kof97-wide .console-shell .dpad{top:50%!important;bottom:auto!important;left:48px!important;transform:translateY(-50%) scale(.85)!important;transform-origin:left center;opacity:.55}
+body.kof97-wide .console-shell .action-buttons{top:50%!important;bottom:auto!important;right:22px!important;transform:translateY(-50%) scale(.85)!important;transform-origin:right center;opacity:.6}
+body.kof97-wide .console-shell .combo-buttons{top:-44px;left:0;right:0;width:100%;gap:4px}
+body.kof97-wide .console-shell .combo-buttons button{width:54px;min-width:0;height:32px;min-height:32px;font-size:11px;border-radius:12px}
+body.manual-landscape.kof97-selecting #status:not([hidden]){width:100%!important;height:100%!important}
+body.manual-landscape.kof97-selecting{--portrait-size:clamp(16px,calc((100dvw - 215px)/5 - 6px),48px)}
+body.manual-landscape.kof97-selecting #status:not([hidden]){padding:4px!important;gap:2px}
+body.manual-landscape.kof97-selecting #begin{padding:5px 16px!important;margin-top:2px!important}
+body.kof97-wide #rush-progress{top:40px}
+#display-message{position:fixed;z-index:200;bottom:12px;left:50%;transform:translateX(-50%);max-width:90%;padding:8px 12px;border-radius:8px;background:#222;color:white;font:12px system-ui;text-align:center;pointer-events:none}
+#display-message:empty{display:none}
+
+.stake-options,.funding-options{display:flex;align-items:center;justify-content:center;gap:6px;margin:3px 0}
+#challenge-wallet .stake-options button{min-width:42px;padding:4px 8px;border:1px solid #756b51;border-radius:8px;background:#202124;color:#e4dbc2}
+#challenge-wallet .stake-options button[aria-pressed="true"]{background:#63512d;border-color:#edce83;color:#fff0b7}
+#challenge-wallet button:disabled{opacity:.65}
+#challenge-wallet .funding-options label{display:flex;flex-direction:row;gap:5px}
+#challenge-wallet .funding-options button,#retry-settlement{border:1px solid #81745a;border-radius:7px;background:#2b2924;color:#e4dbc2}
+#challenge-wallet .challenge-rules{color:#b8ad91;font-size:10px;line-height:1.5}
+#challenge-choice{width:min(100%,380px);padding:10px;text-align:center;color:#eee2bc}
+#challenge-choice h2{margin:4px 0;font-size:19px}
+#challenge-choice p{margin:6px 0;font-size:11px;line-height:1.5}
+#challenge-choice #choice-amount{font-size:18px;color:#ffe4a1}
+#challenge-choice>div{display:flex;justify-content:center;gap:12px}
+#challenge-choice button{padding:9px 13px;border:1px solid #cdb479;border-radius:10px;background:#393126;color:#fff0c6;font-size:13px}
+#challenge-choice #cashout{background:#6b542b}
+#challenge-choice button:disabled{opacity:.5}
+#challenge-choice[hidden],#retry-win[hidden],#retry-settlement[hidden]{display:none!important}
+#status:has(#challenge-choice:not([hidden])) .stake-options,#status:has(#challenge-choice:not([hidden])) .funding-options,#status:has(#challenge-choice:not([hidden])) .challenge-rules{display:none}
+@media(orientation:landscape){#challenge-wallet .stake-options button{padding:2px 8px}#challenge-wallet .challenge-rules{font-size:10px;margin:1px 0}#wallet-status{margin:1px 0!important}}
+
+body #status:not([hidden]):not(.show-result),body.kof97-selecting #status:not([hidden]){background:linear-gradient(110deg,#e7dfcc88,#f0e7c955),url('./start-background.png') center/cover!important;color:#3e382e}
+body.kof97-selecting #status::before{content:"";position:absolute;left:50%;top:50%;width:min(460px,calc(100% - 16px));height:min(570px,calc(100% - 12px));transform:translate(-50%,-50%);border:1px solid #fff9;border-radius:18px;background:#f2ede1e8;box-shadow:0 12px 50px #3c31282b;pointer-events:none}
+body.kof97-selecting #status>*{position:relative;z-index:1}
+body.kof97-selecting .fighter-picker>p{color:#453c2b;font-weight:600}
+body.kof97-selecting #selection-note,body.kof97-selecting #challenge-wallet{color:#494134}
+body.kof97-selecting #challenge-wallet .challenge-rules{color:#655d4f}
+body.kof97-selecting #challenge-wallet .stake-options button{background:#fff9;color:#5b4931}
+body.kof97-selecting #challenge-wallet .stake-options button[aria-pressed="true"]{background:#846833;color:#fff8df;border-color:#9a7734}
+body.kof97-selecting #challenge-wallet .funding-options button{background:#eee4cd;color:#55482f}
+body.kof97-selecting #funding{background:#fff9;color:#494134;border:1px solid #b4a88b;border-radius:5px}
+body .console-shell .screen-bottom-band{gap:4px}
+body .console-shell .screen-bottom-band button{margin-left:0;padding:3px 7px;flex-shrink:0}
+

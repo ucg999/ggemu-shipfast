@@ -6,10 +6,13 @@ import { spendCoinBalance } from '#/lib/coin-wallet'
 import { getMemberSession, requestMemberLogin, useMemberSession } from '#/lib/member-client'
 
 const FC_CARTRIDGE_IDS = new Set([
+  'lode-runner', 'tennis', 'pinball', 'duck-hunt', 'fengshenbang',
   'donkey-kong', 'donkey-kong-jr', 'popeye', 'gomoku-narabe', 'mahjong', 'mario-bros',
   'popeye-english', 'baseball', 'donkey-kong-jr-math', 'urban-champion', 'happy-cat', 'karateka-street-fighter',
   'baoxiao-sanguo', 'prison-break-nine-characters', 'contra-underwater-eight-levels', 'green-beret-captain-america',
   'balloon-fight', 'ice-climber', 'galaga', 'soccer', 'championship-lode-runner', 'kung-fu', 'wrecking-crew',
+  'dragon-ball-shenlong-no-nazo',
+  'sangokushi-ii-haou-no-tairiku',
 ])
 
 export const Route = createFileRoute('/fc')({
@@ -73,9 +76,9 @@ function FcPlayerPage() {
         ref={iframeRef}
         allow="autoplay; web-share"
         onLoad={() => iframeRef.current?.contentWindow?.postMessage({ type: 'fc-member-status', loggedIn: Boolean(member) }, window.location.origin)}
-        src={cartridge === 'green-beret-captain-america'
-          ? '/fc-1058/index.html?v=20261022-3&cartridge=green-beret-captain-america'
-          : `/fc-player/index.html?v=20261016-5${cartridge ? `&cartridge=${encodeURIComponent(cartridge)}` : ''}`}
+        src={cartridge && ['green-beret-captain-america', 'sangokushi-ii-haou-no-tairiku', 'fengshenbang'].includes(cartridge)
+          ? `/fc-1058/index.html?v=20261104-1&cartridge=${encodeURIComponent(cartridge)}`
+          : `/fc-player/index.html?v=20261104-1${cartridge ? `&cartridge=${encodeURIComponent(cartridge)}` : ''}`}
         title="超级马里奥兄弟 FC游戏机"
         style={{
           position: 'fixed',

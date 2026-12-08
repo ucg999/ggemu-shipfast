@@ -1,0 +1,29 @@
+.md-web-map-row{display:grid;grid-template-columns:50px 1fr 1fr;gap:6px;align-items:center;margin-top:8px}
+.md-web-map-row button{min-width:0;font-size:13px}
+.md-utility-overlay,.card-preview-backdrop,.save-dialog-backdrop{z-index:200}
+.md-utility-panel .md-menu-item{cursor:pointer}
+.md-web-key-label{display:none;position:fixed;z-index:40;min-width:30px;max-width:64px;height:22px;padding:1px 5px;border:1px solid #8993a4;border-radius:5px;background:#28364b;color:#fff;font:12px/18px sans-serif;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;touch-action:manipulation}
+body.md-web-desktop .md-web-key-label{display:block}
+body.md-screen-locked .md-web-key-label{display:none}
+body.md-web-desktop .console-shell{background:linear-gradient(145deg,var(--md-shell-light,#dddde0),var(--md-shell-dark,#b8b8bd))}
+body.md-web-desktop .console-shell .screen-frame{inset:auto;left:50%;top:50%;width:min(960px,calc(100vw - 460px),calc((100dvh - 180px)*1.42857143));height:auto;aspect-ratio:320/224;transform:translate(-50%,-50%);border-radius:8px;box-shadow:0 12px 35px #0004}
+html:fullscreen body.md-web-desktop .console-shell .screen-frame{width:min(calc(100vw - 440px),calc((100dvh - 100px)*1.42857143))}
+body.md-web-desktop .console-shell .controls .dpad{left:32px;top:50%;bottom:auto;transform:translateY(-50%) scale(.9);transform-origin:left center}
+body.md-web-desktop .controls .dpad button,body.md-web-desktop .controls .dpad i{background:var(--md-pad,#17171a)!important;opacity:1;border-color:#17171a}
+body.md-web-desktop .controls .dpad.md-joystick button{background:transparent!important;border:0}
+body.md-web-desktop .controls .dpad.md-joystick i{background:radial-gradient(circle at 35% 25%,#ed6b70,#b61527 70%)!important;border:0}
+body.md-web-desktop .console-shell .controls .md-actions{top:50%;right:26px;bottom:auto;width:186px;height:184px;transform:translateY(-50%)}
+body.md-web-desktop .controls .md-actions button[data-btn]{background:#555c70!important;color:#fff!important;box-shadow:0 4px #303645!important;border:0}
+body.md-web-desktop .controls .md-actions button[data-btn="A"],body.md-web-desktop .controls .md-actions button[data-btn="B"],body.md-web-desktop .controls .md-actions button[data-btn="C"]{top:100px}
+body.md-web-desktop .controls .md-actions button[data-btn="Y"],body.md-web-desktop .controls .md-actions button[data-btn="B"]{left:64px}
+body.md-web-desktop .controls .md-actions button[data-btn="Z"],body.md-web-desktop .controls .md-actions button[data-btn="C"]{left:128px}
+body.md-web-desktop .controls .md-actions button[data-btn="A"]{background:#25a76e!important}
+body.md-web-desktop .controls .md-actions button[data-btn="B"]{background:#e7bd1b!important;color:#35353a!important}
+body.md-web-desktop .controls .md-actions button[data-btn="C"]{background:#4f4ede!important}
+body.md-web-desktop .console-shell .controls .system-buttons{top:calc(50% + 150px);left:auto;right:40px;width:160px}
+body.md-web-desktop .controls .system-buttons button{background:#d1d1d5!important;color:#35353a;border-color:#f7f7fa}
+body.md-web-desktop .controls .system-buttons button span{color:#35353a!important}
+body.md-web-desktop .console-shell .md-combos{top:calc(50% - 200px);right:26px}
+body.md-web-desktop .controls .md-combos button{background:#c4c4cb!important;color:#35353a;border-color:#f7f7fa}
+body.md-web-desktop .md-landscape-dock{left:50%;bottom:24px;transform:translateX(-50%)}
+body.md-web-desktop .md-landscape-dock button{min-width:76px;background:#d1d1d5;color:#35353a;border-color:#f7f7fa}

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from '@tanstack/react-router'
+import { Link, useLocation } from '@tanstack/react-router'
 import { SiteLayout } from '#/components/site-layout'
 import { PspLikeButton, useGameLikeCounts } from '#/components/psp-like-button'
 import { SwitchLibraryImage } from '#/components/switch-library-image'
 import type { Locale } from '#/lib/ggemu'
-import { SWITCH_LIBRARY_GAMES } from '#/lib/switch-library'
+import { SWITCH_LIBRARY_GAMES, SWITCH2_LIBRARY_GAMES } from '#/lib/switch-library'
 import { PSP_LIBRARY_GAMES } from '#/lib/psp-library'
 import updates from '#/lib/library-updates.json'
 import { requestMemberLogin, useMemberSession } from '#/lib/member-client'
@@ -14,9 +14,9 @@ export function SwitchDownloadLibrary({ lang }: { lang: Locale }) {
   return <DownloadLibrary lang={lang} platform="switch" />
 }
 
-export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 'switch' | 'psp' }) {
-  const platformName = platform === 'psp' ? 'PSP' : 'Switch'
-  const library = platform === 'psp' ? PSP_LIBRARY_GAMES : SWITCH_LIBRARY_GAMES
+export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 'switch' | 'switch2' | 'psp' }) {
+  const platformName = platform === 'psp' ? 'PSP' : platform === 'switch2' ? 'Switch 2' : 'Switch'
+  const library = platform === 'psp' ? PSP_LIBRARY_GAMES : platform === 'switch2' ? SWITCH2_LIBRARY_GAMES : SWITCH_LIBRARY_GAMES
   const copy = { ...getCopy(lang), title: getCopy(lang).title.replace('Switch', platformName) }
   const member = useMemberSession()
   const likeCounts = useGameLikeCounts()
@@ -32,14 +32,11 @@ export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 's
   const [searchQuery, setSearchQuery] = useState('')
   const [collectionRankings, setCollectionRankings] = useState<{ rank: number; gameId: string; count: number }[]>([])
   const [rankingsOpen, setRankingsOpen] = useState(false)
+  const returnCard = useLocation({ select: location => location.hash })
+  const storageKey = `${platform}-library-return:${lang}`
+  const restoredCard = useRef('')
+  const scrollCard = useRef('')
   const searchFormRef = useRef<HTMLFormElement>(null)
-
-  useEffect(() => {
-    void fetch(collectionApiUrl(`/api/library-collections?platform=${platform}`), { credentials: 'same-origin' })
-      .then(response => response.ok ? response.json() : Promise.reject())
-      .then((result: { rankings?: { rank: number; gameId: string; count: number }[] }) => setCollectionRankings(Array.isArray(result.rankings) ? result.rankings.slice(0, 5) : []))
-      .catch(() => {})
-  }, [platform])
 
   useEffect(() => {
     if (!isSearchOpen) return
@@ -82,6 +79,31 @@ export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 's
     })
   }, [sortField, reverse, randomIds, searchQuery, searchField, library, platform, platformName, lang, likeCounts])
 
+  useEffect(() => {
+    if (platform === 'psp' || !returnCard.startsWith('switch-card-') || restoredCard.current === returnCard) return
+    const gameId = returnCard.slice('switch-card-'.length)
+    if (!library.some(game => game.id === gameId)) return
+    restoredCard.current = returnCard
+    scrollCard.current = returnCard
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null') as {
+        gameId: string; page: number; sortField: typeof sortField; reverse: boolean
+        randomIds: string[]; searchQuery: string; searchField: typeof searchField
+      } | null
+      if (saved?.gameId === gameId) {
+        setSortField(saved.sortField)
+        setReverse(saved.reverse)
+        setRandomIds(saved.randomIds)
+        setSearchQuery(saved.searchQuery)
+        setSearchField(saved.searchField)
+        setPage(saved.page)
+        return
+      }
+    } catch { /* The card can still be located without stored list state. */ }
+    const index = games.findIndex(game => game.id === gameId)
+    if (index >= 0) setPage(Math.floor(index / 20) + 1)
+  }, [returnCard, platform, library, games, storageKey])
+
   function requireArchiveLogin(event: React.MouseEvent<HTMLElement>) {
     if (member) return
     event.preventDefault()
@@ -93,6 +115,23 @@ export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 's
 
   const pageCount = Math.max(1, Math.ceil(games.length / 20))
   const visibleGames = games.slice((page - 1) * 20, page * 20)
+  useEffect(() => {
+    if (!scrollCard.current) return
+    const id = scrollCard.current
+    if (!visibleGames.some(game => 'switch-card-' + game.id === id)) {
+      const index = games.findIndex(game => 'switch-card-' + game.id === id)
+      if (index >= 0) setPage(Math.floor(index / 20) + 1)
+      return
+    }
+    const frame = requestAnimationFrame(() => {
+      const card = document.getElementById(id)
+      if (!card) return
+      card.scrollIntoView({ block: 'center' })
+      scrollCard.current = ''
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [visibleGames, games])
+
   const filters = [
     ...(platform === 'psp' ? [{ field: 'name' as const, label: copy.gameName }] : []),
     { field: 'random' as const, label: copy.random },
@@ -105,7 +144,7 @@ export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 's
   return (
     <SiteLayout locale={lang} hideFooter brandAddon={
       <nav className="ml-1 flex items-center gap-1" aria-label={lang === 'en' ? 'Choose game library' : '游戏库切换'}>
-        {(['psp', 'switch'] as const).map((libraryPlatform) => (
+        {(['psp', 'switch', 'switch2'] as const).map((libraryPlatform) => (
           <Link
             key={libraryPlatform}
             to="/$locale/platform/$platformId"
@@ -113,7 +152,7 @@ export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 's
             aria-current={platform === libraryPlatform ? 'page' : undefined}
             className="whitespace-nowrap px-2 py-1.5 text-xs font-medium text-white sm:text-sm"
           >
-            {libraryPlatform === 'psp' ? 'PSP' : 'Switch'}
+            {libraryPlatform === 'psp' ? 'PSP' : libraryPlatform === 'switch2' ? 'Switch 2' : 'Switch'}
           </Link>
         ))}
       </nav>
@@ -121,11 +160,13 @@ export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 's
       <main className="min-h-screen bg-base-200 px-3 py-6 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-baseline gap-2">
+            <div className="flex flex-wrap items-baseline gap-2">
               <h1 className="text-3xl font-bold text-base-content">{copy.title}</h1>
+              {platform === 'switch' && (
+                <Link className="btn btn-sm whitespace-nowrap" to="/$locale/platform/$platformId" params={{ locale: lang, platformId: 'switch2' }}>Switch 2</Link>
+              )}
               <span className="text-xs font-normal text-base-content/55">{copy.gameCount(library.length)}</span>
-              <button className="ml-1 whitespace-nowrap text-xs font-semibold text-amber-600 underline underline-offset-2" type="button" onClick={() => setRankingsOpen(true)}>{lang === 'en' ? 'Collection Rankings' : '收藏排行榜'}</button>
-              {(lang === 'zh-CN' || lang === 'zh-TW' || lang === 'en') ? (
+              {platform !== 'switch2' && (lang === 'zh-CN' || lang === 'zh-TW' || lang === 'en') ? (
                 <a
                   className="ml-2 whitespace-nowrap text-sm font-medium text-error hover:underline"
                   href={platform === 'psp' ? 'https://www.kdocs.cn/l/coH3Z1VLgop3' : 'https://www.kdocs.cn/l/cs8H4NUI4lC4'}
@@ -213,8 +254,13 @@ export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 's
                 ? game.boxCover
                 : undefined
               return (
-              <article className={`group relative ${platform === 'psp' ? 'psp-library-card' : 'overflow-hidden rounded-xl bg-base-100'}`} key={game.id}>
-              <Link params={{ gameId: game.id, locale: lang }} to={platform === 'psp' ? '/$locale/platform/psp/$gameId' : '/$locale/platform/switch/$gameId'}>
+              <article id={platform !== 'psp' ? 'switch-card-' + game.id : undefined} className={`group relative ${platform === 'psp' ? 'psp-library-card' : 'overflow-hidden rounded-xl bg-base-100'}`} key={game.id}>
+              <Link onClick={() => {
+                if (platform === 'psp') return
+                try {
+                  sessionStorage.setItem(storageKey, JSON.stringify({ gameId: game.id, page, sortField, reverse, randomIds, searchQuery, searchField }))
+                } catch { /* The return link still carries the card ID. */ }
+              }} params={{ gameId: game.id, locale: lang }} to={platform === 'psp' ? '/$locale/platform/psp/$gameId' : platform === 'switch2' ? '/$locale/platform/switch2/$gameId' : '/$locale/platform/switch/$gameId'}>
                 <SwitchLibraryImage
                   clickable
                   className={`${platform === 'psp' ? 'psp-library-cover aspect-[353/600] [&_img]:object-contain' : 'aspect-[616/353] transition group-hover:scale-[1.02]'} w-full`}
@@ -230,7 +276,7 @@ export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 's
                     <PspLikeButton className="psp-library-like" gameId={game.id} locale={lang} />
                   </h2>
                   <div className={`overflow-hidden text-ellipsis whitespace-nowrap text-base-content/55 ${platform === 'psp' ? 'mt-1 text-[8px] sm:text-[10px]' : 'mt-1.5 text-[9px] sm:mt-2 sm:text-xs'}`}>
-                    <span>{platformName}</span>{' · '}<span>{getCardLanguage('cardLanguage' in game ? String(game.cardLanguage ?? game.language) : game.language, lang)}</span>{' · '}<span>{'cardGenre' in game ? String(game.cardGenre ?? game.genre.split('、')[0]) : game.genre.split('、')[0]}</span>{' · '}<time>{game.releaseDate}</time>
+                    <span>{platform !== 'switch' ? platformName : getSwitchEditionLabel(game, lang)}</span>{' · '}<span>{getCardLanguage('cardLanguage' in game ? String(game.cardLanguage ?? game.language) : game.language, lang)}</span>{' · '}<span>{'cardGenre' in game ? String(game.cardGenre ?? game.genre.split('、')[0]) : game.genre.split('、')[0]}</span>{' · '}<time>{game.releaseDate}</time>
                   </div>
                 </div>
               </article>
@@ -264,4 +310,15 @@ function getCopy(lang: Locale) {
   if (lang === 'en') return { gameName: 'Game name', random: 'Random', popular: 'Most popular', updatedAt: 'Last updated', clear: 'Clear search', empty: 'No games found', pagination: 'Pagination', previous: 'Previous', next: 'Next', title: 'Switch Game Library', gameCount: (count: number) => `${count} games`, genre: 'Game genre', publisher: 'Publisher', releaseDate: 'Release date', search: 'Search ', confirm: 'Confirm' }
   if (lang === 'ja') return { gameName: 'ゲーム名', random: 'ランダム', popular: '人気順', updatedAt: '更新日時', clear: '検索をクリア', empty: 'ゲームが見つかりません', pagination: 'ページ', previous: '前へ', next: '次へ', title: 'Switch ゲームライブラリ', gameCount: (count: number) => `${count}本`, genre: 'ジャンル', publisher: 'メーカー', releaseDate: '発売日', search: '検索：', confirm: '確認' }
   return { gameName: '游戏名称', random: '随机', popular: '最受欢迎', updatedAt: '更新时间', clear: '清除搜索', empty: '没有找到相关游戏', pagination: '分页', previous: '上一页', next: '下一页', title: 'Switch游戏库', gameCount: (count: number) => `共 ${count} 款游戏`, genre: '游戏类型', publisher: '游戏厂商', releaseDate: '发行日期', search: '搜索', confirm: '确认' }
+}
+
+function getSwitchEditionLabel(game: { title: string; publisher: string; shareVersion?: string }, lang: Locale) {
+  const isPort = /移[植埴]/.test([game.title, game.publisher, game.shareVersion].join(' '))
+  const labels = {
+    'zh-CN': ['原版', '移植版'],
+    'zh-TW': ['原版', '移植版'],
+    en: ['Original', 'Port'],
+    ja: ['オリジナル版', '移植版'],
+  }[lang]
+  return labels[isPort ? 1 : 0]
 }

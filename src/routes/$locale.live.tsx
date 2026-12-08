@@ -9,13 +9,14 @@ import { useServerFn } from '@tanstack/react-start'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { SiteLayout } from '#/components/site-layout'
-import { addCoinReward } from '#/lib/coin-wallet'
+import { addCoinBalance, readCoinBalance } from '#/lib/coin-wallet'
 import {
   searchLiveRooms,
   type Locale,
   type PublicLiveRoom,
 } from '#/lib/ggemu'
 import { getI18n, normalizeLocale } from '#/lib/i18n'
+import { getPlatformLabel } from '#/lib/platform-label'
 import { getLocalizedSeoLinks, getSeoOrigin } from '#/lib/seo'
 import { siteConfig } from '#/lib/site-config'
 import { useCurrentSiteTheme } from '#/lib/use-site-theme'
@@ -172,7 +173,7 @@ function LiveRoomListPage() {
 
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         {rooms.length > 0 ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
             {rooms.map((room) => (
               <LiveRoomCard
                 key={room.roomId}
@@ -262,11 +263,23 @@ function LiveRoomCard({
   room: PublicLiveRoom
 }) {
   const t = getI18n(lang).live
+  const labels = {
+    en: { country: 'Country', platform: 'Platform', unknown: 'Unknown', play: 'Play this game' },
+    ja: { country: '国', platform: '機種', unknown: '不明', play: 'このゲームで遊ぶ' },
+    'zh-CN': { country: '国家', platform: '平台', unknown: '未知', play: '我也要玩' },
+    'zh-TW': { country: '國家', platform: '平台', unknown: '未知', play: '我也要玩' },
+  }[lang]
+  const country = room.country?.trim()
+  const countryName = country && /^[a-z]{2}$/i.test(country)
+    ? new Intl.DisplayNames([lang], { type: 'region' }).of(country.toUpperCase())
+    : country
+  const gameId = room.game.url_slug || room.game._id
 
   return (
+    <article className="group min-w-0 overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm transition duration-200 hover:border-error/40 hover:shadow-lg">
     <button
       aria-label={`${t.watchLive}: ${room.game.name}`}
-      className="group w-full overflow-hidden rounded-box border border-base-300 bg-base-100 text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-error/40 hover:shadow-lg"
+      className="block w-full text-left"
       onClick={() => onOpen(room)}
       type="button"
     >
@@ -283,21 +296,31 @@ function LiveRoomCard({
         </span>
       </div>
 
-      <div className="p-5">
+      <div className="p-3 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="line-clamp-2 text-lg font-semibold leading-snug">
+            <h2 className="line-clamp-2 text-sm font-semibold leading-snug sm:text-lg">
               {room.game.name}
             </h2>
-            <p className="mt-2 text-sm text-base-content/55">
-              {room.game.platform}
-            </p>
+            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-base-content/65 sm:text-sm">
+              <span>{labels.country} · {countryName || labels.unknown}</span>
+              <span>{labels.platform} · {room.game.platform ? getPlatformLabel(room.game.platform, lang) : labels.unknown}</span>
+            </div>
           </div>
           <i className="ri-arrow-right-up-line shrink-0 text-xl text-base-content/35 transition group-hover:text-error" />
         </div>
 
       </div>
     </button>
+    {gameId ? (
+      <div className="px-3 pb-3 sm:px-5 sm:pb-5">
+        <Link className="btn btn-primary btn-sm" params={{ gameId, locale: lang }} to="/$locale/games/$gameId">
+          <i className="ri-play-fill" aria-hidden="true" />
+          {labels.play}
+        </Link>
+      </div>
+    ) : null}
+    </article>
   )
 }
 
@@ -466,15 +489,16 @@ type LiveCoinSettlement = {
 }
 
 function addStoredLiveCoins(amount: number) {
-  return addCoinReward(amount).awarded
+  const before = readCoinBalance()
+  return Math.max(0, addCoinBalance(amount) - before)
 }
 
 function getLiveCoinLabels(locale: Locale) {
   if (locale === 'zh-CN') {
-    return { coins: '金币', minutes: '本次观看 {minutes} 分钟', settlement: '直播观看结算' }
+    return { coins: '游戏币', minutes: '本次观看 {minutes} 分钟', settlement: '直播观看结算' }
   }
   if (locale === 'zh-TW') {
-    return { coins: '金幣', minutes: '本次觀看 {minutes} 分鐘', settlement: '直播觀看結算' }
+    return { coins: '遊戲幣', minutes: '本次觀看 {minutes} 分鐘', settlement: '直播觀看結算' }
   }
   if (locale === 'ja') {
     return { coins: 'コイン', minutes: '今回の視聴：{minutes}分', settlement: 'ライブ視聴精算' }

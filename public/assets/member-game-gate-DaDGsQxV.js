@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-Bh1tDfsg.js";import{U as t,p as n}from"./lazyRouteComponent-DMD7Rj6X.js";import{j as r}from"./coin-wallet-qfruRQc7.js";var i=e(t(),1),a=n();function o({children:e}){return(0,i.useEffect)(()=>{r().catch(()=>{})},[]),(0,a.jsx)(a.Fragment,{children:e})}export{o as t};

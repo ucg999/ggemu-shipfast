@@ -3,7 +3,10 @@ import { useEffect, useMemo, useState } from 'react'
 import type { MouseEvent } from 'react'
 
 import { SiteLayout } from '#/components/site-layout'
+import { recordCoinGameClick } from '#/components/coin-game-visits'
 import { RedBlueArenaCard } from '#/components/red-blue-arena-card'
+import { PokeArenaCard } from '#/components/poke-arena-card'
+import { PokerKingCard } from '#/components/poker-king-card'
 import { GameCardPreviewVideo, gameCardPreviewHandlers } from '#/components/game-card-preview'
 import type { Locale, PublicGame } from '#/lib/ggemu'
 import { getCoinModeGameMinimumBalance, getCoinModeGameRequiredRank, searchGames } from '#/lib/ggemu'
@@ -236,6 +239,8 @@ export function PlatformModeContent({
   const coinChallengeTitle = getCoinChallengeTitle(lang)
   const redBlueArenaTitle = lang === 'en' ? 'Red vs Blue Arena' : lang === 'ja' ? '赤青アリーナ' : lang === 'zh-TW' ? '紅藍競技場' : '红蓝竞技场'
   const normalizedQuery = query.trim().toLocaleLowerCase(lang)
+  const showPokeArenaCard=showCoinChallenge&&(letter==='ALL'||letter==='P'||letter==='B')&&(!normalizedQuery||'宝可梦竞技台 寶可夢競技台 pokemon pokémon poke arena ポケモン 游戏币'.includes(normalizedQuery))
+  const showPokerKingCard=showCoinChallenge&&(letter==='ALL'||letter==='P')&&(!normalizedQuery||'扑克王 撲克王 poker king ポーカーキング 游戏币'.includes(normalizedQuery))
   const showCoinChallengeCard =
     showCoinChallenge &&
     letter === 'ALL' &&
@@ -246,7 +251,7 @@ export function PlatformModeContent({
     letter === 'ALL' &&
     (!normalizedQuery ||
       redBlueArenaTitle.toLocaleLowerCase(lang).includes(normalizedQuery) ||
-      'red blue 金币 投注 竞技'.includes(normalizedQuery))
+      'red blue 游戏币 投注 竞技'.includes(normalizedQuery))
   const visibleGames = useMemo(
     () => {
       const normalizedQuery = query.trim().toLocaleLowerCase(lang)
@@ -295,8 +300,15 @@ export function PlatformModeContent({
             {formatGameTotal(games.length + (showCoinChallenge ? 2 : 0), lang)}
           </span>
         </div>
-        <p className="mt-3 text-lg font-medium leading-relaxed text-base-content/75">{description}</p>
-        <div className="mt-5 max-w-5xl whitespace-pre-line text-base leading-relaxed text-base-content/65">{body}</div>
+        <div className="hidden lg:block">
+          <p className="mt-3 text-lg font-medium leading-relaxed text-base-content/75">{description}</p>
+          <div className="mt-5 max-w-5xl whitespace-pre-line text-base leading-relaxed text-base-content/65">{body}</div>
+        </div>
+        <details className="mt-3 text-sm text-base-content/65 lg:hidden">
+          <summary className="cursor-pointer py-2">{lang === 'en' ? 'About these games' : '游戏介绍（展开查看）'}</summary>
+          <p className="mt-2 leading-relaxed">{description}</p>
+          {body !== description ? <p className="mt-2 whitespace-pre-line leading-relaxed">{body}</p> : null}
+        </details>
       </section>
 
       <nav
@@ -335,10 +347,12 @@ export function PlatformModeContent({
       </nav>
 
       <section className="px-4 py-6 sm:px-6 lg:px-8">
-        {visibleGames.length > 0 || showCoinChallengeCard || showRedBlueArenaCard ? (
+        {visibleGames.length > 0 || showCoinChallengeCard || showRedBlueArenaCard || showPokerKingCard || showPokeArenaCard ? (
           <div className={layout !== 'list' ? 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5' : 'flex flex-col gap-2'}>
             {showRedBlueArenaCard ? <RedBlueArenaCard lang={lang} /> : null}
             {showCoinChallengeCard ? <CoinChallengeGameCard lang={lang} /> : null}
+            {showPokerKingCard ? <PokerKingCard lang={lang} coinMode /> : null}
+            {showPokeArenaCard ? <PokeArenaCard lang={lang} coinMode /> : null}
             {visibleGames.map((game) => layout === 'cards' ? (
               <CoinModeGameCard game={game} key={game.url_slug || game._id} lang={lang} />
             ) : layout === 'library-cards' ? (
@@ -387,18 +401,18 @@ function CoinChallengeGameCard({ lang }: { lang: Locale }) {
   const modeLabel = getCoinChallengeModeLabel(lang)
 
   return (
-    <Link
+    <a
       className="group min-w-0"
-      params={{ locale: lang }}
-      to="/$locale/coin-challenge"
-      search={{}}
+      href="/arcade-msaiche/index.html"
+      onClick={() => recordCoinGameClick('coin-fruit')}
+      onAuxClick={event => { if (event.button === 1) recordCoinGameClick('coin-fruit') }}
     >
       <article className="relative aspect-square overflow-hidden rounded-lg border border-base-300 bg-base-100 transition hover:-translate-y-0.5 hover:border-amber-400">
         <figure className="relative aspect-square overflow-hidden bg-black">
           <img
             alt={title}
             className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-            src="/coin-fruit-machine-cover.jpg"
+            src="/coin-game-posters/msaiche.webp"
           />
         </figure>
         <div className="absolute inset-x-0 bottom-0 bg-black/75 p-2.5 text-white">
@@ -406,22 +420,22 @@ function CoinChallengeGameCard({ lang }: { lang: Locale }) {
           <p className="mt-1 truncate text-xs text-white/75">{modeLabel}</p>
         </div>
       </article>
-    </Link>
+    </a>
   )
 }
 
 function getCoinChallengeTitle(locale: Locale) {
-  if (locale === 'zh-TW') return '金幣娛樂遊戲'
-  if (locale === 'en') return 'Coin Entertainment Game'
-  if (locale === 'ja') return 'コインエンターテインメントゲーム'
-  return '金币娱乐游戏'
+  if (locale === 'zh-TW') return '金錢豹'
+  if (locale === 'en') return 'Golden Leopard'
+  if (locale === 'ja') return '金钱豹'
+  return '金钱豹'
 }
 
 function getCoinChallengeModeLabel(locale: Locale) {
-  if (locale === 'zh-TW') return '金幣模式'
-  if (locale === 'en') return 'Coin Mode'
-  if (locale === 'ja') return 'コインモード'
-  return '金币模式'
+  if (locale === 'zh-TW') return '街機水果機'
+  if (locale === 'en') return 'Arcade Fruit Machine'
+  if (locale === 'ja') return 'アーケードフルーツ'
+  return '街机水果机'
 }
 
 function CoinModeGameCard({ game, lang }: { game: PublicGame; lang: Locale }) {

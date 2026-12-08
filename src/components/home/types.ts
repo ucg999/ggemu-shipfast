@@ -39,6 +39,7 @@ export type HomeLoaderData = GameSearchResult & {
   layoutSeed: number
   latestBlogPosts: Array<BlogPost>
   latestGames: Array<PublicGame>
+  mobileLatestGames?: Array<PublicGame>
   mostPlayedGames: Array<PublicGame>
   seoOrigin: string
 }
@@ -82,6 +83,7 @@ export type HomeTemplateProps =
       layoutSeed: number
       latestBlogPosts: Array<BlogPost>
       latestGames: Array<PublicGame>
+      mobileLatestGames?: Array<PublicGame>
       mostPlayedGames: Array<PublicGame>
       onHomeRecommendations: () => void
     }

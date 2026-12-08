@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>轻量中文语音试玩</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eeefed;color:#303b35;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}main{width:min(700px,100%);padding:44px 22px;margin:auto}h1{font-size:28px;line-height:1.3;margin:0 0 10px;letter-spacing:-.5px}p{color:#737d76;margin:8px 0 24px}.topline{font-size:12px;color:#748b7b;letter-spacing:2px;margin-bottom:12px}.voices{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:25px 0}.voices button{padding:18px 6px;border:1px solid #d9ded7;border-radius:15px;background:#f8f9f6;color:inherit;cursor:pointer;font:inherit;transition:background .15s}.voices button[aria-pressed=true]{background:#e1ebdf;border-color:#83a186;box-shadow:0 0 0 1px #83a186}.voices img{width:64px;height:64px;border-radius:50%;display:block;object-fit:cover;margin:0 auto 9px}.voices strong,.voices small{display:block}.voices small{font-size:12px;color:#7b847d}.panel{background:#f9faf7;border:1px solid #dce1d8;padding:24px;border-radius:18px}label{font-weight:600}textarea{display:block;resize:vertical;width:100%;min-height:122px;margin-top:10px;padding:14px;border:1px solid #d4dbd1;border-radius:10px;background:white;color:inherit;font:15px/1.65 inherit;font-family:inherit;outline:none}textarea:focus{border-color:#719579}.counter{text-align:right;color:#909991;font-size:12px;margin:5px 0 18px}.actions{display:flex;gap:10px}.actions button{border:0;border-radius:9px;background:#5c7e64;color:white;padding:12px 25px;font:inherit;cursor:pointer;min-height:48px}.actions #stop{background:#e7ebe3;color:#5b695d}.actions button:disabled{opacity:.45;cursor:default}.sample{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}.sample button{background:#ecefe8;border:0;border-radius:20px;padding:6px 11px;color:#647261;font:12px inherit;font-family:inherit;cursor:pointer}#status{min-height:24px;font-size:13px;color:#788577;margin-top:17px}#stats{font-size:12px;color:#8a948c;margin-top:8px;font-variant-numeric:tabular-nums}.footer{display:flex;gap:18px;flex-wrap:wrap;margin:24px 0 14px}a{color:#57735c;text-decoration:none;font-size:13px}.note{font-size:12px;color:#8d958d}.voices button:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #5c7e64;outline-offset:4px}@media(max-width:430px){main{padding:28px 16px}.voices{gap:7px}.voices img{width:52px;height:52px}.voices strong{font-size:14px}.panel{padding:18px}.actions button{flex:1;padding:11px 10px}}
+</style>
+</head>
+<body><main>
+<div class="topline">本地试玩 · KOKORO</div>
+<h1>先听听，谁的声音合你心意</h1>
+<p>选一位，输入你想听的话。这里直接试听声音，游戏里的聊天仍保留。</p>
+<div class="voices" role="group" aria-label="选择声音">
+<button type="button" data-voice="xiaomei" aria-pressed="true"><img src="/shared/ai-companion/avatars/xiaomei.webp" alt="小美头像"><strong>小美</strong><small>中文女声</small></button>
+<button type="button" data-voice="sangbiao" aria-pressed="false"><img src="/shared/ai-companion/avatars/sangbiao.webp" alt="丧彪头像"><strong>丧彪</strong><small>中文男声</small></button>
+<button type="button" data-voice="agent1" aria-pressed="false"><img src="/shared/ai-companion/avatars/agent1.webp" alt="智能体1号头像"><strong>智能体1号</strong><small>机器人声</small></button>
+</div>
+<section class="panel">
+<label for="text">想听她说什么</label>
+<textarea id="text" maxlength="80">别紧张，我就在旁边陪你。慢慢来，咱们先把这一局打开心。</textarea>
+<div class="counter"><span id="count">0</span> / 80</div>
+<div class="sample" aria-label="换句试听"><button type="button" data-line="别紧张，我就在旁边陪你。慢慢来，咱们先把这一局打开心。">陪你玩</button><button type="button" data-line="哎哟，你别打我啊，咱们可是一队的。">误伤反应</button><button type="button" data-line="这一回合打完，咱们休息一下，想想今晚吃点什么。">随口聊聊</button></div>
+<div class="actions"><button type="button" id="play">试听声音</button><button type="button" id="stop" disabled>停止</button></div>
+<div id="status" role="status">正在连接本机语音…</div><button type="button" id="retry" hidden>重新连接</button><div id="stats"></div>
+</section>
+<div class="footer"><a href="/zh-CN/multiplayer?companion=1&amp;game=sf2cemtbd">进入街霸陪玩试玩 →</a><a href="/zh-CN/multiplayer">返回街机列表</a></div>
+<div class="note">试听不扣游戏币。声音在本机生成，页面关闭或切到后台就停止播放。</div>
+</main>
+<script type="module">
+const $=s=>document.querySelector(s),text=$('#text'),play=$('#play'),stopButton=$('#stop'),status=$('#status'),stats=$('#stats');
+let persona='xiaomei',context,source,abort,serial=0,ready=false;
+const names={xiaomei:'小美',sangbiao:'丧彪',agent1:'智能体1号'};
+function counter(){$('#count').textContent=text.value.length}counter();text.addEventListener('input',counter);
+function stop(){serial++;abort?.abort();abort=null;try{source?.stop()}catch{}source=null;play.disabled=!ready;stopButton.disabled=true;status.textContent='已停止，可以换一句再听。'}
+for(const button of document.querySelectorAll('[data-voice]'))button.onclick=()=>{stop();persona=button.dataset.voice;for(const b of document.querySelectorAll('[data-voice]'))b.setAttribute('aria-pressed',String(b===button));$('label').textContent=persona==='xiaomei'?'想听她说什么':'想听他说什么';status.textContent='已选择'+names[persona]+'，点击试听声音。'};
+for(const button of document.querySelectorAll('[data-line]'))button.onclick=()=>{stop();text.value=button.dataset.line;counter();};
+stopButton.onclick=stop;
+play.onclick=async()=>{
+ const sentence=text.value.trim();if(!sentence){status.textContent='先输入一句想听的话。';text.focus();return}
+ stop();const token=serial,selected=persona;context??=new AudioContext();await context.resume();if(token!==serial||document.hidden)return;abort=new AbortController();play.disabled=true;stopButton.disabled=false;status.textContent=names[selected]+'正在准备声音…';stats.textContent='';const started=performance.now();
+ try{
+  const response=await fetch('/api/ai-companion-voice',{method:'POST',headers:{'Content-Type':'application/json'},signal:abort.signal,body:JSON.stringify({event:'tts',persona:selected,text:sentence})});const data=await response.json();if(!response.ok)throw Error(data.error||'语音暂时未连接');
+  if(data.persona!==selected||typeof data.audio!=='string'||data.audio.length>3000000)throw Error('语音数据异常');
+  const buffer=await context.decodeAudioData(Uint8Array.from(atob(data.audio),c=>c.charCodeAt(0)).buffer);if(token!==serial||document.hidden)return;
+  const s=context.createBufferSource();s.buffer=buffer;s.connect(context.destination);source=s;s.start();status.textContent='正在播放 · '+names[selected];stats.textContent='生成 '+Number(data.synthesisSeconds).toFixed(2)+' 秒 · 音频 '+buffer.duration.toFixed(1)+' 秒'+(data.cacheHit?(data.cacheSource==='disk'?' · 已读取保存的声音':' · 本次使用缓存'):(data.cachePersisted?' · 声音已保存':''));
+  s.onended=()=>{s.disconnect();if(source===s){source=null;stopButton.disabled=true;play.disabled=false;status.textContent='播放完毕，可以换一句或换个声音。'}};
+ }catch(error){if(token===serial){status.textContent=error.name==='AbortError'?'已停止。':error.message;play.disabled=!ready;stopButton.disabled=true}}
+ finally{if(token===serial)abort=null;}
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});window.addEventListener('pagehide',stop);
+async function connect(){play.disabled=true;$('#retry').hidden=true;status.textContent='正在连接本机语音…';try{const response=await fetch('/api/ai-companion-voice',{signal:AbortSignal.timeout(15000)}),health=await response.json();ready=response.ok&&health.ready&&health.ttsModel==='Kokoro-82M-v1.1-zh';play.disabled=!ready;$('#retry').hidden=ready;status.textContent=ready?'声音已就绪，点击试听。':'本机语音服务尚未就绪。'}catch{ready=false;$('#retry').hidden=false;status.textContent='本机语音服务没有连接，可以稍后重新连接。'}}
+$('#retry').onclick=connect;void connect();
+</script></body></html>

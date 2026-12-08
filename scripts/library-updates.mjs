@@ -10,9 +10,7 @@ export async function syncLibraryUpdates() {
   const previous = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : {}
   const next = {}
   for (const platform of ['switch', 'psp']) {
-    const source = readFileSync(new URL(`src/lib/${platform}-library.ts`, root), 'utf8')
-    const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText
-    const data = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
+    const data = await import(new URL(`src/lib/${platform}-library.ts`, root).href)
     const games = data[`${platform.toUpperCase()}_LIBRARY_GAMES`]
     for (const game of games) {
       const { updatedAt, popularity, cardLanguage, ...content } = game

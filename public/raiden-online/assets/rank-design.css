@@ -1,0 +1,54 @@
+.raiden-rank-overlay{background:rgba(4,6,11,.82);padding:16px;}
+.raiden-rank-overlay .cloud-rank-panel{position:relative;display:flex;flex-direction:column;width:460px;height:680px;max-height:calc(100vh - 32px);padding:0;overflow:hidden;border:1px solid #494131;border-radius:22px;background:radial-gradient(ellipse at 50% 0,rgba(156,120,50,.15),transparent 50%),#10131b;color:#f3f0e8;box-shadow:0 22px 70px rgba(0,0,0,.5);}
+.raiden-rank-overlay .cloud-rank-panel>h2{flex-shrink:0;margin:0;padding:25px 24px 18px;font-size:26px;line-height:1.2;font-weight:700;letter-spacing:2px;color:#f0dda9;}
+.rank-kicker{display:block;margin-bottom:9px;font:10px/1.2 Arial,sans-serif;letter-spacing:3px;color:#a89770;}
+.rank-title-sub{margin-left:12px;font-size:12px;font-weight:400;letter-spacing:1px;color:#a9a7a2;}
+.raiden-rank-overlay .rank-close{position:absolute;right:14px;top:17px;width:32px;height:32px;min-height:32px;margin:0;padding:0;border:1px solid #373a43;border-radius:50%;background:#1b1e26;color:#bfc1c7;font:22px/1 Arial,sans-serif;}
+.raiden-rank-content{display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden;}
+.rank-context{display:flex;flex-shrink:0;align-items:center;justify-content:space-between;padding:0 24px 12px;font-size:10px;letter-spacing:1px;color:#8b8e99;}
+.rank-preview-badge{padding:3px 7px;border:1px solid #75613a;border-radius:4px;color:#d6bc80;letter-spacing:0;font-size:10px;}
+.raiden-rank-overlay .rank-tabs{display:flex;flex-shrink:0;flex-wrap:nowrap;margin:0 20px 14px;padding:4px;border:1px solid #30313a;border-radius:12px;background:#090c12;}
+.raiden-rank-overlay .rank-tabs button{flex:1;min-width:0;min-height:36px;margin:0;padding:8px;border:0;border-radius:8px;background:transparent;color:#8e929e;font-size:13px;font-weight:600;}
+.raiden-rank-overlay .rank-tabs button[aria-selected=true]{background:linear-gradient(135deg,#f0dfb6,#cbb179);color:#282319;box-shadow:0 2px 8px rgba(0,0,0,.25);}
+.rank-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 20px 12px;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
+.rank-podium{display:flex;align-items:flex-end;padding:5px 0 16px;}
+.rank-podium-card{position:relative;flex:1;min-width:0;margin:0 3px;padding:19px 4px 13px;border:1px solid #363943;border-radius:13px;background:linear-gradient(180deg,#22252f,#171a23);text-align:center;}
+.rank-podium-card.rank-place-1{padding-top:28px;border-color:#8e7540;background:linear-gradient(180deg,#3d3422,#1d1c21);}
+.rank-podium-card.rank-place-3{border-color:#604a3b;background:linear-gradient(180deg,#2d2522,#191b23);}
+.rank-crown{position:absolute;top:-10px;left:0;right:0;color:#ebce84;font-size:24px;line-height:24px;}
+.rank-monogram{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:32px;height:32px;border:1px solid #505563;border-radius:50%;background:#282e3d;color:#ced4e0;font-size:13px;font-weight:600;}
+.rank-podium-card .rank-monogram{width:44px;height:44px;margin:0 auto 8px;font-size:19px;}
+.rank-place-1 .rank-monogram{width:53px;height:53px;border:2px solid #d0b36c;background:#55452c;color:#ffecbc;}
+.rank-place-2 .rank-monogram{border-color:#8d96a7;background:#343b49;color:#e1e6ef;}
+.rank-place-3 .rank-monogram{border-color:#a7795a;background:#4a352e;color:#e5c0a4;}
+.rank-podium-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:#d0d1d7;}
+.rank-podium-value{display:block;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#efdcaa;font:600 13px/1.4 Arial,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;}
+.rank-podium-place{display:block;margin-top:5px;color:#858a96;font:10px/1.3 Arial,sans-serif;letter-spacing:2px;}
+.rank-place-1 .rank-podium-place{color:#d5b875;}
+.rank-list{margin:0;padding:0;list-style:none;}
+.rank-list-caption{display:flex;justify-content:space-between;padding:2px 8px 9px;color:#6f7685;font-size:10px;letter-spacing:1px;}
+.rank-player-row{display:flex;align-items:center;min-height:57px;padding:9px 6px;border-top:1px solid #252a35;}
+.rank-number{flex-shrink:0;width:27px;color:#808896;font:12px/1 Arial,sans-serif;font-variant-numeric:tabular-nums;}
+.rank-player-name{flex:1;min-width:0;margin:0 8px 0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#d6d9e0;font-size:12px;}
+.rank-player-value{flex-shrink:0;max-width:45%;color:#e6d6b1;text-align:right;font:600 12px/1.5 Arial,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;}
+.rank-player-value small{display:block;font-size:9px;font-weight:400;color:#6f7889;}
+.rank-mine{flex-shrink:0;margin:0 20px;padding:13px 12px;border:1px solid #655332;border-radius:12px;background:linear-gradient(100deg,rgba(141,107,48,.18),rgba(20,23,32,.8));display:flex;align-items:center;}
+.rank-mine .rank-monogram{border-color:#a78a50;background:#423923;color:#f6dfac;}
+.rank-mine-copy{flex:1;min-width:0;margin-left:10px;}
+.rank-mine-label{display:block;color:#c7c4bb;font-size:11px;}
+.rank-mine-status{display:block;margin-top:4px;color:#f4dfb0;font-size:13px;}
+.rank-mine-value{color:#f0d79b;text-align:right;font:600 14px/1.5 Arial,"Microsoft YaHei",sans-serif;}
+.rank-footer{display:flex;flex-shrink:0;align-items:center;padding:10px 20px 17px;}
+.raiden-rank-overlay .rank-footnote{flex:1;min-width:0;margin:0 10px 0 0;color:#777e8d;font-size:10px;line-height:1.5;}
+.raiden-rank-overlay .rank-refresh{flex-shrink:0;min-height:30px;margin:0;padding:5px 10px;border:1px solid #52503f;border-radius:7px;background:#22231f;color:#d5c396;font-size:10px;}
+.raiden-rank-overlay .rank-refresh:disabled{color:#77796f;border-color:#373a34;opacity:.8;}
+.rank-message{padding:24px 15px;text-align:center;}
+.rank-message-mark{display:block;margin:0 auto 12px;color:#b89b5c;font:34px/1 Arial,sans-serif;}
+.raiden-rank-overlay .rank-message h3{margin:0 0 10px;color:#ded7c6;font-size:15px;}
+.raiden-rank-overlay .rank-message p{margin:0;color:#8c94a2;font-size:11px;line-height:1.8;}
+.raiden-rank-overlay .rank-retry{margin:16px 0 0;border-color:#5a513d;background:#27241f;color:#e0cfa2;}
+.rank-preview-note{margin:3px 0 10px;padding:7px 10px;border:1px solid #423a28;border-radius:7px;color:#b49b65;font-size:10px;line-height:1.5;text-align:center;}
+.raiden-rank-overlay button:focus{outline:2px solid #d4b56d;outline-offset:2px;}
+@media(max-width:360px){.raiden-rank-overlay{padding:10px;}.raiden-rank-overlay .cloud-rank-panel{max-height:calc(100vh - 20px);}.rank-scroll{padding-left:12px;padding-right:12px;}.rank-podium-card{margin-left:2px;margin-right:2px;}.rank-podium-value{font-size:11px;}.rank-mine{margin-left:12px;margin-right:12px;}.rank-footer{padding-left:12px;padding-right:12px;}}
+@media(orientation:landscape) and (max-height:540px){.raiden-rank-overlay{padding:10px;}.raiden-rank-overlay .cloud-rank-panel{width:720px;max-height:calc(100vh - 20px);border-radius:16px;}.raiden-rank-overlay .cloud-rank-panel>h2{padding:14px 20px 9px;font-size:21px;}.rank-kicker{display:inline;margin-right:13px;font-size:9px;letter-spacing:2px;}.rank-context{padding:0 20px 7px;}.raiden-rank-overlay .rank-tabs{margin:0 20px 8px;}.raiden-rank-overlay .rank-tabs button{min-height:30px;padding:5px;}.rank-scroll.rank-has-results{display:flex;align-items:flex-start;}.rank-podium{flex:0 0 43%;padding-top:10px;padding-right:12px;}.rank-list-region{flex:1;min-width:0;}.rank-player-row{min-height:43px;padding-top:5px;padding-bottom:5px;}.rank-podium-card{padding-top:15px;padding-bottom:9px;}.rank-podium-card.rank-place-1{padding-top:24px;}.rank-mine{padding:7px 12px;}.rank-footer{padding-top:7px;padding-bottom:9px;}.rank-mine-status{display:inline;margin-left:8px;}.rank-mine-label{display:inline;}.rank-mine .rank-monogram{width:27px;height:27px;}}
+@media(orientation:landscape) and (max-height:540px){.rank-podium{padding-top:9px;padding-bottom:6px;}.rank-podium-card{padding-top:12px;padding-bottom:7px;}.rank-podium-card.rank-place-1{padding-top:18px;}.rank-podium-card .rank-monogram{width:34px;height:34px;margin-bottom:5px;font-size:15px;}.rank-place-1 .rank-monogram{width:40px;height:40px;}.rank-podium-name{font-size:10px;}.rank-podium-value{margin-top:3px;font-size:12px;}.rank-podium-place{margin-top:2px;font-size:8px;}.rank-crown{top:-8px;font-size:19px;}}

@@ -14,7 +14,7 @@ export const Route = createFileRoute('/api/game-comments')({
         await ensureCommentTable()
         const member = await getMemberFromRequest(request)
         const rows = await memberDb().prepare(`SELECT id, member_id, author_key, author_name, content, created_at FROM game_comments WHERE game_id = ? ORDER BY created_at DESC LIMIT 50`).bind(gameId).all<CommentRow>()
-        return Response.json({ comments: rows.results.map(row => toView(row, Boolean(member?.playerNumber === 1 || (member && row.member_id === member.id) || (!member && guestKey && row.author_key === guestKey)))) }, { headers: { 'Cache-Control': 'private, no-store' } })
+        return Response.json({ comments: rows.results.map((row: CommentRow) => toView(row, Boolean(member?.playerNumber === 1 || (member && row.member_id === member.id) || (!member && guestKey && row.author_key === guestKey)))) }, { headers: { 'Cache-Control': 'private, no-store' } })
       } catch (error) {
         console.error('[game-comments:get]', error)
         return jsonError('评论暂时无法加载', 503)
@@ -28,6 +28,7 @@ export const Route = createFileRoute('/api/game-comments')({
         const member = await getMemberFromRequest(request)
         const guestKey = cleanGuestKey(body.guestKey)
         if (!gameId) return jsonError('游戏信息不正确')
+        if (body.action !== 'delete' && !member) return jsonError('请先登录会员账号再发表评论', 401)
         await ensureCommentTable()
 
         if (body.action === 'delete') {
@@ -41,13 +42,12 @@ export const Route = createFileRoute('/api/game-comments')({
           return Response.json({ deleted: true, commentId })
         }
 
+        if (!member) return jsonError('请先登录会员账号再发表评论', 401)
         const content = cleanText(body.content, 200)
         if (!content) return jsonError('请填写评论内容')
-        const guestName = cleanText(body.guestName, 20) || '游客'
-        const authorName = member?.displayName || guestName
-        if (!member && !guestKey) return jsonError('浏览器身份无效，请刷新后重试')
+        const authorName = member.displayName
         const id = crypto.randomUUID()
-        await memberDb().prepare(`INSERT INTO game_comments (id, game_id, member_id, author_key, author_name, content) VALUES (?, ?, ?, ?, ?, ?)`).bind(id, gameId, member?.id ?? null, member ? null : guestKey, authorName, content).run()
+        await memberDb().prepare(`INSERT INTO game_comments (id, game_id, member_id, author_key, author_name, content) VALUES (?, ?, ?, ?, ?, ?)`).bind(id, gameId, member.id, null, authorName, content).run()
         const row = await memberDb().prepare('SELECT id, member_id, author_key, author_name, content, created_at FROM game_comments WHERE id = ?').bind(id).first<CommentRow>()
         return Response.json({ comment: row ? toView(row, true) : { id, author: authorName, content, createdAt: new Date().toISOString(), canDelete: true } })
       } catch (error) {

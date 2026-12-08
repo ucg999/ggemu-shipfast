@@ -1,0 +1,1 @@
+var e=new Set([`storage.ggemu.com`,`img.gamemonetize.com`]);function t(t,n=640){let r=t?.trim();if(!r)return``;try{let t=new URL(r);if(!e.has(t.hostname))return r;let i=Math.max(160,Math.min(1600,Math.round(n)));return`/api/image?src=${encodeURIComponent(t.toString())}&w=${i}`}catch{return r}}export{t};

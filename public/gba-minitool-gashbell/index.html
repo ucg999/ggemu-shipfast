@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+    <meta name="theme-color" content="#d6d6d8" />
+    <title>金色卡修 - 纯 JS GBA</title>
+    <link rel="stylesheet" href="./assets/style.css" />
+    <style>
+      /* 扩大十字键透明触控区，保持可见按键尺寸与原位置不变。 */
+      .dpad {
+        top: 64px;
+        left: 1px;
+        width: 166px;
+        height: 166px;
+        padding: 14px;
+        grid-template: repeat(3, 46px) / repeat(3, 46px);
+      }
+    </style>
+    <link rel="stylesheet" href="./assets/minitool-fixes.css?v=welcome-shine" />
+  </head>
+  <body>
+    <main class="console-shell">
+      <section class="screen-frame" aria-label="GBA 游戏画面">
+        <div class="screen-top-band" aria-hidden="true"></div>
+        <div class="screen-ratio"><canvas id="screen" width="240" height="160"></canvas></div>
+        <div class="screen-bottom-band">
+          <button class="orientation-toggle" data-action="haptic" aria-pressed="true">振动开</button>
+          <button class="orientation-toggle" data-action="orientation">横屏</button>
+          <button class="orientation-toggle" data-action="sound" aria-pressed="true">声音开</button>
+          <button class="orientation-toggle" data-action="shell-color">变色</button>
+        </div>
+        <div id="loading-tip">正在准备纯 JavaScript GBA 核心……</div>
+      </section>
+      <section class="controls" aria-label="GBA 虚拟按键">
+        <div class="dpad" aria-label="方向键">
+          <button class="direction up" data-key="6" aria-label="上"></button>
+          <button class="direction left" data-key="5" aria-label="左"></button>
+          <i></i>
+          <button class="direction right" data-key="4" aria-label="右"></button>
+          <button class="direction down" data-key="7" aria-label="下"></button>
+        </div>
+        <div class="action-buttons">
+          <button class="action l" data-key="9"><span>L</span></button>
+          <button class="action b" data-key="1"><span>B</span></button>
+          <button class="action a" data-key="0"><span>A</span></button>
+          <button class="action r" data-key="8"><span>R</span></button>
+        </div>
+        <div class="system-buttons">
+          <button data-key="2"><span>SELECT</span></button>
+          <button data-key="3"><span>START</span></button>
+        </div>
+      </section>
+      <nav class="function-bar" aria-label="游戏功能">
+        <button data-action="save">存档</button>
+        <button data-action="speed">加速x2</button>
+        <button data-action="screenshot">截图</button>
+        <button data-action="record">录制59S</button>
+      </nav>
+      <div id="status" role="status"></div>
+    </main>
+    <div class="save-dialog-backdrop" id="save-dialog" hidden>
+      <section class="save-dialog" role="dialog" aria-modal="true" aria-labelledby="save-dialog-title">
+        <header>
+          <h2 id="save-dialog-title">即时存档</h2>
+          <button class="save-dialog-close" data-action="close-save-dialog" aria-label="关闭">×</button>
+        </header>
+        <div class="save-slot" data-slot="0">
+          <div><strong>存档 1</strong><span>空存档</span></div>
+          <div class="save-slot-actions"><button data-load-slot="0" hidden>读档</button><button data-save-slot="0">存档</button></div>
+        </div>
+        <div class="save-slot" data-slot="1">
+          <div><strong>存档 2</strong><span>空存档</span></div>
+          <div class="save-slot-actions"><button data-load-slot="1" hidden>读档</button><button data-save-slot="1">存档</button></div>
+        </div>
+      </section>
+    </div>
+    <script src="./assets/core/util.js?v=2"></script>
+    <script src="./assets/core/core.js"></script>
+    <script src="./assets/core/arm.js"></script>
+    <script src="./assets/core/thumb.js"></script>
+    <script src="./assets/core/mmu.js?v=2"></script>
+    <script src="./assets/core/io.js?v=2"></script>
+    <script src="./assets/core/audio.js?v=8-save"></script>
+    <script src="./assets/core/video-software.js"></script>
+    <script src="./assets/core/video.js?v=5"></script>
+    <script src="./assets/core/irq.js?v=2"></script>
+    <script src="./assets/core/keypad.js"></script>
+    <script src="./assets/core/sio.js"></script>
+    <script src="./assets/core/savedata.js"></script>
+    <script src="./assets/core/gpio.js"></script>
+    <script src="./assets/core/gba.js?v=4"></script>
+    <script src="./assets/core/biosbin.js"></script>
+    <script src="./assets/save-store.js?v=1"></script>
+    <script src="./assets/save-card.js?v=share-guide1"></script>
+    <script src="./assets/recorder.js?v=1"></script>
+<script src="./assets/app.js?v=full-record1"></script>
+  <script src="./assets/follow-gate.js"></script></body>
+</html>
+

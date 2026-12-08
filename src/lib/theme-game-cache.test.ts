@@ -20,3 +20,15 @@ test('failed and expired requests can be retried, and locales remain separate', 
   assert.deepEqual(await cache.load('zh:arcade', async () => ['updated']), ['updated'])
   assert.deepEqual(await cache.load('en:arcade', async () => ['english']), ['english'])
 })
+
+test('paged objects survive a new cache instance without another network request', async () => {
+  const saved = new Map<string, string>()
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', {configurable:true,value:{sessionStorage:{getItem:(key:string)=>saved.get(key)||null,setItem:(key:string,value:string)=>saved.set(key,value)}}})
+  try {
+    const value={games:[{_id:'game'}],pagination:{total:10000,page:1,limit:24,pages:417}}
+    await createThemeGameCache<typeof value>(3600000,'test-pages').load('one',async()=>value)
+    const restored=await createThemeGameCache<typeof value>(3600000,'test-pages').load('one',async()=>{throw Error('Unexpected network request')})
+    assert.deepEqual(restored,value)
+  } finally { if(previous)Object.defineProperty(globalThis,'window',previous);else Reflect.deleteProperty(globalThis,'window') }
+})

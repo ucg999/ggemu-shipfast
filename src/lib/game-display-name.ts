@@ -9,6 +9,7 @@ export function getGameCardDisplayName(game: PublicGame, locale: string) {
   const originalName = game.name?.trim() || (locale === 'en' ? 'Game' : '游戏')
   if (locale === 'zh-CN' || locale === 'zh-TW') {
     const slug = game.url_slug?.trim() || ''
+    if (originalName === '皮特潘' || originalName === '彼得潘' || originalName.toLowerCase() === 'hook') return '铁钩船长'
     if (/\p{Script=Han}/u.test(originalName)) return originalName
     return getChineseGameGuide(game)?.name
       || HOME_HERO_CHINESE_NAMES[slug]
@@ -200,7 +201,7 @@ export const HOME_HERO_CHINESE_NAMES: Readonly<Record<string, string>> = {
   'flowline-an-endless-mountain-html5': '流光线：无尽山脉',
   'contra-1987-arcade-1987': '魂斗罗1987',
   'super-mario-3d-world-64-n64-2017': '超级马里奥3D世界64',
-  'coin-pusher-html5-2024': '推金币',
+  'coin-pusher-html5-2024': '推游戏币',
   'the-king-of-fighters-kyo-ps1-1998': '拳皇 京',
   'yie-ar-kung-fu-nes-1985': '功夫',
   'metal-slug-arcade-1996': '合金弹头',

@@ -1,3 +1,4 @@
+import { PRIORITY_GAME_SEO, PRIORITY_GAME_SEO_UPDATED_AT } from '#/lib/priority-game-seo'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { fetchGameDeals } from '#/lib/game-deals.server'
@@ -292,6 +293,7 @@ function buildSitemapEntries(
       priority: 0.7,
     })
 
+    entries.push({locale,loc:toAbsoluteLocalizedUrl(origin,locale,'/pokemon'),path:'/pokemon',lastmod:'2026-11-26',changefreq:'weekly',priority:0.8})
     for (const game of games) {
       const gameId = encodeURIComponent(getGameRouteId(game))
       const path = `/games/${gameId}`
@@ -300,6 +302,7 @@ function buildSitemapEntries(
         locale,
         loc: toAbsoluteLocalizedUrl(origin, locale, path),
         path,
+        lastmod: locale === 'zh-CN' && PRIORITY_GAME_SEO[getGameRouteId(game)] ? PRIORITY_GAME_SEO_UPDATED_AT : undefined,
         changefreq: 'weekly',
         priority: 0.8,
       })
@@ -311,6 +314,7 @@ function buildSitemapEntries(
     }
 
     for (const game of SWITCH_LIBRARY_GAMES) {
+      if (!game.cover) continue
       const path = `/platform/switch/${encodeURIComponent(game.id)}`
       entries.push({ locale, loc: toAbsoluteLocalizedUrl(origin, locale, path), path, changefreq: 'weekly', priority: 0.7 })
     }

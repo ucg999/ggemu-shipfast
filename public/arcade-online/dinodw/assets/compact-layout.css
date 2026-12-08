@@ -1,0 +1,31 @@
+
+@media (orientation: portrait) and (max-height: 720px) {
+  body:not(.manual-landscape):not(.web-desktop) .console-shell {
+    height: var(--tool-height, 100vh);
+    grid-template-rows: max-content minmax(220px, 1fr) 48px;
+    align-content: stretch;
+  }
+  body:not(.manual-landscape):not(.web-desktop) .console-shell .screen-frame {
+    width: calc(100% + 20px);
+    width: min(calc(100% + 20px), calc((var(--tool-height, 100vh) - 350px) * 1.5));
+    margin-bottom: 0;
+  }
+  body:not(.manual-landscape):not(.web-desktop) .console-shell .controls {
+    height: 100%;
+    min-height: 0;
+    translate: none;
+  }
+  body:not(.manual-landscape):not(.web-desktop) .console-shell .dpad { top: 40px; }
+  body:not(.manual-landscape):not(.web-desktop) .console-shell .action-buttons {
+    top: 82px;
+    margin-top: 0;
+  }
+  body:not(.manual-landscape):not(.web-desktop) .console-shell .combo-key[data-combo-slot="1"] { top: 32px; }
+  body:not(.manual-landscape):not(.web-desktop) .console-shell .technique-key { top: calc(40% + 82px); }
+  body:not(.manual-landscape):not(.web-desktop) .console-shell .system-buttons { top: 4px; }
+  body:not(.manual-landscape):not(.web-desktop) .console-shell .function-bar {
+    translate: none;
+    transform: none;
+  }
+}
+

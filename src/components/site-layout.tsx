@@ -1,18 +1,20 @@
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
+import { markMiniRandomGame } from '#/lib/mini-game-tasks'
+import { useCoinInterfaceLock } from '#/lib/use-coin-interface-lock'
 import { useServerFn } from '@tanstack/react-start'
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
+import { version as packageVersion } from '../../package.json'
 
 import { getGameDetail, getRandomPlayableGame, type GameFilterOptions, type Locale, type PublicGame } from '#/lib/ggemu'
 import { getHomeFaqs, getI18n, normalizeLocale } from '#/lib/i18n'
 import { getPlatformLabel } from '#/lib/platform-label'
-import { getOriginalGamesTitle } from '#/lib/original-games'
 import { getSiteThemes, normalizeSiteTheme } from '#/lib/site-themes'
-import { CoinRankBadge, HomeCoinBag, useGlobalCoinBalance } from '#/components/home/coin-rewards'
+import { HomeCoinBag, useGlobalCoinBalance } from '#/components/home/coin-rewards'
 import { addCoinBalance, prepareRandomGameCoinMultiplier } from '#/lib/coin-wallet'
 import { confirmResourceDownload, unlockPaidResource } from '#/lib/paid-resource'
 import { MemberAccountButton } from '#/components/member-account'
-import { getMemberSession, useMemberSession } from '#/lib/member-client'
+import { getMemberSession } from '#/lib/member-client'
 import { isCartridgeLibraryNew } from '#/lib/cartridge-library-update'
 import { WishlistCountBadge } from '#/components/wishlist-count-badge'
 import { getGameCardDisplayName } from '#/lib/game-display-name'
@@ -20,6 +22,7 @@ import { getGameCardDisplayName } from '#/lib/game-display-name'
 const SITE_VISIT_COIN_SESSION_KEY = 'game-adventure-site-visit-coin-awarded'
 const DESKTOP_SIDEBAR_STATE_KEY = 'retro-games-desktop-sidebar-state'
 const DAILY_CHECK_IN_STORAGE_KEY = 'game-adventure-daily-challenge'
+const SITE_VERSION = `V${packageVersion}`
 
 export function SiteLayout({
   children,
@@ -47,6 +50,7 @@ export function SiteLayout({
   const t = getI18n(locale).layout
   const homeT = getI18n(locale).home
   const location = useRouterState({ select: (state) => state.location })
+  useCoinInterfaceLock(location.pathname)
   const navigate = useNavigate()
   const isHomePage = location.pathname.replace(/\/+$/, '') === `/${locale}` || location.pathname === '/'
   const siteThemes = getSiteThemes()
@@ -61,7 +65,6 @@ export function SiteLayout({
   const canSwitchTheme = siteThemes.length > 1
   const sidebarSearchParams = new URLSearchParams(location.searchStr)
   const globalCoins = useGlobalCoinBalance()
-  const memberSession = useMemberSession()
   const [dailyCheckIn, setDailyCheckIn] = useState({ completed: false, lastDate: '', streak: 0 })
   const [randomPopupGame, setRandomPopupGame] = useState<PublicGame | null>(null)
   const [randomPopupMultiplier, setRandomPopupMultiplier] = useState(2)
@@ -112,7 +115,7 @@ export function SiteLayout({
       if (result.target === 'member') await getMemberSession().catch(() => null)
       setShareRewardMessage(awarded > 0
         ? (locale === 'en' ? `Received ${awarded} coins` : `已领取 ${awarded} 游戏币`)
-        : (locale === 'en' ? 'Coin balance has reached its limit' : '金币已经达到上限'))
+        : (locale === 'en' ? 'Coin balance has reached its limit' : '游戏币已经达到上限'))
     } catch (error) {
       setShareRewardMessage(error instanceof Error ? error.message : '领取失败，请稍后重试')
     } finally {
@@ -409,40 +412,39 @@ export function SiteLayout({
   return (
     <main className="desktop-clean-shell min-h-screen w-full max-w-full overflow-x-clip bg-base-100 text-base-content">
       <header className={`desktop-clean-header top-0 z-40 border-b shadow-sm ${isHomePage ? 'desktop-awwwards-header lg:static' : ''} sticky border-red-700 bg-red-600 text-white lg:border-0 lg:bg-[#f0f0ed] lg:text-black lg:shadow-none`}>
-        <div className="navbar flex-nowrap gap-1 pl-0 pr-2 sm:px-6 lg:grid lg:grid-cols-[max-content_minmax(0,1fr)_auto] lg:gap-0 lg:px-8">
+        <div className="navbar grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-1 px-1 sm:px-6 lg:grid-cols-[max-content_minmax(0,1fr)_auto] lg:gap-0 lg:px-8">
           <div className="navbar-start min-w-0 w-auto flex-none">
+            <div className="flex shrink-0 items-center lg:hidden">
+              <HomeCoinBag
+                balance={globalCoins.balance}
+                lang={locale}
+                onOpen={globalCoins.showBalance}
+              />
+            </div>
             {hideHeaderNav ? null : (
               <button
                 aria-label={isMobileSidebarOpen ? t.closeSidebar : t.openSidebar}
-                className="mr-1 grid h-6 w-3 shrink-0 place-items-start bg-transparent p-0 text-white/90 hover:text-white lg:hidden"
+                aria-expanded={isMobileSidebarOpen}
+                className="grid h-10 w-7 shrink-0 place-items-center bg-transparent p-0 text-white/90 hover:text-white sm:w-10 lg:hidden"
                 onClick={() => setIsMobileSidebarOpen((isOpen) => !isOpen)}
                 type="button"
               >
-                <span aria-hidden="true" className="mt-1.5 grid w-2 gap-[2px]">
-                  <span className="h-px w-2 bg-current" />
-                  <span className="h-px w-2 bg-current" />
-                  <span className="h-px w-2 bg-current" />
+                <span aria-hidden="true" className="grid w-4 gap-[3px]">
+                  <span className="h-0.5 rounded-full bg-current" />
+                  <span className="h-0.5 rounded-full bg-current" />
+                  <span className="h-0.5 rounded-full bg-current" />
                 </span>
               </button>
             )}
             <Link
-              className="flex shrink-0 items-center gap-3"
+              className="hidden shrink-0 items-center gap-3 lg:flex"
               params={{ locale }}
               to="/$locale"
             >
-              <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-base-100 sm:h-10 sm:w-10">
-                <img
-                  alt={t.siteName}
-                  className="h-full w-full object-contain"
-                  decoding="async"
-                  fetchPriority="high"
-                  src="/logo-small.webp"
-                />
-              </span>
-              <span className="hidden w-max shrink-0 text-left leading-tight sm:flex sm:flex-col sm:items-start sm:justify-center">
+              <span className="flex w-max shrink-0 flex-col items-start justify-center text-left leading-tight">
                 <span className="flex w-full items-center whitespace-nowrap">
                   <span
-                    className={`block w-full whitespace-nowrap text-2xl font-bold ${
+                    className={`block w-full whitespace-nowrap text-sm font-bold sm:text-2xl ${
                     locale === 'zh-CN' || locale === 'zh-TW'
                       ? 'text-justify [text-align-last:justify]'
                       : ''
@@ -457,22 +459,20 @@ export function SiteLayout({
                     title={locale === 'zh-CN' ? '无需登录，在你的浏览器中免费在线畅玩海量经典街机游戏、红白机、超任、GBA、PSP、N64——从《拳皇》《恐龙快打》到《合金弹头》《街头霸王》，上千款街机神作一网打尽。超多玩家陪你随时玩，带你一秒重温街机厅的黄金时代！' : undefined}
                   />
                 </span>
-                <span className="block w-full truncate text-xs text-white/75 lg:hidden">
+                <span className="hidden w-full truncate text-xs text-white/75 sm:block lg:hidden">
                   {t.siteSlogan}
                 </span>
               </span>
             </Link>
             <div className="relative ml-2 flex shrink-0 items-center sm:ml-4 lg:hidden">
               <MemberAccountButton locale={locale} />
-              <HomeCoinBag
-                balance={globalCoins.balance}
-                lang={locale}
-                onOpen={globalCoins.showBalance}
-              />
-              {memberSession ? <CoinRankBadge balance={memberSession.coinBalance} lang={locale} /> : null}
               {brandAddon ? <div className="absolute left-full top-1/2 -translate-y-1/2">{brandAddon}</div> : null}
             </div>
           </div>
+
+          <Link className="justify-self-center whitespace-nowrap text-center text-lg font-bold sm:text-2xl lg:hidden" params={{ locale }} to="/$locale">
+            {t.siteName}
+          </Link>
 
           {topContent ? (
             <div className="order-3 hidden w-full border-t border-white/20 pt-3 lg:order-none lg:block lg:min-w-0 lg:border-t-0 lg:pt-0">
@@ -482,7 +482,7 @@ export function SiteLayout({
             <DesktopUnifiedHeaderNavigation homePage={isHomePage} locale={locale} />
           )}
 
-          <div className="navbar-end ml-auto w-auto flex-none flex-nowrap gap-1 lg:gap-1.5">
+          <div className="navbar-end ml-auto w-auto min-w-0 max-w-full flex-none flex-wrap gap-1 lg:flex-nowrap lg:gap-1.5">
             {onOpenSearch ? (
               <button
                 aria-label={t.searchGames}
@@ -627,9 +627,8 @@ export function SiteLayout({
                 : locale === 'zh-TW' ? '簽到' : locale === 'en' ? 'Check in' : locale === 'ja' ? 'チェックイン' : '签到'}</span>
               <strong>×{dailyCheckIn.completed ? Math.max(1, dailyCheckIn.streak) : getNextCheckInMultiplier(dailyCheckIn)}</strong>
             </button>
-            <div className="ml-0.5 hidden shrink-0 items-center gap-0 border-l border-black/15 pl-2 [&_.coin-rank-badge]:-mr-2 lg:flex">
+            <div className="ml-0.5 hidden shrink-0 items-center gap-0 border-l border-black/15 pl-2 lg:flex">
               <MemberAccountButton locale={locale} />
-              {memberSession ? <CoinRankBadge balance={memberSession.coinBalance} lang={locale} /> : null}
               <HomeCoinBag
                 balance={globalCoins.balance}
                 lang={locale}
@@ -1072,22 +1071,7 @@ export function SiteLayout({
                     </ul>
                   </details>
                 </li>
-                <li>
-                  <Link
-                    className={`group flex min-h-12 items-center gap-3 rounded-xl px-3 py-2.5 font-medium transition hover:bg-base-200 ${
-                      location.pathname === `/${locale}/original-games`
-                        ? 'bg-base-200 font-semibold text-primary'
-                        : ''
-                    }`}
-                    params={{ locale }}
-                    to="/$locale/original-games"
-                  >
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-violet-100 text-violet-700 group-hover:bg-violet-200">
-                      <i className="ri-gamepad-line text-base" />
-                    </span>
-                    <span className="sidebar-label min-w-0 flex-1">{getOriginalGamesTitle(locale)}</span>
-                  </Link>
-                </li>
+                
               </ul>
             </nav>
           </aside>
@@ -1166,7 +1150,6 @@ function DesktopUnifiedHeaderNavigation({
             <li><Link params={{ locale }} search={{ region: undefined }} to="/$locale/deals">{layout.gameDeals}</Link></li>
             <li><Link params={{ locale }} search={{}} to="/$locale/play-my-rom">{home.superEmulator}</Link></li>
             <li><Link params={{ locale }} to="/$locale/blog">{layout.blog}</Link></li>
-            <li><Link params={{ locale }} to="/$locale/original-games">{getOriginalGamesTitle(locale)}</Link></li>
           </ul>
           {explorePanel === 'games' ? <ul className="menu w-52 shrink-0 border-l border-black/10 p-2">
               <li><Link params={{ locale }} search={{ page: 1 }} to="/$locale/all-games">{layout.allGames}</Link></li>
@@ -1198,6 +1181,7 @@ function DesktopUnifiedHeaderNavigation({
           <Link className={linkClass} params={{ locale, platformId: 'mahjong' }} title={getMahjongChargeTip(locale)} to="/$locale/platform/$platformId">{getGameModeLabels(locale).mahjong}</Link>
           <Link className={`${linkClass} ${isCartridgeLibraryNew('psp') ? 'library-update-highlight font-semibold' : ''}`} params={{ locale, platformId: 'psp' }} to="/$locale/platform/$platformId">PSP</Link>
           <Link className={`${linkClass} ${isCartridgeLibraryNew('switch') ? 'library-update-highlight font-semibold' : ''}`} params={{ locale, platformId: 'switch' }} to="/$locale/platform/$platformId">Switch</Link>
+          <Link className={`${linkClass} whitespace-nowrap`} to="/$locale/platform/$platformId" params={{ locale: locale, platformId: 'switch2' }}>Switch 2</Link>
           <Link className={`${linkClass} ${isCartridgeLibraryNew('fc-cartridges') ? 'library-update-highlight font-semibold' : ''}`} params={{ locale, platformId: 'fc-cartridges' }} to="/$locale/platform/$platformId">{locale === 'en' ? 'FC Cartridges' : locale === 'zh-TW' ? 'FC卡帶收藏' : 'FC卡带收藏'}</Link>
           <Link className={linkClass} params={{ locale }} to="/$locale/arcade">{locale === 'en' ? 'Arcade Games' : locale === 'zh-TW' ? '街機遊戲' : locale === 'ja' ? 'アーケードゲーム' : '街机游戏'}</Link>
         </div>
@@ -1205,6 +1189,7 @@ function DesktopUnifiedHeaderNavigation({
           <Link className={`${linkClass} text-amber-700`} params={{ locale }} to="/$locale/rankings/coins"><i className="ri-trophy-line mr-1" />{locale === 'en' ? 'Rankings' : '排行榜'}</Link>
           <Link className={`${linkClass} text-[#7a2f23]`} params={{ locale }} to="/$locale/wanted"><i className="ri-file-warning-line mr-1" />{locale === 'en' ? 'Wanted' : '悬赏令'}</Link>
           <Link className={`${linkClass} text-violet-700`} params={{ locale }} to="/$locale/wishlist"><i className="ri-magic-line mr-1" />{locale === 'en' ? 'Wish List' : locale === 'zh-TW' ? '願望單' : '愿望单'}<WishlistCountBadge /></Link>
+          <Link className={`${linkClass} text-rose-700`} params={{ locale }} search={{ platform: 'theme-favorites' }} to="/$locale/PRO"><i className="ri-heart-line mr-1" />{locale === 'en' ? 'Favorite Games' : locale === 'zh-TW' ? '收藏的遊戲' : locale === 'ja' ? 'お気に入り' : '收藏的游戏'}</Link>
         </div>
       </div>
     </nav>
@@ -1243,7 +1228,7 @@ function SiteRandomGameModal({
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2">
             <button className="btn btn-warning" onClick={onRandomAgain} type="button">{copy.randomAgain}</button>
-            <Link className="btn btn-primary" onClick={onClose} params={{ gameId, locale }} search={{}} to="/$locale/games/$gameId">{copy.playNow}</Link>
+            <Link className="btn btn-primary" onClick={() => { markMiniRandomGame(gameId); onClose() }} params={{ gameId, locale }} search={{}} to="/$locale/games/$gameId">{copy.playNow}</Link>
           </div>
         </div>
       </section>
@@ -1252,10 +1237,10 @@ function SiteRandomGameModal({
 }
 
 function getGameModeLabels(locale: Locale) {
-  if (locale === 'zh-TW') return { navigation: '遊戲模式', arcade: '街機模式', famicom: '小霸王模式', gba: 'GBA模式', web: '網頁模式', coin: '金幣模式', mahjong: '街機麻將' }
-  if (locale === 'en') return { navigation: 'Game modes', arcade: 'Arcade', famicom: 'Famicom', gba: 'GBA', web: 'Web games', coin: 'Coin mode', mahjong: 'Arcade Mahjong' }
-  if (locale === 'ja') return { navigation: 'ゲームモード', arcade: 'アーケード', famicom: 'FC', gba: 'GBA', web: 'ウェブゲーム', coin: 'コインモード', mahjong: 'アーケード麻雀' }
-  return { navigation: '游戏模式', arcade: '街机模式', famicom: '小霸王模式', gba: 'GBA模式', web: '网页模式', coin: '金币模式', mahjong: '街机麻将' }
+  if (locale === 'zh-TW') return { navigation: '遊戲模式', arcade: '街機模式', famicom: '小霸王模式', gba: 'GBA模式', web: '網頁模式', coin: '段位遊戲', mahjong: '街機麻將' }
+  if (locale === 'en') return { navigation: 'Game modes', arcade: 'Arcade', famicom: 'Famicom', gba: 'GBA', web: 'Web games', coin: 'Rank games', mahjong: 'Arcade Mahjong' }
+  if (locale === 'ja') return { navigation: 'ゲームモード', arcade: 'アーケード', famicom: 'FC', gba: 'GBA', web: 'ウェブゲーム', coin: 'ランクゲーム', mahjong: 'アーケード麻雀' }
+  return { navigation: '游戏模式', arcade: '街机模式', famicom: '小霸王模式', gba: 'GBA模式', web: '网页模式', coin: '段位游戏', mahjong: '街机麻将' }
 }
 
 function getMahjongChargeTip(locale: Locale) {
@@ -1309,7 +1294,6 @@ export function SiteFooter({ locale }: { locale: Locale }) {
             <Link className="text-base font-medium text-base-content transition hover:opacity-55" params={{ locale }} search={{ page: 1 }} to="/$locale/all-games">{t.allGames}</Link>
             <Link className="text-base font-medium text-base-content transition hover:opacity-55" params={{ locale, rankingId: 'latest' }} to="/$locale/rankings/$rankingId">{t.latestGames}</Link>
             <Link className="text-base font-medium text-base-content transition hover:opacity-55" params={{ locale, rankingId: 'popular' }} to="/$locale/rankings/$rankingId">{t.mostPopularGames}</Link>
-            <Link className="text-base font-medium text-base-content transition hover:opacity-55 lg:hidden" params={{ locale }} to="/$locale/original-games">{getOriginalGamesTitle(locale)}</Link>
             <details className="group relative hidden lg:block" onToggle={event => setIsFriendsMenuOpen(event.currentTarget.open)} open={isFriendsMenuOpen}>
               <summary className="cursor-pointer list-none text-base font-medium text-base-content transition hover:opacity-55">
                 {homeT.findFriends}
@@ -1361,14 +1345,17 @@ export function SiteFooter({ locale }: { locale: Locale }) {
                 {t.termsOfService}
               </Link>
             </div>
-            <nav aria-label="Social media" className="flex flex-wrap justify-end gap-x-5 gap-y-2 text-xs font-medium text-base-content/70">
-              <a className="transition hover:text-base-content" href="https://www.xiaohongshu.com/" rel="noreferrer" target="_blank">小红书</a>
-              <a className="transition hover:text-base-content" href="https://www.douyin.com/" rel="noreferrer" target="_blank">抖音</a>
-              <a className="transition hover:text-base-content" href="https://channels.weixin.qq.com/" rel="noreferrer" target="_blank">视频号</a>
-              <a className="transition hover:text-base-content" href="https://mp.weixin.qq.com/" rel="noreferrer" target="_blank">公众号</a>
-              <a className="transition hover:text-base-content" href="https://x.com/" rel="noreferrer" target="_blank">X</a>
-              <a className="transition hover:text-base-content" href="https://www.youtube.com/" rel="noreferrer" target="_blank">YouTube</a>
-            </nav>
+            <div className="flex flex-col items-end">
+              <nav aria-label="Social media" className="flex flex-wrap justify-end gap-x-5 gap-y-2 text-xs font-medium text-base-content/70">
+                <a className="transition hover:text-base-content" href="https://www.xiaohongshu.com/" rel="noreferrer" target="_blank">小红书</a>
+                <a className="transition hover:text-base-content" href="https://www.douyin.com/" rel="noreferrer" target="_blank">抖音</a>
+                <a className="transition hover:text-base-content" href="https://channels.weixin.qq.com/" rel="noreferrer" target="_blank">视频号</a>
+                <a className="transition hover:text-base-content" href="https://mp.weixin.qq.com/" rel="noreferrer" target="_blank">公众号</a>
+                <a className="transition hover:text-base-content" href="https://x.com/" rel="noreferrer" target="_blank">X</a>
+                <a className="transition hover:text-base-content" href="https://www.youtube.com/" rel="noreferrer" target="_blank">YouTube</a>
+              </nav>
+              <p className="mt-1 text-[10px] leading-none text-base-content/40">{SITE_VERSION}</p>
+            </div>
           </div>
           <p className="mt-2 max-w-5xl text-xs leading-5 text-base-content/50">
             {t.disclaimer}
@@ -1395,10 +1382,10 @@ function ResourceCoinCost({ cost = 10 }: { cost?: number }) {
 
 function getResourceCoinCopy(locale: Locale) {
   if (locale === 'zh-CN') {
-    return { insufficient: '余额不足。金币随处可见，玩游戏、看别人玩都可获得。' }
+    return { insufficient: '余额不足。游戏币随处可见，玩游戏、看别人玩都可获得。' }
   }
   if (locale === 'zh-TW') {
-    return { insufficient: '餘額不足。金幣隨處可見，玩遊戲、看別人玩都可獲得。' }
+    return { insufficient: '餘額不足。遊戲幣隨處可見，玩遊戲、看別人玩都可獲得。' }
   }
   if (locale === 'ja') {
     return { insufficient: 'コイン残高が不足しています。ゲームを遊んだり、ほかの人のプレイを見たりすると獲得できます。' }

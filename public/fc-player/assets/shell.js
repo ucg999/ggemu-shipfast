@@ -41,35 +41,7 @@ memberFeatureUnlocked = Boolean(event.data.loggedIn);
 try { window.parent.postMessage({ type: 'fc-member-status-request' }, window.location.origin); } catch (error) {}
 const FC_VIDEO_FILTER = 'ggemu-crt';
 mainCanvas.dataset.videoFilter = FC_VIDEO_FILTER;
-const crtScanlineTile = document.createElement('canvas');
-crtScanlineTile.width = 2;
-crtScanlineTile.height = 2;
-const crtScanlineCtx = crtScanlineTile.getContext('2d');
-crtScanlineCtx.clearRect(0, 0, 2, 2);
-crtScanlineCtx.fillStyle = 'rgba(255, 255, 255, 0.015)';
-crtScanlineCtx.fillRect(0, 0, 2, 1);
-crtScanlineCtx.fillStyle = 'rgba(14, 18, 20, 0.075)';
-crtScanlineCtx.fillRect(0, 1, 2, 1);
-const crtScanlinePattern = mainCtx.createPattern(crtScanlineTile, 'repeat');
-function drawGgemuCrt(x, y, width, height) {
-if (!videoFilterEnabled || !crtScanlinePattern) return;
-mainCtx.save();
-mainCtx.beginPath();
-mainCtx.rect(x, y, width, height);
-mainCtx.clip();
-mainCtx.globalCompositeOperation = 'source-over';
-mainCtx.fillStyle = crtScanlinePattern;
-mainCtx.fillRect(x, y, width, height);
-const vignette = mainCtx.createRadialGradient(
-x + width / 2, y + height / 2, Math.min(width, height) * 0.3,
-x + width / 2, y + height / 2, Math.max(width, height) * 0.72
-);
-vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
-vignette.addColorStop(1, 'rgba(8, 12, 14, 0.08)');
-mainCtx.fillStyle = vignette;
-mainCtx.fillRect(x, y, width, height);
-mainCtx.restore();
-}
+const drawGgemuCrt = window.createGgemuCrt(mainCtx);
 let rumbleTimer = 0;
 let rumblePhase = false;
 function vibrate(duration) {
@@ -273,7 +245,7 @@ mainCtx.filter = 'contrast(1.04) saturate(1.06) brightness(1.01)';
 mainCtx.drawImage(src, hitboxes.game.x, hitboxes.game.y, hitboxes.game.w, hitboxes.game.h);
 mainCtx.filter = 'none';
 mainCtx.imageSmoothingEnabled = true;
-drawGgemuCrt(hitboxes.game.x, hitboxes.game.y, hitboxes.game.w, hitboxes.game.h);
+if (videoFilterEnabled) drawGgemuCrt(hitboxes.game.x, hitboxes.game.y, hitboxes.game.w, hitboxes.game.h);
 }
 mainCtx.fillStyle = 'rgba(95, 95, 102, 0.12)';
 if (hitboxes.controls) {
@@ -458,6 +430,36 @@ try { core.activateAudio(); } catch (e) { console.error(e); }
 }
 }
 function bindControls() {
+const zapperPointers = new Set();
+function zapperPoint(event) {
+if (!hitboxes.game) return null;
+const rect = mainCanvas.getBoundingClientRect();
+const game = hitboxes.game;
+const x = ((event.clientX - rect.left) * mainCanvas.width / rect.width - game.x) / game.w;
+const y = ((event.clientY - rect.top) * mainCanvas.height / rect.height - game.y) / game.h;
+if (x < 0 || x > 1 || y < 0 || y > 1) return null;
+return { x: Math.min(255, Math.floor(x * 256)), y: Math.min(239, Math.floor(y * 240)) };
+}
+function aimZapper(event) {
+if (!core.isZapperGame || !core.isZapperGame() || !core.setZapper) return;
+const point = zapperPoint(event);
+const active = zapperPointers.has(event.pointerId);
+if (event.type === 'pointerdown') {
+if (!point) return;
+zapperPointers.add(event.pointerId);
+try { mainCanvas.setPointerCapture(event.pointerId); } catch (error) {}
+core.setZapper(point.x, point.y, true);
+} else if (event.type === 'pointermove' && active) {
+core.setZapper(point ? point.x : -1, point ? point.y : -1, true);
+} else if ((event.type === 'pointerup' || event.type === 'pointercancel' || event.type === 'lostpointercapture') && active) {
+zapperPointers.delete(event.pointerId);
+core.setZapper(point ? point.x : -1, point ? point.y : -1, false);
+}
+if (!point && !active) return;
+event.preventDefault();
+event.stopImmediatePropagation();
+}
+for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture']) mainCanvas.addEventListener(type, aimZapper, { capture: true, passive: false });
 window.GGEMU_CONTROLLER = window.UCG_CONTROLLER_INPUT.bind({
 canvas: mainCanvas,
 hitTest: hitTest,
@@ -615,7 +617,7 @@ toolbar.insertBefore(cheatButton, document.getElementById('btn-shot'));
 const cheatPanel = document.createElement('section');
 cheatPanel.id = 'cheat-panel';
 cheatPanel.setAttribute('aria-hidden', 'true');
-cheatPanel.innerHTML = '<div class="cheat-dialog"><header><div><small>CHEATS</small><h2>金手指</h2></div><button id="btn-close-cheats" type="button" aria-label="关闭">×</button></header><div class="built-in-cheat" id="speed-cheat"><div><strong>加速 X2</strong><small><img alt="金币" src="/images/coin-rewards/floating-gold-coin.webp">1</small></div><button type="button" aria-pressed="false">开启</button></div><div id="mario-built-in-cheats" hidden><div class="built-in-cheat" data-cheat-id="invincible"><div><strong>无敌金身</strong><small><img alt="金币" src="/images/coin-rewards/floating-gold-coin.webp">1</small></div><button type="button" aria-pressed="false">开启</button></div><div class="built-in-cheat" data-cheat-id="grow"><div><strong>变大</strong><small><img alt="金币" src="/images/coin-rewards/floating-gold-coin.webp">1</small></div><button type="button" aria-pressed="false">开启</button></div><div class="built-in-cheat" data-cheat-id="lives"><div><strong>生命无限</strong><small><img alt="金币" src="/images/coin-rewards/floating-gold-coin.webp">1</small></div><button type="button" aria-pressed="false">开启</button></div></div><p id="cheat-pending" hidden>待添加</p><div id="custom-cheat-editor" hidden><p>支持 Game Genie、GameShark，以及地址:数值、地址-数值、地址=数值等格式，每行一个。</p><textarea id="cheat-codes" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="例如 SXIOPO、079F:40 或 079F-40"></textarea><div class="cheat-actions"><button id="btn-clear-cheats" type="button">清除</button><button id="btn-apply-cheats" type="button">启用</button></div></div></div>';
+cheatPanel.innerHTML = '<div class="cheat-dialog"><header><div><small>CHEATS</small><h2>金手指</h2></div><button id="btn-close-cheats" type="button" aria-label="关闭">×</button></header><div class="built-in-cheat" id="speed-cheat"><div><strong>加速 X2</strong><small><img alt="游戏币" src="/images/coin-rewards/floating-gold-coin.webp">1</small></div><button type="button" aria-pressed="false">开启</button></div><div id="mario-built-in-cheats" hidden><div class="built-in-cheat" data-cheat-id="invincible"><div><strong>无敌金身</strong><small><img alt="游戏币" src="/images/coin-rewards/floating-gold-coin.webp">1</small></div><button type="button" aria-pressed="false">开启</button></div><div class="built-in-cheat" data-cheat-id="grow"><div><strong>变大</strong><small><img alt="游戏币" src="/images/coin-rewards/floating-gold-coin.webp">1</small></div><button type="button" aria-pressed="false">开启</button></div><div class="built-in-cheat" data-cheat-id="lives"><div><strong>生命无限</strong><small><img alt="游戏币" src="/images/coin-rewards/floating-gold-coin.webp">1</small></div><button type="button" aria-pressed="false">开启</button></div></div><p id="cheat-pending" hidden>待添加</p><div id="custom-cheat-editor" hidden><p>支持 Game Genie、GameShark，以及地址:数值、地址-数值、地址=数值等格式，每行一个。</p><textarea id="cheat-codes" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="例如 SXIOPO、079F:40 或 079F-40"></textarea><div class="cheat-actions"><button id="btn-clear-cheats" type="button">清除</button><button id="btn-apply-cheats" type="button">启用</button></div></div></div>';
 document.body.appendChild(cheatPanel);
 const cheatInput = document.getElementById('cheat-codes');
 const customCheatEditor = document.getElementById('custom-cheat-editor');
@@ -687,7 +689,7 @@ speedCheat.setAttribute('tabindex', '0');
 function renderSpeedCheat() {
 const price = selectedSpeed === 4 ? 2 : 1;
 speedCheat.querySelector('strong').textContent = '加速 X' + selectedSpeed;
-speedCheat.querySelector('small').innerHTML = '<img alt="金币" src="/images/coin-rewards/floating-gold-coin.webp">' + price;
+speedCheat.querySelector('small').innerHTML = '<img alt="游戏币" src="/images/coin-rewards/floating-gold-coin.webp">' + price;
 speedCheat.setAttribute('aria-pressed', speedMode > 1 ? 'true' : 'false');
 speedCheat.querySelector('button').textContent = speedMode === selectedSpeed ? '关闭' : '开启';
 }
@@ -699,7 +701,7 @@ if (speedMode === selectedSpeed) {
 speedMode = 1;
 } else {
 const price = selectedSpeed === 4 ? 2 : 1;
-if (!(await spendCoins(price))) { speedChangePending = false; showToast('金币不足，无法开启加速'); return; }
+if (!(await spendCoins(price))) { speedChangePending = false; showToast('游戏币不足，无法开启加速'); return; }
 speedMode = selectedSpeed;
 }
 if (core.setSpeed) core.setSpeed(speedMode);
@@ -747,11 +749,11 @@ return;
 button.disabled = true;
 const paid = await spendCoins(1);
 button.disabled = false;
-if (!paid) { showToast('金币不足，无法开启' + cheat.name); return; }
+if (!paid) { showToast('游戏币不足，无法开启' + cheat.name); return; }
 cheat.enabled = true;
 applyCurrentCheats(cheatInput.value);
 renderBuiltInCheat();
-showToast('已花费 1 个金币，' + cheat.name + '已开启');
+showToast('已花费 1 个游戏币，' + cheat.name + '已开启');
 });
 document.getElementById('btn-clear-cheats').addEventListener('click', () => {
 if (!canEnterCustomCheats) return;
@@ -855,14 +857,14 @@ const cartridgeEmpty = document.getElementById('cartridge-empty');
 let cartridgeIndex = 0;
 let cartridgeTouchStartX = 0;
 let cartridgeLoading = false;
-const dedicatedMapper85CartridgeId = 'green-beret-captain-america';
-const usingDedicatedMapper85Core = window.location.pathname.startsWith('/fc-1058/');
+const dedicatedCoreCartridgeIds = new Set(['green-beret-captain-america', 'sangokushi-ii-haou-no-tairiku', 'fengshenbang']);
+const usingDedicatedCore = window.location.pathname.startsWith('/fc-1058/');
 function switchCartridgeCoreIfNeeded(gameId) {
-const needsDedicatedCore = gameId === dedicatedMapper85CartridgeId;
-if (needsDedicatedCore === usingDedicatedMapper85Core) return false;
+const needsDedicatedCore = dedicatedCoreCartridgeIds.has(gameId);
+if (needsDedicatedCore === usingDedicatedCore) return false;
 const target = needsDedicatedCore
-? '/fc-1058/index.html?v=20261022-3&cartridge=' + encodeURIComponent(gameId)
-: '/fc-player/index.html?v=20261022-2&cartridge=' + encodeURIComponent(gameId);
+? '/fc-1058/index.html?v=20261025-1&cartridge=' + encodeURIComponent(gameId)
+: '/fc-player/index.html?v=20261025-1&cartridge=' + encodeURIComponent(gameId);
 window.location.replace(target);
 return true;
 }
@@ -979,25 +981,9 @@ window.addEventListener('resize', () => {
 if (cartridgeScreen.classList.contains('is-open')) syncCartridgeScreenBounds();
 });
 async function canOpenCartridgeScreen() {
-if (isLocalDevelopment) return true;
-if (cartridgeMemberAuthenticated) return true;
-try {
-const response = await fetch('/api/member', { credentials: 'same-origin', cache: 'no-store' });
-if (response.ok) {
-const data = await response.json();
-if (data && data.member) { cartridgeMemberAuthenticated = true; return true; }
-}
-} catch (error) {
-console.warn('Unable to verify player account', error);
-}
-showToast('请先登录玩家账号后换卡带');
-if (window.parent && window.parent !== window) {
-window.parent.postMessage({ type: 'fc-member-login-request' }, window.location.origin);
-}
-return false;
+return true;
 }
 cartridgeButton.addEventListener('click', async () => {
-if (!requireMemberFeatureAccess()) return;
 if (await canOpenCartridgeScreen()) setCartridgeScreen(true);
 });
 closeCartridgeButton.addEventListener('click', () => setCartridgeScreen(false));
@@ -1061,6 +1047,7 @@ const requestedCartridge = new URLSearchParams(window.location.search).get('cart
 const requestedCard = cartridgeCards.find(card => card.dataset.gameId === requestedCartridge && card.dataset.rom);
 const defaultOwnedCard = requestedCard || null;
 if (defaultOwnedCard) {
+if (switchCartridgeCoreIfNeeded(defaultOwnedCard.dataset.gameId)) return;
 loadRom(defaultOwnedCard.dataset.rom, defaultOwnedCard.dataset.gameId, defaultOwnedCard.dataset.gameName).catch(() => {});
 } else {
 loadRom('./assets/super-mario-bros-world.nes', 'super-mario-bros-world', '超级马里奥兄弟').catch(() => {});

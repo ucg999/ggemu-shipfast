@@ -1,0 +1,1 @@
+import{t as e}from"./preload-helper-Czpn1I53.js";async function t(){await(await e(()=>import(`/shared/playtime-sync.js?v=hourly-1`),[])).requestPlaytimeSync()}export{t as refreshPlaytime};

@@ -1,7 +1,12 @@
+import catalogAdditions from './switch-catalog-additions.json' with { type: 'json' }
+import switch2Catalog from './switch2-catalog.json' with { type: 'json' }
+
 export type SwitchLibraryGame = {
   id: string
   title: string
   foreignTitle?: string
+  sourceUrl?: string
+  downloadQrImage?: string
   cover: string
   genre: string
   publisher: string
@@ -10,6 +15,8 @@ export type SwitchLibraryGame = {
   language: string
   cardLanguage?: string
   extractionCode?: string
+  shareQr?: string
+  quarkQr?: string
   videoUrl?: string
   popularity?: number
   // ISO timestamp of the latest game content update; unknown dates stay unset.
@@ -22,6 +29,74 @@ export type SwitchLibraryGame = {
 
 // Add future Switch downloads here to keep every card consistent.
 export const SWITCH_LIBRARY_GAMES: SwitchLibraryGame[] = [
+  {
+    id: 'one-piece-grand-gourmet',
+    title: '海贼王 海洋盛宴',
+    foreignTitle: 'ONE PIECE: Grand Gourmet',
+    cover: '/switch-library/one-piece-grand-gourmet/cover.jpg',
+    genre: '模拟经营',
+    publisher: 'BANDAI NAMCO Entertainment',
+    releaseDate: '2026-10-22',
+    requiredSystem: '待确认',
+    language: '中文',
+    cardLanguage: '中文',
+    updatedAt: '2026-10-25T00:00:00+08:00',
+    extractionCode: 'hkam',
+    shareVersion: 'V1.0.4|官方中文|',
+    description: '《ONE PIECE》与开罗游戏联手打造像素风格的经营模拟游戏。化身芭拉蒂2号店的新进员工，与草帽一行人一起经营海上餐厅，为熟悉的角色端上这片大海中的顶级美味。\n\n以角色提供的点子为灵感，挑选食材，与山治一起研发料理，搭配出自己的原创套餐。外出冒险还能发现新食材，制作原作中的料理，以及活用恶魔果实能力的特别菜品。\n\n自由布置200种以上的家具、建筑和装饰，打造独一无二的海上餐厅。总计400人以上的角色将陆续登场，用美味料理与精心装潢招待他们，体验角色之间的交流与专属剧情。',
+    screenshots: Array.from({ length: 6 }, (_, index) => `/switch-library/one-piece-grand-gourmet/screenshot-${String(index + 1).padStart(2, '0')}.jpg`),
+  },
+  {
+    id: 'ultra-street-fighter-iv',
+    title: '街头霸王4',
+    foreignTitle: 'Ultra Street Fighter IV',
+    cover: '/switch-library/ultra-street-fighter-iv/cover.jpg',
+    genre: '格斗',
+    publisher: 'CAPCOM',
+    releaseDate: '待确认',
+    requiredSystem: '待确认',
+    language: '汉化中文',
+    cardLanguage: '中文',
+    updatedAt: '2026-10-25T00:00:00+08:00',
+    extractionCode: 'vh55',
+    shareVersion: '汉化中文|移植版',
+    description: '经典格斗游戏《街头霸王4》迎来终极进化。本作延续系列的对战魅力，加入五位新角色和六个新关卡，为激烈的格斗带来更多变化。\n\n重新调整的角色平衡与丰富的招式组合，让玩家在熟悉的街头对战中探索新的战术，体验爽快的连招与攻防博弈。本条目为汉化中文移植版。',
+    screenshots: Array.from({ length: 6 }, (_, index) => `/switch-library/ultra-street-fighter-iv/screenshot-${String(index + 1).padStart(2, '0')}.jpg`),
+  },
+  {
+    id: 'it-takes-two',
+    title: '双人成行',
+    foreignTitle: 'It Takes Two',
+    cover: '/switch-library/it-takes-two/cover.jpg',
+    genre: '合作冒险、平台动作',
+    publisher: 'Electronic Arts',
+    releaseDate: '2022-11-04',
+    requiredSystem: '待确认',
+    language: '中文',
+    cardLanguage: '中文',
+    updatedAt: '2026-10-25T00:00:00+08:00',
+    extractionCode: 'tpm5',
+    shareVersion: '1.0.5+2DLC|NSP',
+    description: '踏上生命中最疯狂的旅程！《双人成行》是一款完全围绕双人合作设计的平台冒险游戏。扮演彼此看不顺眼的科迪和小梅夫妇，两人被魔咒变成玩偶，困在充满意外的奇幻世界里。\n\n在每个新关卡中，掌握彼此独特而相互配合的能力，共同克服障碍与挑战。从对付流氓松鼠、参加热闹的舞会，到乘坐雪橇穿越神奇的雪花玻璃球，每一段旅程都有不同的玩法。\n\n两人必须互相帮助，在搞笑欢乐的冒险中学会合作，同时努力挽救他们破裂的关系。一个真挚而幽默的故事，也在旅途中慢慢展开。',
+    screenshots: Array.from({ length: 4 }, (_, index) => `/switch-library/it-takes-two/screenshot-${String(index + 1).padStart(2, '0')}.jpg`),
+  },
+  {
+    id: 'sword-and-fairy-2',
+    title: '仙剑奇侠传2',
+    foreignTitle: 'Sword and Fairy 2',
+    cover: '/switch-library/sword-and-fairy-2/cover.jpg',
+    genre: '角色扮演',
+    publisher: 'SOFTSTAR ENTERTAINMENT',
+    releaseDate: '2021-04-14',
+    requiredSystem: '待确认',
+    language: '简体中文 / 多国语言',
+    cardLanguage: '中文',
+    updatedAt: '2026-10-25T00:00:00+08:00',
+    extractionCode: 'hy9p',
+    shareVersion: '官方中文|移植版',
+    description: '《仙剑奇侠传二》的故事发生在一代的八年之后，围绕王小虎、苏媚、沈欺霜与李忆如展开。四人的命运交织成一段错综复杂的故事，一代的主角与全新人物也将登场，串起前后两代的情感与恩怨。\n\n本作加入御灵、虎煞、阵术、养蛊与喂毒等战斗和养成系统，采用45度斜向视角与全动态同步回合制的攻防方式，在熟悉的仙侠世界里继续探索与成长。本条目为官方中文移植版。',
+    screenshots: Array.from({ length: 6 }, (_, index) => `/switch-library/sword-and-fairy-2/screenshot-${String(index + 1).padStart(2, '0')}.jpg`),
+  },
   {
     id: 'river-city-saga-journey-to-the-west',
     title: '热血西游记 天竺奇谭',
@@ -68,14 +143,25 @@ export const SWITCH_LIBRARY_GAMES: SwitchLibraryGame[] = [
     releaseDate: '2026-10-16',
     requiredSystem: '待确认',
     language: '中文',
-    updatedAt: '2026-10-16T09:00:00+08:00',
-    shareVersion: '本体+v2.0.0升补|NSP| · 提取码：sj9k',
+    updatedAt: "2026-11-15T06:02:17+08:00",
+    shareVersion: "本体+v2.1.0升补｜NSP",
     description: `永远与羁绊的 RPG，《永恒传说》以 Remastered 之姿回归！
 
 伊菲利亚与塞雷斯迪亚是隔着天空对望的两个世界。主角里德和青梅竹马法拉在边境村落拉修安遇见了来自另一个世界的少女梅露蒂，并得知两个世界即将相撞的“大崩落”近在眼前。众人为借助大晶灵的力量阻止危机，展开横跨两个世界的壮阔旅程。
 
-游戏采用“主动型线性动作战斗系统（A-LMBS）”，可发动多种法术与招式连击，享受高速、爽快的 2D 战斗。Remastered 版本还加入目的地图标、关闭遇敌、自动战斗高速模式等便利功能，同时可切换画面和特效模式，重温原作氛围。`,
+游戏采用“主动型线性动作战斗系统（A-LMBS）”，可发动多种法术与招式连击，享受高速、爽快的 2D 战斗。Remastered 版本还加入目的地图标、关闭遇敌、自动战斗高速模式等便利功能，同时可切换画面和特效模式，重温原作氛围。
+
+## 两个世界的旅程
+
+冒险在两个彼此关联的世界展开。沿途会遇到各地角色和精灵，逐步理解两边的联系。
+
+## 队伍搭配与即时战斗
+
+战斗中可以通过站位和招式搭配让队员互相支援。遇到强敌时，留意敌人的距离和行动，再决定是抢攻还是回复。`,
     screenshots: Array.from({ length: 4 }, (_, index) => `/switch-library/tales-of-eternia-remastered/screenshot-${String(index + 1).padStart(2, '0')}.webp`),
+    shareQr: "https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https%3A%2F%2Fpan.baidu.com%2Fs%2F1kWdG04hSEDP5fmH7uq8WMw%3Fpwd%3Dxw4q",
+    extractionCode: "xw4q",
+    quarkQr: "https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https%3A%2F%2Fpan.quark.cn%2Fs%2Fd9c74c287ed0",
   },
   {
     id: 'warriors-abyss',
@@ -129,11 +215,13 @@ export const SWITCH_LIBRARY_GAMES: SwitchLibraryGame[] = [
     "releaseDate": "2024-07-17",
     "requiredSystem": "待确认",
     "language": "中文",
-    "updatedAt": "2026-10-17T00:00:00+08:00",
+    "updatedAt": "2026-11-19T05:00:44+08:00",
     "cardLanguage": "中文",
-    "extractionCode": "i5jv",
-    "shareVersion": "本体+2.0.3升补+4DLC|NSZ|原版|",
-    "description": "在Roguelike任务中释放乌龟之力，从大脚帮的手中救出斯普林特！掌握忍者技能，在惊心动魄的合作游戏中团结一心，征服纽约各大标志性地区。\n\n当斯普林特被施瑞德绑架后，整个纽约市同时出现了很多神秘的传送门。为了寻找线索，艾普和金属头对抢回的神器加以分析，乌龟们则展开奋战，誓要从大脚帮的魔掌中救回他们的父亲。然而，随着大伙儿距离斯普林特所处的异界位置越来越近，一个更大的威胁却从阴影之中浮现出来……\n\n玩家将投身节奏明快的Roguelike动作狂潮之中，没有两次冒险完全相同。强化物品、房间布局和头目增益特效均为随机生成。四只乌龟都可操控，每只都拥有独特力量，还可与好友组队游玩。",
+    "extractionCode": "6jhk",
+    "shareVersion": "本体+2.1.1升补+4DLC｜NSZ｜原版",
+    "description": "在Roguelike任务中释放乌龟之力，从大脚帮的手中救出斯普林特！掌握忍者技能，在惊心动魄的合作游戏中团结一心，征服纽约各大标志性地区。\n\n当斯普林特被施瑞德绑架后，整个纽约市同时出现了很多神秘的传送门。为了寻找线索，艾普和金属头对抢回的神器加以分析，乌龟们则展开奋战，誓要从大脚帮的魔掌中救回他们的父亲。然而，随着大伙儿距离斯普林特所处的异界位置越来越近，一个更大的威胁却从阴影之中浮现出来……\n\n玩家将投身节奏明快的Roguelike动作狂潮之中，没有两次冒险完全相同。强化物品、房间布局和头目增益特效均为随机生成。四只乌龟都可操控，每只都拥有独特力量，还可与好友组队游玩。\n\n## 斯普特林失踪后的调查\n\n纽约各处的传送门是寻找斯普特林的线索。玩家可以选择四只神龟中的一位，利用角色擅长的技能穿过不同区域。\n\n## 每次冒险如何成长\n\n房间安排及强化选择会随每次挑战而改变。根据当前打法选择加成，也可以在合作游玩时让队友处理不同方向的敌人。",
+    "shareQr": "https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https%3A%2F%2Fpan.baidu.com%2Fs%2F16i3J9-uXL6gnixXOkggyxA%3Fpwd%3D6jhk",
+    "quarkQr": "https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https%3A%2F%2Fpan.quark.cn%2Fs%2F7555b931034c",
     "screenshots": [
       "/switch-library/tmnt-splintered-fate/screenshot-01.webp",
       "/switch-library/tmnt-splintered-fate/screenshot-02.webp",
@@ -388,13 +476,23 @@ export const SWITCH_LIBRARY_GAMES: SwitchLibraryGame[] = [
     requiredSystem: '待确认',
     language: '中文',
     cardLanguage: '中文',
-    updatedAt: '2026-10-20T00:00:00+08:00',
-    extractionCode: '1f5p',
-    shareVersion: '1.0.34.0-1DLC+离线MOD',
+    updatedAt: "2026-11-14T03:00:40+08:00",
+    extractionCode: "8v7s",
+    shareVersion: "本体+1.0.35.0升补+1DLC+离线MOD｜NSP",
     description: `动作角色扮演游戏标杆再登巅峰。《暗黑破坏神2：重制版》包含经典本体及“毁灭之王”扩展内容，并以现代3D视觉效果、重制音效和全新过场动画重现受地狱蹂躏的庇护之地。
 
-选择不同职业探索随机生成的区域、收集装备并构筑角色，在不断提升难度的冒险中挑战恶魔大军。`,
+选择不同职业探索随机生成的区域、收集装备并构筑角色，在不断提升难度的冒险中挑战恶魔大军。
+
+## 职业与技能路线
+
+不同职业在近战、远程、法术或召唤方面各有专长。升级前可先决定一条主要路线，再选择适合的技能和装备。
+
+## 探索地牢与收集装备
+
+战斗和探索会带来不同属性的装备。可以根据遇到的敌人调整抗性和技能搭配，再挑战后续地牢。`,
     screenshots: Array.from({ length: 7 }, (_, index) => `/switch-library/diablo-2-resurrected/screenshot-${String(index + 1).padStart(2, '0')}.webp`),
+    shareQr: "https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https%3A%2F%2Fpan.baidu.com%2Fs%2F1OPLscBLzYmzQnfZS3XKTtA%3Fpwd%3D8v7s",
+    quarkQr: "https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https%3A%2F%2Fpan.quark.cn%2Fs%2Ff93cb02bcae3",
   },
   {
     id: 'monster-hunter-rise-sunbreak',
@@ -453,4 +551,7 @@ export const SWITCH_LIBRARY_GAMES: SwitchLibraryGame[] = [
 大灾厄使海拉鲁王国走向灭亡。100年后，主角林克从地下遗迹的长眠中苏醒，在不可思议的声音引导下重新踏上大地。`,
     screenshots: Array.from({ length: 5 }, (_, index) => `/switch-library/zelda-breath-of-the-wild/screenshot-${String(index + 1).padStart(2, '0')}.webp`),
   },
+  ...catalogAdditions,
 ]
+
+export const SWITCH2_LIBRARY_GAMES: SwitchLibraryGame[] = switch2Catalog

@@ -1,0 +1,12 @@
+(()=>{'use strict';let frames=0,inserted=0,paidOut=0;const file='/sta/tenkaibb/wallet.sta';const native=window.tenkaiNative={
+ frame(count,out){frames++;inserted=count%65536;paidOut=out%65536;window.tenkaiRoundExit?.sample(native.read());},
+ read(){if(!window.Module?.ramPtr||Module.ramLength!==8192||frames<150||!window.tenkaiModes?.ready)return null;const r=HEAPU8.subarray(Module.ramPtr,Module.ramPtr+8192),v=new DataView(r.buffer,r.byteOffset,8192),mode=r[0x802];const digits=Array.from(r.slice(0x938,0x93c));if(digits.some(d=>d>9)||(mode<1||mode>16))return null;const bet=10*r[0x94a]+r[0x94b];return{credit:digits.reduce((sum,d)=>sum*10+d,0),bet:mode===1?0:bet,rawBet:bet,inserted,paidOut,phase:mode===1?0:mode===8?2:1,mode,starts:0};},
+ prepareRevive(){HEAPU8.fill(0,Module.ramPtr+0x94a,Module.ramPtr+0x94c);HEAPU8.fill(0,Module.ramPtr+0x94e,Module.ramPtr+0x950);},
+ clearChallengeScore(){const value=native.read();if(!value||(value.phase===2&&!window.tenkaiRoundExit?.canClear()))throw Error('请等待本局结束后结算');HEAPU8.fill(0,Module.ramPtr+0x938,Module.ramPtr+0x93c);HEAPU8.fill(0,Module.ramPtr+0x94a,Module.ramPtr+0x94c);HEAPU8.fill(0,Module.ramPtr+0x94e,Module.ramPtr+0x950);},
+
+ async wait(predicate,timeout=15000){let left=timeout,last=performance.now();while(!predicate()){await new Promise(r=>setTimeout(r,40));const now=performance.now();if(!document.hidden&&!window.__arcadeGame?.paused)left-=Math.min(250,now-last);last=now;if(left<=0)throw Error('原机未确认操作，请稍后重试，不会重复扣币');}},
+ async ready(){await native.wait(()=>window.__arcadeGame?.loaded&&native.read(),60000);},pulse(code,key){pulseKey(code,key);},
+ async snapshot(){if(__arcadeGame.paused||document.hidden)throw Error('请保持页面可见以完成记录');if(Module.FS.analyzePath(file).exists)Module.FS.unlink(file);JSMAME.save('wallet');await native.wait(()=>Module.FS.analyzePath(file).exists);return Module.FS.readFile(file).slice();}
+};})();
+
+

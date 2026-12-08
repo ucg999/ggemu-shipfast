@@ -17,7 +17,8 @@ export function rememberGameDetailSource(locale: Locale, destinationHref: string
     const source = `${window.location.pathname}${window.location.search}${window.location.hash}`
     if (detailPattern.test(window.location.pathname) || window.location.pathname.includes('/games/') && window.location.pathname.endsWith('/play')) return
 
-    rememberGameDetailReturnPath(locale, source)
+    const fromHomeConsole = window.location.pathname === `/${locale}/PRO` && new URLSearchParams(window.location.search).get('from') === 'home'
+    rememberGameDetailReturnPath(locale, fromHomeConsole ? `/${locale}#home-console` : source)
   } catch {
     // Fall back to the localized homepage when browser storage is unavailable.
   }

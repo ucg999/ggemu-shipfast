@@ -1,6 +1,30 @@
 import type { SwitchLibraryGame } from './switch-library'
 
 export const PSP_LIBRARY_GAMES: (SwitchLibraryGame & { boxCover?: string; detailCover?: string; cardLanguage?: string; cardGenre?: string })[] = [{
+  id: 'crisis-core-final-fantasy-vii',
+  title: '最终幻想7：核心危机',
+  foreignTitle: 'Crisis Core – Final Fantasy VII',
+  cover: '/psp-library/crisis-core-final-fantasy-vii/cover.webp',
+  detailCover: '/psp-library/crisis-core-final-fantasy-vii/screenshot-01.jpg',
+  boxCover: '/psp-library/crisis-core-final-fantasy-vii/cover.webp',
+  genre: 'ARPG-动作角色扮演',
+  cardGenre: 'ARPG',
+  publisher: 'Square Enix',
+  releaseDate: '2007-09-13',
+  requiredSystem: '待确认',
+  language: '日、英、汉化',
+  cardLanguage: '中文',
+  extractionCode: '384a',
+  videoUrl: 'https://v.douyin.com/ljqdsKXjKWY',
+  updatedAt: '2026-10-23T00:00:00+08:00',
+  description: 'PSP《最终幻想7：核心危机》是《最终幻想7》的前传动作角色扮演游戏。玩家扮演扎克斯，探索神罗的秘密，并见证他与爱丽丝、克劳德、萨菲罗斯交织的命运。战斗结合 DMW 记忆轮盘、魔晶石合成和丰富的挑战任务。',
+  screenshots: [
+    '/psp-library/crisis-core-final-fantasy-vii/screenshot-02.jpg',
+    '/psp-library/crisis-core-final-fantasy-vii/screenshot-03.jpg',
+    '/psp-library/crisis-core-final-fantasy-vii/screenshot-04.png',
+    '/psp-library/crisis-core-final-fantasy-vii/screenshot-05.jpg',
+  ],
+}, {
   id: 'tales-of-phantasia-narikiri-dungeon-x',
   title: '幻想传说：换装迷宫X',
   videoUrl: 'https://v.douyin.com/4IklCoDfZXs/',

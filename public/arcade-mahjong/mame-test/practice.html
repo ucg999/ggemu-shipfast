@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>万里长城</title>
+<style>
+body{margin:0;background:#161616;color:white;font:16px system-ui}
+main{max-width:640px;margin:auto;padding:12px}
+canvas{display:block;width:100%!important;height:auto!important;aspect-ratio:4/3;background:black}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+button{min-height:44px;border:0;border-radius:8px;background:#383838;color:white;font:inherit;touch-action:manipulation}
+#start{padding:0 20px;margin-bottom:8px}
+</style>
+<main>
+<button id="start">加载游戏</button>
+<div id="status" role="status"></div>
+<canvas id="canvas" tabindex="0" width="640" height="480"></canvas>
+<nav aria-label="游戏按键">
+<button data-code="ArrowLeft" data-key="ArrowLeft">←</button>
+<button data-code="ArrowUp" data-key="ArrowUp">↑</button>
+<button data-code="ArrowDown" data-key="ArrowDown">↓</button>
+<button data-code="ArrowRight" data-key="ArrowRight">→</button>
+<button data-code="Digit5" data-key="5">投币</button>
+<button data-code="Digit1" data-key="1">开始</button>
+<button data-code="ControlLeft" data-key="Control">摸／舍</button>
+<button data-code="Space" data-key=" ">功能</button>
+<button data-code="AltLeft" data-key="Alt">押注</button>
+</nav>
+<p><label><input type="checkbox" id="practice"> 练习模式</label></p>
+<div id="practice-controls" hidden>
+<button id="checkpoint">记录练习点</button>
+<button id="retry-hand" disabled>回到练习点</button>
+<p id="practice-status" role="status"></p>
+</div>
+</main>
+<script src="player-green.js"></script><script src="practice.js"></script>
+</html>
+
+

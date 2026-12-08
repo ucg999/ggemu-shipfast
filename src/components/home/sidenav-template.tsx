@@ -131,13 +131,6 @@ function HomeSidenav({
           search={{}}
           to="/$locale"
         >
-          <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-base-100">
-            <img
-              alt={layoutCopy.siteName}
-              className="h-full w-full object-contain"
-              src="/logo-small.webp"
-            />
-          </span>
           <span className="min-w-0 leading-tight">
             <span className="block truncate text-sm font-semibold">
               {layoutCopy.siteName}

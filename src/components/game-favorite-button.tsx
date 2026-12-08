@@ -6,12 +6,14 @@ const FAVORITES_EVENT = 'ggemu-theme-favorites-changed'
 
 export function GameFavoriteButton({
   className = '',
+  compact = false,
   cover,
   gameId,
   locale,
   name,
   platform,
 }: {
+  compact?: boolean
   className?: string
   cover?: string
   gameId: string
@@ -37,7 +39,7 @@ export function GameFavoriteButton({
   }
 
   const label = getFavoriteCopy(locale, favorite)
-  return <button aria-label={label} aria-pressed={favorite} className={`btn btn-outline gap-2 ${className}`} onClick={toggleFavorite} type="button"><span aria-hidden="true" className="text-xl">{favorite ? '♥' : '♡'}</span>{label}</button>
+  return <button aria-label={label} aria-pressed={favorite} className={`btn btn-outline gap-2 ${className}`} onClick={toggleFavorite} type="button"><span aria-hidden="true" className="text-xl">{favorite ? '♥' : '♡'}</span>{compact ? null : label}</button>
 }
 
 function readFavorites() {

@@ -12,12 +12,12 @@ const PUBLIC_API_CACHE_LIMIT = 120
 const publicApiCache = new Map<string, { expiresAt: number; value: Promise<unknown> }>()
 export type CoinModeRequiredRank = 'bronze' | 'silver' | 'gold' | 'platinum'
 const COIN_MODE_GAME_RANKS: Readonly<Record<string, CoinModeRequiredRank>> = {
-  'wiggie waggie': 'platinum',
-  'wow new fantasia': 'platinum',
-  excelsior: 'platinum',
-  '美女弹珠打砖块': 'platinum',
-  '美女天蚕变': 'platinum',
-  '美女打钻': 'platinum',
+  'wiggie waggie': 'silver',
+  'wow new fantasia': 'silver',
+  excelsior: 'silver',
+  '美女弹珠打砖块': 'silver',
+  '美女天蚕变': 'silver',
+  '美女打钻': 'silver',
 }
 const COIN_MODE_GAME_QUERIES = ['wiggie waggie', 'wow new fantasia', 'excelsior'] as const
 const COIN_MODE_CHINESE_NAMES: Readonly<Record<string, string>> = {
@@ -86,6 +86,7 @@ export type GameSearchResult = {
 
 export type PublicLiveRoom = {
   roomId: string
+  country?: string | null
   game: {
     _id: string
     slug: string
@@ -668,7 +669,7 @@ export const searchLiveRooms = createServerFn({ method: 'GET' })
     } satisfies LiveRoomSearchResult
   })
 
-const themePlatformsCache = createThemeGameCache<Array<FilterOption>>()
+const themePlatformsCache = createThemeGameCache<Array<FilterOption>>(86_400_000)
 
 export const getThemePlatforms = createServerFn({ method: 'GET' })
   .handler(async () => {

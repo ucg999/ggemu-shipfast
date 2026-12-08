@@ -1,0 +1,1 @@
+function e(e){try{let t=e.contentWindow;if(typeof t?.GGEMU_WANTED_GAME_RUNNING==`function`)return!!t.GGEMU_WANTED_GAME_RUNNING();if(typeof t?.GGEMU_GAME_RUNNING==`function`)return!!t.GGEMU_GAME_RUNNING()}catch{}return null}export{e as t};

@@ -1,0 +1,1 @@
+window.ARCADE_RELEASE={version:'v1.2',title:'街霸2冠军版 改版',romSet:'sf2cemtbd'};

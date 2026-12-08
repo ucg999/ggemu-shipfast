@@ -3,8 +3,21 @@
   "name": "ggemu-shipfast",
   "keep_vars": true,
   "compatibility_date": "2026-07-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "main": "@tanstack/react-start/server-entry",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "main": "src/worker.ts",
+  "assets": { "run_worker_first": ["/arcade-tswxp/tswxp.zip", "/arcade-dahuaxy/dahuaxy.zip", "/api/arcade-rom"] },
+  "triggers": {
+    "crons": ["0 20 * * *", "30 21 * * *"]
+  },
+  "ratelimits": [
+    { "name": "ROM_LOAD_LIMIT", "namespace_id": "2026112901", "simple": { "limit": 20, "period": 60 } },
+    { "name": "API_IP_LIMIT", "namespace_id": "2026102601", "simple": { "limit": 1200, "period": 60 } },
+    { "name": "API_READ_LIMIT", "namespace_id": "2026102602", "simple": { "limit": 120, "period": 60 } },
+    { "name": "API_WRITE_LIMIT", "namespace_id": "2026102603", "simple": { "limit": 720, "period": 60 } },
+    { "name": "AUTH_BURST_LIMIT", "namespace_id": "2026102604", "simple": { "limit": 30, "period": 60 } }
+  ],
   "d1_databases": [
     {
       "binding": "LEADERBOARD_DB",
@@ -19,6 +32,13 @@
     }
   ],
   "routes": [
-    { "pattern": "ucg999.com", "custom_domain": true }
+    {
+      "pattern": "ucg999.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.ucg999.com",
+      "custom_domain": true
+    }
   ]
 }

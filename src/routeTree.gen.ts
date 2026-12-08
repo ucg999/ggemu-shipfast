@@ -35,8 +35,14 @@ import { Route as LocaleGhostHunterRouteImport } from './routes/$locale.ghost-hu
 import { Route as LocaleLakesideFishingRouteImport } from './routes/$locale.lakeside-fishing'
 import { Route as LocaleLiveRouteImport } from './routes/$locale.live'
 import { Route as LocaleLuckyGrandSlamRouteImport } from './routes/$locale.lucky-grand-slam'
+import { Route as LocaleMahjongRouteImport } from './routes/$locale.mahjong'
+import { Route as LocaleMultiplayerRouteImport } from './routes/$locale.multiplayer'
 import { Route as LocaleOriginalGamesRouteImport } from './routes/$locale.original-games'
 import { Route as LocalePlayMyRomRouteImport } from './routes/$locale.play-my-rom'
+import { Route as LocalePokeArenaRouteImport } from './routes/$locale.poke-arena'
+import { Route as LocalePokeTrainersRouteImport } from './routes/$locale.poke-trainers'
+import { Route as LocalePokemonRouteImport } from './routes/$locale.pokemon'
+import { Route as LocalePokerKingRouteImport } from './routes/$locale.poker-king'
 import { Route as LocalePrivacyPolicyRouteImport } from './routes/$locale.privacy-policy'
 import { Route as LocaleRandomRouteImport } from './routes/$locale.random'
 import { Route as LocaleRedBlueArenaRouteImport } from './routes/$locale.red-blue-arena'
@@ -45,7 +51,13 @@ import { Route as LocaleTermsOfServiceRouteImport } from './routes/$locale.terms
 import { Route as LocaleThemeModeRouteImport } from './routes/$locale.theme-mode'
 import { Route as LocaleWantedRouteImport } from './routes/$locale.wanted'
 import { Route as LocaleWishlistRouteImport } from './routes/$locale.wishlist'
+import { Route as ApiAiCompanionRouteImport } from './routes/api.ai-companion'
+import { Route as ApiAiCompanionTranscribeRouteImport } from './routes/api.ai-companion-transcribe'
+import { Route as ApiAiCompanionVoiceRouteImport } from './routes/api.ai-companion-voice'
+import { Route as ApiArcadeRomRouteImport } from './routes/api.arcade-rom'
 import { Route as ApiCoinChallengeCommunityRouteImport } from './routes/api.coin-challenge-community'
+import { Route as ApiCoinJackpotRouteImport } from './routes/api.coin-jackpot'
+import { Route as ApiCoinPlaytimeRankingsRouteImport } from './routes/api.coin-playtime-rankings'
 import { Route as ApiCoinRankingsRouteImport } from './routes/api.coin-rankings'
 import { Route as ApiFcCartridgesRouteImport } from './routes/api.fc-cartridges'
 import { Route as ApiFcSaveRouteImport } from './routes/api.fc-save'
@@ -54,11 +66,19 @@ import { Route as ApiGameWishesRouteImport } from './routes/api.game-wishes'
 import { Route as ApiGbCartridgesRouteImport } from './routes/api.gb-cartridges'
 import { Route as ApiHomeShareRewardRouteImport } from './routes/api.home-share-reward'
 import { Route as ApiImageRouteImport } from './routes/api.image'
+import { Route as ApiJzcfRouteImport } from './routes/api.jzcf'
+import { Route as ApiKof97ChallengeRouteImport } from './routes/api.kof97-challenge'
 import { Route as ApiLibraryCollectionsRouteImport } from './routes/api.library-collections'
+import { Route as ApiLocalCoinSettlementRouteImport } from './routes/api.local-coin-settlement'
 import { Route as ApiLocaleSuggestionRouteImport } from './routes/api/locale-suggestion'
 import { Route as ApiMemberRouteImport } from './routes/api.member'
+import { Route as ApiMsaicheRouteImport } from './routes/api.msaiche'
 import { Route as ApiOwnerSiteStatsRouteImport } from './routes/api.owner-site-stats'
+import { Route as ApiPokeArenaRouteImport } from './routes/api.poke-arena'
+import { Route as ApiPokerKingRouteImport } from './routes/api.poker-king'
 import { Route as ApiPspLikesRouteImport } from './routes/api.psp-likes'
+import { Route as ApiRaidenRouteImport } from './routes/api.raiden'
+import { Route as ApiSdmg641RouteImport } from './routes/api.sdmg641'
 import { Route as ApiShareImageRouteImport } from './routes/api/share-image'
 import { Route as ApiWantedRouteImport } from './routes/api.wanted'
 import { Route as GamesGameIdRouteImport } from './routes/games/$gameId'
@@ -75,6 +95,7 @@ import { Route as LocaleDealsSteamSteamAppIdRouteImport } from './routes/$locale
 import { Route as LocaleGamesGameIdPlayRouteImport } from './routes/$locale.games.$gameId.play'
 import { Route as LocalePlatformPspGameIdRouteImport } from './routes/$locale.platform.psp.$gameId'
 import { Route as LocalePlatformSwitchGameIdRouteImport } from './routes/$locale.platform.switch.$gameId'
+import { Route as LocalePlatformSwitch2GameIdRouteImport } from './routes/$locale.platform.switch2.$gameId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -206,6 +227,16 @@ const LocaleLuckyGrandSlamRoute = LocaleLuckyGrandSlamRouteImport.update({
   path: '/lucky-grand-slam',
   getParentRoute: () => LocaleRoute,
 } as any)
+const LocaleMahjongRoute = LocaleMahjongRouteImport.update({
+  id: '/mahjong',
+  path: '/mahjong',
+  getParentRoute: () => LocaleRoute,
+} as any)
+const LocaleMultiplayerRoute = LocaleMultiplayerRouteImport.update({
+  id: '/multiplayer',
+  path: '/multiplayer',
+  getParentRoute: () => LocaleRoute,
+} as any)
 const LocaleOriginalGamesRoute = LocaleOriginalGamesRouteImport.update({
   id: '/original-games',
   path: '/original-games',
@@ -214,6 +245,26 @@ const LocaleOriginalGamesRoute = LocaleOriginalGamesRouteImport.update({
 const LocalePlayMyRomRoute = LocalePlayMyRomRouteImport.update({
   id: '/play-my-rom',
   path: '/play-my-rom',
+  getParentRoute: () => LocaleRoute,
+} as any)
+const LocalePokeArenaRoute = LocalePokeArenaRouteImport.update({
+  id: '/poke-arena',
+  path: '/poke-arena',
+  getParentRoute: () => LocaleRoute,
+} as any)
+const LocalePokeTrainersRoute = LocalePokeTrainersRouteImport.update({
+  id: '/poke-trainers',
+  path: '/poke-trainers',
+  getParentRoute: () => LocaleRoute,
+} as any)
+const LocalePokemonRoute = LocalePokemonRouteImport.update({
+  id: '/pokemon',
+  path: '/pokemon',
+  getParentRoute: () => LocaleRoute,
+} as any)
+const LocalePokerKingRoute = LocalePokerKingRouteImport.update({
+  id: '/poker-king',
+  path: '/poker-king',
   getParentRoute: () => LocaleRoute,
 } as any)
 const LocalePrivacyPolicyRoute = LocalePrivacyPolicyRouteImport.update({
@@ -256,12 +307,43 @@ const LocaleWishlistRoute = LocaleWishlistRouteImport.update({
   path: '/wishlist',
   getParentRoute: () => LocaleRoute,
 } as any)
+const ApiAiCompanionRoute = ApiAiCompanionRouteImport.update({
+  id: '/api/ai-companion',
+  path: '/api/ai-companion',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiCompanionTranscribeRoute =
+  ApiAiCompanionTranscribeRouteImport.update({
+    id: '/api/ai-companion-transcribe',
+    path: '/api/ai-companion-transcribe',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiAiCompanionVoiceRoute = ApiAiCompanionVoiceRouteImport.update({
+  id: '/api/ai-companion-voice',
+  path: '/api/ai-companion-voice',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiArcadeRomRoute = ApiArcadeRomRouteImport.update({
+  id: '/api/arcade-rom',
+  path: '/api/arcade-rom',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCoinChallengeCommunityRoute =
   ApiCoinChallengeCommunityRouteImport.update({
     id: '/api/coin-challenge-community',
     path: '/api/coin-challenge-community',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiCoinJackpotRoute = ApiCoinJackpotRouteImport.update({
+  id: '/api/coin-jackpot',
+  path: '/api/coin-jackpot',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCoinPlaytimeRankingsRoute = ApiCoinPlaytimeRankingsRouteImport.update({
+  id: '/api/coin-playtime-rankings',
+  path: '/api/coin-playtime-rankings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCoinRankingsRoute = ApiCoinRankingsRouteImport.update({
   id: '/api/coin-rankings',
   path: '/api/coin-rankings',
@@ -302,9 +384,24 @@ const ApiImageRoute = ApiImageRouteImport.update({
   path: '/api/image',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiJzcfRoute = ApiJzcfRouteImport.update({
+  id: '/api/jzcf',
+  path: '/api/jzcf',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiKof97ChallengeRoute = ApiKof97ChallengeRouteImport.update({
+  id: '/api/kof97-challenge',
+  path: '/api/kof97-challenge',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiLibraryCollectionsRoute = ApiLibraryCollectionsRouteImport.update({
   id: '/api/library-collections',
   path: '/api/library-collections',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLocalCoinSettlementRoute = ApiLocalCoinSettlementRouteImport.update({
+  id: '/api/local-coin-settlement',
+  path: '/api/local-coin-settlement',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiLocaleSuggestionRoute = ApiLocaleSuggestionRouteImport.update({
@@ -317,14 +414,39 @@ const ApiMemberRoute = ApiMemberRouteImport.update({
   path: '/api/member',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMsaicheRoute = ApiMsaicheRouteImport.update({
+  id: '/api/msaiche',
+  path: '/api/msaiche',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOwnerSiteStatsRoute = ApiOwnerSiteStatsRouteImport.update({
   id: '/api/owner-site-stats',
   path: '/api/owner-site-stats',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPokeArenaRoute = ApiPokeArenaRouteImport.update({
+  id: '/api/poke-arena',
+  path: '/api/poke-arena',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPokerKingRoute = ApiPokerKingRouteImport.update({
+  id: '/api/poker-king',
+  path: '/api/poker-king',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPspLikesRoute = ApiPspLikesRouteImport.update({
   id: '/api/psp-likes',
   path: '/api/psp-likes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiRaidenRoute = ApiRaidenRouteImport.update({
+  id: '/api/raiden',
+  path: '/api/raiden',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSdmg641Route = ApiSdmg641RouteImport.update({
+  id: '/api/sdmg641',
+  path: '/api/sdmg641',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiShareImageRoute = ApiShareImageRouteImport.update({
@@ -411,6 +533,12 @@ const LocalePlatformSwitchGameIdRoute =
     path: '/platform/switch/$gameId',
     getParentRoute: () => LocaleRoute,
   } as any)
+const LocalePlatformSwitch2GameIdRoute =
+  LocalePlatformSwitch2GameIdRouteImport.update({
+    id: '/platform/switch2/$gameId',
+    path: '/platform/switch2/$gameId',
+    getParentRoute: () => LocaleRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -438,8 +566,14 @@ export interface FileRoutesByFullPath {
   '/$locale/lakeside-fishing': typeof LocaleLakesideFishingRoute
   '/$locale/live': typeof LocaleLiveRoute
   '/$locale/lucky-grand-slam': typeof LocaleLuckyGrandSlamRoute
+  '/$locale/mahjong': typeof LocaleMahjongRoute
+  '/$locale/multiplayer': typeof LocaleMultiplayerRoute
   '/$locale/original-games': typeof LocaleOriginalGamesRoute
   '/$locale/play-my-rom': typeof LocalePlayMyRomRoute
+  '/$locale/poke-arena': typeof LocalePokeArenaRoute
+  '/$locale/poke-trainers': typeof LocalePokeTrainersRoute
+  '/$locale/pokemon': typeof LocalePokemonRoute
+  '/$locale/poker-king': typeof LocalePokerKingRoute
   '/$locale/privacy-policy': typeof LocalePrivacyPolicyRoute
   '/$locale/random': typeof LocaleRandomRoute
   '/$locale/red-blue-arena': typeof LocaleRedBlueArenaRoute
@@ -448,7 +582,13 @@ export interface FileRoutesByFullPath {
   '/$locale/theme-mode': typeof LocaleThemeModeRoute
   '/$locale/wanted': typeof LocaleWantedRoute
   '/$locale/wishlist': typeof LocaleWishlistRoute
+  '/api/ai-companion': typeof ApiAiCompanionRoute
+  '/api/ai-companion-transcribe': typeof ApiAiCompanionTranscribeRoute
+  '/api/ai-companion-voice': typeof ApiAiCompanionVoiceRoute
+  '/api/arcade-rom': typeof ApiArcadeRomRoute
   '/api/coin-challenge-community': typeof ApiCoinChallengeCommunityRoute
+  '/api/coin-jackpot': typeof ApiCoinJackpotRoute
+  '/api/coin-playtime-rankings': typeof ApiCoinPlaytimeRankingsRoute
   '/api/coin-rankings': typeof ApiCoinRankingsRoute
   '/api/fc-cartridges': typeof ApiFcCartridgesRoute
   '/api/fc-save': typeof ApiFcSaveRoute
@@ -457,11 +597,19 @@ export interface FileRoutesByFullPath {
   '/api/gb-cartridges': typeof ApiGbCartridgesRoute
   '/api/home-share-reward': typeof ApiHomeShareRewardRoute
   '/api/image': typeof ApiImageRoute
+  '/api/jzcf': typeof ApiJzcfRoute
+  '/api/kof97-challenge': typeof ApiKof97ChallengeRoute
   '/api/library-collections': typeof ApiLibraryCollectionsRoute
+  '/api/local-coin-settlement': typeof ApiLocalCoinSettlementRoute
   '/api/locale-suggestion': typeof ApiLocaleSuggestionRoute
   '/api/member': typeof ApiMemberRoute
+  '/api/msaiche': typeof ApiMsaicheRoute
   '/api/owner-site-stats': typeof ApiOwnerSiteStatsRoute
+  '/api/poke-arena': typeof ApiPokeArenaRoute
+  '/api/poker-king': typeof ApiPokerKingRoute
   '/api/psp-likes': typeof ApiPspLikesRoute
+  '/api/raiden': typeof ApiRaidenRoute
+  '/api/sdmg641': typeof ApiSdmg641Route
   '/api/share-image': typeof ApiShareImageRoute
   '/api/wanted': typeof ApiWantedRoute
   '/games/$gameId': typeof GamesGameIdRouteWithChildren
@@ -479,6 +627,7 @@ export interface FileRoutesByFullPath {
   '/$locale/games/$gameId/play': typeof LocaleGamesGameIdPlayRoute
   '/$locale/platform/psp/$gameId': typeof LocalePlatformPspGameIdRoute
   '/$locale/platform/switch/$gameId': typeof LocalePlatformSwitchGameIdRoute
+  '/$locale/platform/switch2/$gameId': typeof LocalePlatformSwitch2GameIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -505,8 +654,14 @@ export interface FileRoutesByTo {
   '/$locale/lakeside-fishing': typeof LocaleLakesideFishingRoute
   '/$locale/live': typeof LocaleLiveRoute
   '/$locale/lucky-grand-slam': typeof LocaleLuckyGrandSlamRoute
+  '/$locale/mahjong': typeof LocaleMahjongRoute
+  '/$locale/multiplayer': typeof LocaleMultiplayerRoute
   '/$locale/original-games': typeof LocaleOriginalGamesRoute
   '/$locale/play-my-rom': typeof LocalePlayMyRomRoute
+  '/$locale/poke-arena': typeof LocalePokeArenaRoute
+  '/$locale/poke-trainers': typeof LocalePokeTrainersRoute
+  '/$locale/pokemon': typeof LocalePokemonRoute
+  '/$locale/poker-king': typeof LocalePokerKingRoute
   '/$locale/privacy-policy': typeof LocalePrivacyPolicyRoute
   '/$locale/random': typeof LocaleRandomRoute
   '/$locale/red-blue-arena': typeof LocaleRedBlueArenaRoute
@@ -515,7 +670,13 @@ export interface FileRoutesByTo {
   '/$locale/theme-mode': typeof LocaleThemeModeRoute
   '/$locale/wanted': typeof LocaleWantedRoute
   '/$locale/wishlist': typeof LocaleWishlistRoute
+  '/api/ai-companion': typeof ApiAiCompanionRoute
+  '/api/ai-companion-transcribe': typeof ApiAiCompanionTranscribeRoute
+  '/api/ai-companion-voice': typeof ApiAiCompanionVoiceRoute
+  '/api/arcade-rom': typeof ApiArcadeRomRoute
   '/api/coin-challenge-community': typeof ApiCoinChallengeCommunityRoute
+  '/api/coin-jackpot': typeof ApiCoinJackpotRoute
+  '/api/coin-playtime-rankings': typeof ApiCoinPlaytimeRankingsRoute
   '/api/coin-rankings': typeof ApiCoinRankingsRoute
   '/api/fc-cartridges': typeof ApiFcCartridgesRoute
   '/api/fc-save': typeof ApiFcSaveRoute
@@ -524,11 +685,19 @@ export interface FileRoutesByTo {
   '/api/gb-cartridges': typeof ApiGbCartridgesRoute
   '/api/home-share-reward': typeof ApiHomeShareRewardRoute
   '/api/image': typeof ApiImageRoute
+  '/api/jzcf': typeof ApiJzcfRoute
+  '/api/kof97-challenge': typeof ApiKof97ChallengeRoute
   '/api/library-collections': typeof ApiLibraryCollectionsRoute
+  '/api/local-coin-settlement': typeof ApiLocalCoinSettlementRoute
   '/api/locale-suggestion': typeof ApiLocaleSuggestionRoute
   '/api/member': typeof ApiMemberRoute
+  '/api/msaiche': typeof ApiMsaicheRoute
   '/api/owner-site-stats': typeof ApiOwnerSiteStatsRoute
+  '/api/poke-arena': typeof ApiPokeArenaRoute
+  '/api/poker-king': typeof ApiPokerKingRoute
   '/api/psp-likes': typeof ApiPspLikesRoute
+  '/api/raiden': typeof ApiRaidenRoute
+  '/api/sdmg641': typeof ApiSdmg641Route
   '/api/share-image': typeof ApiShareImageRoute
   '/api/wanted': typeof ApiWantedRoute
   '/games/$gameId': typeof GamesGameIdRouteWithChildren
@@ -546,6 +715,7 @@ export interface FileRoutesByTo {
   '/$locale/games/$gameId/play': typeof LocaleGamesGameIdPlayRoute
   '/$locale/platform/psp/$gameId': typeof LocalePlatformPspGameIdRoute
   '/$locale/platform/switch/$gameId': typeof LocalePlatformSwitchGameIdRoute
+  '/$locale/platform/switch2/$gameId': typeof LocalePlatformSwitch2GameIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -574,8 +744,14 @@ export interface FileRoutesById {
   '/$locale/lakeside-fishing': typeof LocaleLakesideFishingRoute
   '/$locale/live': typeof LocaleLiveRoute
   '/$locale/lucky-grand-slam': typeof LocaleLuckyGrandSlamRoute
+  '/$locale/mahjong': typeof LocaleMahjongRoute
+  '/$locale/multiplayer': typeof LocaleMultiplayerRoute
   '/$locale/original-games': typeof LocaleOriginalGamesRoute
   '/$locale/play-my-rom': typeof LocalePlayMyRomRoute
+  '/$locale/poke-arena': typeof LocalePokeArenaRoute
+  '/$locale/poke-trainers': typeof LocalePokeTrainersRoute
+  '/$locale/pokemon': typeof LocalePokemonRoute
+  '/$locale/poker-king': typeof LocalePokerKingRoute
   '/$locale/privacy-policy': typeof LocalePrivacyPolicyRoute
   '/$locale/random': typeof LocaleRandomRoute
   '/$locale/red-blue-arena': typeof LocaleRedBlueArenaRoute
@@ -584,7 +760,13 @@ export interface FileRoutesById {
   '/$locale/theme-mode': typeof LocaleThemeModeRoute
   '/$locale/wanted': typeof LocaleWantedRoute
   '/$locale/wishlist': typeof LocaleWishlistRoute
+  '/api/ai-companion': typeof ApiAiCompanionRoute
+  '/api/ai-companion-transcribe': typeof ApiAiCompanionTranscribeRoute
+  '/api/ai-companion-voice': typeof ApiAiCompanionVoiceRoute
+  '/api/arcade-rom': typeof ApiArcadeRomRoute
   '/api/coin-challenge-community': typeof ApiCoinChallengeCommunityRoute
+  '/api/coin-jackpot': typeof ApiCoinJackpotRoute
+  '/api/coin-playtime-rankings': typeof ApiCoinPlaytimeRankingsRoute
   '/api/coin-rankings': typeof ApiCoinRankingsRoute
   '/api/fc-cartridges': typeof ApiFcCartridgesRoute
   '/api/fc-save': typeof ApiFcSaveRoute
@@ -593,11 +775,19 @@ export interface FileRoutesById {
   '/api/gb-cartridges': typeof ApiGbCartridgesRoute
   '/api/home-share-reward': typeof ApiHomeShareRewardRoute
   '/api/image': typeof ApiImageRoute
+  '/api/jzcf': typeof ApiJzcfRoute
+  '/api/kof97-challenge': typeof ApiKof97ChallengeRoute
   '/api/library-collections': typeof ApiLibraryCollectionsRoute
+  '/api/local-coin-settlement': typeof ApiLocalCoinSettlementRoute
   '/api/locale-suggestion': typeof ApiLocaleSuggestionRoute
   '/api/member': typeof ApiMemberRoute
+  '/api/msaiche': typeof ApiMsaicheRoute
   '/api/owner-site-stats': typeof ApiOwnerSiteStatsRoute
+  '/api/poke-arena': typeof ApiPokeArenaRoute
+  '/api/poker-king': typeof ApiPokerKingRoute
   '/api/psp-likes': typeof ApiPspLikesRoute
+  '/api/raiden': typeof ApiRaidenRoute
+  '/api/sdmg641': typeof ApiSdmg641Route
   '/api/share-image': typeof ApiShareImageRoute
   '/api/wanted': typeof ApiWantedRoute
   '/games/$gameId': typeof GamesGameIdRouteWithChildren
@@ -615,6 +805,7 @@ export interface FileRoutesById {
   '/$locale/games/$gameId/play': typeof LocaleGamesGameIdPlayRoute
   '/$locale/platform/psp/$gameId': typeof LocalePlatformPspGameIdRoute
   '/$locale/platform/switch/$gameId': typeof LocalePlatformSwitchGameIdRoute
+  '/$locale/platform/switch2/$gameId': typeof LocalePlatformSwitch2GameIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -644,8 +835,14 @@ export interface FileRouteTypes {
     | '/$locale/lakeside-fishing'
     | '/$locale/live'
     | '/$locale/lucky-grand-slam'
+    | '/$locale/mahjong'
+    | '/$locale/multiplayer'
     | '/$locale/original-games'
     | '/$locale/play-my-rom'
+    | '/$locale/poke-arena'
+    | '/$locale/poke-trainers'
+    | '/$locale/pokemon'
+    | '/$locale/poker-king'
     | '/$locale/privacy-policy'
     | '/$locale/random'
     | '/$locale/red-blue-arena'
@@ -654,7 +851,13 @@ export interface FileRouteTypes {
     | '/$locale/theme-mode'
     | '/$locale/wanted'
     | '/$locale/wishlist'
+    | '/api/ai-companion'
+    | '/api/ai-companion-transcribe'
+    | '/api/ai-companion-voice'
+    | '/api/arcade-rom'
     | '/api/coin-challenge-community'
+    | '/api/coin-jackpot'
+    | '/api/coin-playtime-rankings'
     | '/api/coin-rankings'
     | '/api/fc-cartridges'
     | '/api/fc-save'
@@ -663,11 +866,19 @@ export interface FileRouteTypes {
     | '/api/gb-cartridges'
     | '/api/home-share-reward'
     | '/api/image'
+    | '/api/jzcf'
+    | '/api/kof97-challenge'
     | '/api/library-collections'
+    | '/api/local-coin-settlement'
     | '/api/locale-suggestion'
     | '/api/member'
+    | '/api/msaiche'
     | '/api/owner-site-stats'
+    | '/api/poke-arena'
+    | '/api/poker-king'
     | '/api/psp-likes'
+    | '/api/raiden'
+    | '/api/sdmg641'
     | '/api/share-image'
     | '/api/wanted'
     | '/games/$gameId'
@@ -685,6 +896,7 @@ export interface FileRouteTypes {
     | '/$locale/games/$gameId/play'
     | '/$locale/platform/psp/$gameId'
     | '/$locale/platform/switch/$gameId'
+    | '/$locale/platform/switch2/$gameId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -711,8 +923,14 @@ export interface FileRouteTypes {
     | '/$locale/lakeside-fishing'
     | '/$locale/live'
     | '/$locale/lucky-grand-slam'
+    | '/$locale/mahjong'
+    | '/$locale/multiplayer'
     | '/$locale/original-games'
     | '/$locale/play-my-rom'
+    | '/$locale/poke-arena'
+    | '/$locale/poke-trainers'
+    | '/$locale/pokemon'
+    | '/$locale/poker-king'
     | '/$locale/privacy-policy'
     | '/$locale/random'
     | '/$locale/red-blue-arena'
@@ -721,7 +939,13 @@ export interface FileRouteTypes {
     | '/$locale/theme-mode'
     | '/$locale/wanted'
     | '/$locale/wishlist'
+    | '/api/ai-companion'
+    | '/api/ai-companion-transcribe'
+    | '/api/ai-companion-voice'
+    | '/api/arcade-rom'
     | '/api/coin-challenge-community'
+    | '/api/coin-jackpot'
+    | '/api/coin-playtime-rankings'
     | '/api/coin-rankings'
     | '/api/fc-cartridges'
     | '/api/fc-save'
@@ -730,11 +954,19 @@ export interface FileRouteTypes {
     | '/api/gb-cartridges'
     | '/api/home-share-reward'
     | '/api/image'
+    | '/api/jzcf'
+    | '/api/kof97-challenge'
     | '/api/library-collections'
+    | '/api/local-coin-settlement'
     | '/api/locale-suggestion'
     | '/api/member'
+    | '/api/msaiche'
     | '/api/owner-site-stats'
+    | '/api/poke-arena'
+    | '/api/poker-king'
     | '/api/psp-likes'
+    | '/api/raiden'
+    | '/api/sdmg641'
     | '/api/share-image'
     | '/api/wanted'
     | '/games/$gameId'
@@ -752,6 +984,7 @@ export interface FileRouteTypes {
     | '/$locale/games/$gameId/play'
     | '/$locale/platform/psp/$gameId'
     | '/$locale/platform/switch/$gameId'
+    | '/$locale/platform/switch2/$gameId'
   id:
     | '__root__'
     | '/'
@@ -779,8 +1012,14 @@ export interface FileRouteTypes {
     | '/$locale/lakeside-fishing'
     | '/$locale/live'
     | '/$locale/lucky-grand-slam'
+    | '/$locale/mahjong'
+    | '/$locale/multiplayer'
     | '/$locale/original-games'
     | '/$locale/play-my-rom'
+    | '/$locale/poke-arena'
+    | '/$locale/poke-trainers'
+    | '/$locale/pokemon'
+    | '/$locale/poker-king'
     | '/$locale/privacy-policy'
     | '/$locale/random'
     | '/$locale/red-blue-arena'
@@ -789,7 +1028,13 @@ export interface FileRouteTypes {
     | '/$locale/theme-mode'
     | '/$locale/wanted'
     | '/$locale/wishlist'
+    | '/api/ai-companion'
+    | '/api/ai-companion-transcribe'
+    | '/api/ai-companion-voice'
+    | '/api/arcade-rom'
     | '/api/coin-challenge-community'
+    | '/api/coin-jackpot'
+    | '/api/coin-playtime-rankings'
     | '/api/coin-rankings'
     | '/api/fc-cartridges'
     | '/api/fc-save'
@@ -798,11 +1043,19 @@ export interface FileRouteTypes {
     | '/api/gb-cartridges'
     | '/api/home-share-reward'
     | '/api/image'
+    | '/api/jzcf'
+    | '/api/kof97-challenge'
     | '/api/library-collections'
+    | '/api/local-coin-settlement'
     | '/api/locale-suggestion'
     | '/api/member'
+    | '/api/msaiche'
     | '/api/owner-site-stats'
+    | '/api/poke-arena'
+    | '/api/poker-king'
     | '/api/psp-likes'
+    | '/api/raiden'
+    | '/api/sdmg641'
     | '/api/share-image'
     | '/api/wanted'
     | '/games/$gameId'
@@ -820,6 +1073,7 @@ export interface FileRouteTypes {
     | '/$locale/games/$gameId/play'
     | '/$locale/platform/psp/$gameId'
     | '/$locale/platform/switch/$gameId'
+    | '/$locale/platform/switch2/$gameId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -837,7 +1091,13 @@ export interface RootRouteChildren {
   SitemapPagesDotxmlRoute: typeof SitemapPagesDotxmlRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   XRoute: typeof XRoute
+  ApiAiCompanionRoute: typeof ApiAiCompanionRoute
+  ApiAiCompanionTranscribeRoute: typeof ApiAiCompanionTranscribeRoute
+  ApiAiCompanionVoiceRoute: typeof ApiAiCompanionVoiceRoute
+  ApiArcadeRomRoute: typeof ApiArcadeRomRoute
   ApiCoinChallengeCommunityRoute: typeof ApiCoinChallengeCommunityRoute
+  ApiCoinJackpotRoute: typeof ApiCoinJackpotRoute
+  ApiCoinPlaytimeRankingsRoute: typeof ApiCoinPlaytimeRankingsRoute
   ApiCoinRankingsRoute: typeof ApiCoinRankingsRoute
   ApiFcCartridgesRoute: typeof ApiFcCartridgesRoute
   ApiFcSaveRoute: typeof ApiFcSaveRoute
@@ -846,11 +1106,19 @@ export interface RootRouteChildren {
   ApiGbCartridgesRoute: typeof ApiGbCartridgesRoute
   ApiHomeShareRewardRoute: typeof ApiHomeShareRewardRoute
   ApiImageRoute: typeof ApiImageRoute
+  ApiJzcfRoute: typeof ApiJzcfRoute
+  ApiKof97ChallengeRoute: typeof ApiKof97ChallengeRoute
   ApiLibraryCollectionsRoute: typeof ApiLibraryCollectionsRoute
+  ApiLocalCoinSettlementRoute: typeof ApiLocalCoinSettlementRoute
   ApiLocaleSuggestionRoute: typeof ApiLocaleSuggestionRoute
   ApiMemberRoute: typeof ApiMemberRoute
+  ApiMsaicheRoute: typeof ApiMsaicheRoute
   ApiOwnerSiteStatsRoute: typeof ApiOwnerSiteStatsRoute
+  ApiPokeArenaRoute: typeof ApiPokeArenaRoute
+  ApiPokerKingRoute: typeof ApiPokerKingRoute
   ApiPspLikesRoute: typeof ApiPspLikesRoute
+  ApiRaidenRoute: typeof ApiRaidenRoute
+  ApiSdmg641Route: typeof ApiSdmg641Route
   ApiShareImageRoute: typeof ApiShareImageRoute
   ApiWantedRoute: typeof ApiWantedRoute
   GamesGameIdRoute: typeof GamesGameIdRouteWithChildren
@@ -1042,6 +1310,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocaleLuckyGrandSlamRouteImport
       parentRoute: typeof LocaleRoute
     }
+    '/$locale/mahjong': {
+      id: '/$locale/mahjong'
+      path: '/mahjong'
+      fullPath: '/$locale/mahjong'
+      preLoaderRoute: typeof LocaleMahjongRouteImport
+      parentRoute: typeof LocaleRoute
+    }
+    '/$locale/multiplayer': {
+      id: '/$locale/multiplayer'
+      path: '/multiplayer'
+      fullPath: '/$locale/multiplayer'
+      preLoaderRoute: typeof LocaleMultiplayerRouteImport
+      parentRoute: typeof LocaleRoute
+    }
     '/$locale/original-games': {
       id: '/$locale/original-games'
       path: '/original-games'
@@ -1054,6 +1336,34 @@ declare module '@tanstack/react-router' {
       path: '/play-my-rom'
       fullPath: '/$locale/play-my-rom'
       preLoaderRoute: typeof LocalePlayMyRomRouteImport
+      parentRoute: typeof LocaleRoute
+    }
+    '/$locale/poke-arena': {
+      id: '/$locale/poke-arena'
+      path: '/poke-arena'
+      fullPath: '/$locale/poke-arena'
+      preLoaderRoute: typeof LocalePokeArenaRouteImport
+      parentRoute: typeof LocaleRoute
+    }
+    '/$locale/poke-trainers': {
+      id: '/$locale/poke-trainers'
+      path: '/poke-trainers'
+      fullPath: '/$locale/poke-trainers'
+      preLoaderRoute: typeof LocalePokeTrainersRouteImport
+      parentRoute: typeof LocaleRoute
+    }
+    '/$locale/pokemon': {
+      id: '/$locale/pokemon'
+      path: '/pokemon'
+      fullPath: '/$locale/pokemon'
+      preLoaderRoute: typeof LocalePokemonRouteImport
+      parentRoute: typeof LocaleRoute
+    }
+    '/$locale/poker-king': {
+      id: '/$locale/poker-king'
+      path: '/poker-king'
+      fullPath: '/$locale/poker-king'
+      preLoaderRoute: typeof LocalePokerKingRouteImport
       parentRoute: typeof LocaleRoute
     }
     '/$locale/privacy-policy': {
@@ -1112,11 +1422,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocaleWishlistRouteImport
       parentRoute: typeof LocaleRoute
     }
+    '/api/ai-companion': {
+      id: '/api/ai-companion'
+      path: '/api/ai-companion'
+      fullPath: '/api/ai-companion'
+      preLoaderRoute: typeof ApiAiCompanionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai-companion-transcribe': {
+      id: '/api/ai-companion-transcribe'
+      path: '/api/ai-companion-transcribe'
+      fullPath: '/api/ai-companion-transcribe'
+      preLoaderRoute: typeof ApiAiCompanionTranscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai-companion-voice': {
+      id: '/api/ai-companion-voice'
+      path: '/api/ai-companion-voice'
+      fullPath: '/api/ai-companion-voice'
+      preLoaderRoute: typeof ApiAiCompanionVoiceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/arcade-rom': {
+      id: '/api/arcade-rom'
+      path: '/api/arcade-rom'
+      fullPath: '/api/arcade-rom'
+      preLoaderRoute: typeof ApiArcadeRomRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/coin-challenge-community': {
       id: '/api/coin-challenge-community'
       path: '/api/coin-challenge-community'
       fullPath: '/api/coin-challenge-community'
       preLoaderRoute: typeof ApiCoinChallengeCommunityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/coin-jackpot': {
+      id: '/api/coin-jackpot'
+      path: '/api/coin-jackpot'
+      fullPath: '/api/coin-jackpot'
+      preLoaderRoute: typeof ApiCoinJackpotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/coin-playtime-rankings': {
+      id: '/api/coin-playtime-rankings'
+      path: '/api/coin-playtime-rankings'
+      fullPath: '/api/coin-playtime-rankings'
+      preLoaderRoute: typeof ApiCoinPlaytimeRankingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/coin-rankings': {
@@ -1175,11 +1527,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiImageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/jzcf': {
+      id: '/api/jzcf'
+      path: '/api/jzcf'
+      fullPath: '/api/jzcf'
+      preLoaderRoute: typeof ApiJzcfRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/kof97-challenge': {
+      id: '/api/kof97-challenge'
+      path: '/api/kof97-challenge'
+      fullPath: '/api/kof97-challenge'
+      preLoaderRoute: typeof ApiKof97ChallengeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/library-collections': {
       id: '/api/library-collections'
       path: '/api/library-collections'
       fullPath: '/api/library-collections'
       preLoaderRoute: typeof ApiLibraryCollectionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/local-coin-settlement': {
+      id: '/api/local-coin-settlement'
+      path: '/api/local-coin-settlement'
+      fullPath: '/api/local-coin-settlement'
+      preLoaderRoute: typeof ApiLocalCoinSettlementRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/locale-suggestion': {
@@ -1196,6 +1569,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMemberRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/msaiche': {
+      id: '/api/msaiche'
+      path: '/api/msaiche'
+      fullPath: '/api/msaiche'
+      preLoaderRoute: typeof ApiMsaicheRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/owner-site-stats': {
       id: '/api/owner-site-stats'
       path: '/api/owner-site-stats'
@@ -1203,11 +1583,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOwnerSiteStatsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/poke-arena': {
+      id: '/api/poke-arena'
+      path: '/api/poke-arena'
+      fullPath: '/api/poke-arena'
+      preLoaderRoute: typeof ApiPokeArenaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/poker-king': {
+      id: '/api/poker-king'
+      path: '/api/poker-king'
+      fullPath: '/api/poker-king'
+      preLoaderRoute: typeof ApiPokerKingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/psp-likes': {
       id: '/api/psp-likes'
       path: '/api/psp-likes'
       fullPath: '/api/psp-likes'
       preLoaderRoute: typeof ApiPspLikesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/raiden': {
+      id: '/api/raiden'
+      path: '/api/raiden'
+      fullPath: '/api/raiden'
+      preLoaderRoute: typeof ApiRaidenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/sdmg641': {
+      id: '/api/sdmg641'
+      path: '/api/sdmg641'
+      fullPath: '/api/sdmg641'
+      preLoaderRoute: typeof ApiSdmg641RouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/share-image': {
@@ -1322,6 +1730,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocalePlatformSwitchGameIdRouteImport
       parentRoute: typeof LocaleRoute
     }
+    '/$locale/platform/switch2/$gameId': {
+      id: '/$locale/platform/switch2/$gameId'
+      path: '/platform/switch2/$gameId'
+      fullPath: '/$locale/platform/switch2/$gameId'
+      preLoaderRoute: typeof LocalePlatformSwitch2GameIdRouteImport
+      parentRoute: typeof LocaleRoute
+    }
   }
 }
 
@@ -1360,8 +1775,14 @@ interface LocaleRouteChildren {
   LocaleLakesideFishingRoute: typeof LocaleLakesideFishingRoute
   LocaleLiveRoute: typeof LocaleLiveRoute
   LocaleLuckyGrandSlamRoute: typeof LocaleLuckyGrandSlamRoute
+  LocaleMahjongRoute: typeof LocaleMahjongRoute
+  LocaleMultiplayerRoute: typeof LocaleMultiplayerRoute
   LocaleOriginalGamesRoute: typeof LocaleOriginalGamesRoute
   LocalePlayMyRomRoute: typeof LocalePlayMyRomRoute
+  LocalePokeArenaRoute: typeof LocalePokeArenaRoute
+  LocalePokeTrainersRoute: typeof LocalePokeTrainersRoute
+  LocalePokemonRoute: typeof LocalePokemonRoute
+  LocalePokerKingRoute: typeof LocalePokerKingRoute
   LocalePrivacyPolicyRoute: typeof LocalePrivacyPolicyRoute
   LocaleRandomRoute: typeof LocaleRandomRoute
   LocaleRedBlueArenaRoute: typeof LocaleRedBlueArenaRoute
@@ -1379,6 +1800,7 @@ interface LocaleRouteChildren {
   LocaleDealsSteamSteamAppIdRoute: typeof LocaleDealsSteamSteamAppIdRoute
   LocalePlatformPspGameIdRoute: typeof LocalePlatformPspGameIdRoute
   LocalePlatformSwitchGameIdRoute: typeof LocalePlatformSwitchGameIdRoute
+  LocalePlatformSwitch2GameIdRoute: typeof LocalePlatformSwitch2GameIdRoute
 }
 
 const LocaleRouteChildren: LocaleRouteChildren = {
@@ -1393,8 +1815,14 @@ const LocaleRouteChildren: LocaleRouteChildren = {
   LocaleLakesideFishingRoute: LocaleLakesideFishingRoute,
   LocaleLiveRoute: LocaleLiveRoute,
   LocaleLuckyGrandSlamRoute: LocaleLuckyGrandSlamRoute,
+  LocaleMahjongRoute: LocaleMahjongRoute,
+  LocaleMultiplayerRoute: LocaleMultiplayerRoute,
   LocaleOriginalGamesRoute: LocaleOriginalGamesRoute,
   LocalePlayMyRomRoute: LocalePlayMyRomRoute,
+  LocalePokeArenaRoute: LocalePokeArenaRoute,
+  LocalePokeTrainersRoute: LocalePokeTrainersRoute,
+  LocalePokemonRoute: LocalePokemonRoute,
+  LocalePokerKingRoute: LocalePokerKingRoute,
   LocalePrivacyPolicyRoute: LocalePrivacyPolicyRoute,
   LocaleRandomRoute: LocaleRandomRoute,
   LocaleRedBlueArenaRoute: LocaleRedBlueArenaRoute,
@@ -1412,6 +1840,7 @@ const LocaleRouteChildren: LocaleRouteChildren = {
   LocaleDealsSteamSteamAppIdRoute: LocaleDealsSteamSteamAppIdRoute,
   LocalePlatformPspGameIdRoute: LocalePlatformPspGameIdRoute,
   LocalePlatformSwitchGameIdRoute: LocalePlatformSwitchGameIdRoute,
+  LocalePlatformSwitch2GameIdRoute: LocalePlatformSwitch2GameIdRoute,
 }
 
 const LocaleRouteWithChildren =
@@ -1444,7 +1873,13 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapPagesDotxmlRoute: SitemapPagesDotxmlRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   XRoute: XRoute,
+  ApiAiCompanionRoute: ApiAiCompanionRoute,
+  ApiAiCompanionTranscribeRoute: ApiAiCompanionTranscribeRoute,
+  ApiAiCompanionVoiceRoute: ApiAiCompanionVoiceRoute,
+  ApiArcadeRomRoute: ApiArcadeRomRoute,
   ApiCoinChallengeCommunityRoute: ApiCoinChallengeCommunityRoute,
+  ApiCoinJackpotRoute: ApiCoinJackpotRoute,
+  ApiCoinPlaytimeRankingsRoute: ApiCoinPlaytimeRankingsRoute,
   ApiCoinRankingsRoute: ApiCoinRankingsRoute,
   ApiFcCartridgesRoute: ApiFcCartridgesRoute,
   ApiFcSaveRoute: ApiFcSaveRoute,
@@ -1453,11 +1888,19 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGbCartridgesRoute: ApiGbCartridgesRoute,
   ApiHomeShareRewardRoute: ApiHomeShareRewardRoute,
   ApiImageRoute: ApiImageRoute,
+  ApiJzcfRoute: ApiJzcfRoute,
+  ApiKof97ChallengeRoute: ApiKof97ChallengeRoute,
   ApiLibraryCollectionsRoute: ApiLibraryCollectionsRoute,
+  ApiLocalCoinSettlementRoute: ApiLocalCoinSettlementRoute,
   ApiLocaleSuggestionRoute: ApiLocaleSuggestionRoute,
   ApiMemberRoute: ApiMemberRoute,
+  ApiMsaicheRoute: ApiMsaicheRoute,
   ApiOwnerSiteStatsRoute: ApiOwnerSiteStatsRoute,
+  ApiPokeArenaRoute: ApiPokeArenaRoute,
+  ApiPokerKingRoute: ApiPokerKingRoute,
   ApiPspLikesRoute: ApiPspLikesRoute,
+  ApiRaidenRoute: ApiRaidenRoute,
+  ApiSdmg641Route: ApiSdmg641Route,
   ApiShareImageRoute: ApiShareImageRoute,
   ApiWantedRoute: ApiWantedRoute,
   GamesGameIdRoute: GamesGameIdRouteWithChildren,

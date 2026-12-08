@@ -146,6 +146,8 @@
     canvas.addEventListener('pointerup', onPointerEnd, { passive: false });
     canvas.addEventListener('pointercancel', onPointerEnd, { passive: false });
     canvas.addEventListener('lostpointercapture', onPointerEnd, { passive: false });
+    window.addEventListener('pointerup', onPointerEnd, { passive: false, capture: true });
+    window.addEventListener('pointercancel', onPointerEnd, { passive: false, capture: true });
     document.addEventListener('keydown', function (event) { onKey(event, true); });
     document.addEventListener('keyup', function (event) { onKey(event, false); });
     window.addEventListener('blur', releaseAll);

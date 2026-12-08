@@ -2,11 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 
 import type { Locale } from '#/lib/ggemu'
+import { getMemberLevel } from '#/lib/member-level'
+import { flushPokerExitReturns } from '#/lib/poker-exit-recovery'
+import { flushMsaicheReturn } from '#/lib/msaiche-recovery'
+import { flushJzcfReturn } from '#/lib/jzcf-recovery'
+import { MEMBER_SESSION_EVENT } from '#/lib/member-client'
 import {
   addCoinBalance,
   COIN_BALANCE_EVENT,
   COIN_BALANCE_STORAGE_KEY,
-  getCoinRank,
   readCoinBalance,
 } from '#/lib/coin-wallet'
 
@@ -33,7 +37,7 @@ type CollectedCoinFlight = {
   travelY: number
 }
 
-export function useHomeCoinRewards(rewardMultiplier = 1) {
+export function useHomeCoinRewards(rewardMultiplier = 1, enabled = true) {
   const [balance, setBalance] = useState(0)
   const [coinPositions, setCoinPositions] = useState<Array<CoinPosition>>([])
   const [rewardFeedback, setRewardFeedback] = useState<CoinRewardFeedback | null>(null)
@@ -42,10 +46,13 @@ export function useHomeCoinRewards(rewardMultiplier = 1) {
   const spawnedInitialCoinRef = useRef(false)
 
   useEffect(() => {
+    if (!enabled) return
+    void flushMsaicheReturn(); void flushPokerExitReturns(); void flushJzcfReturn()
     setBalance(readCoinBalance())
-  }, [])
+  }, [enabled])
 
   useEffect(() => {
+    if (!enabled) return
     function syncCoinBalance(event?: StorageEvent) {
       if (event && event.key !== COIN_BALANCE_STORAGE_KEY) return
 
@@ -71,15 +78,16 @@ export function useHomeCoinRewards(rewardMultiplier = 1) {
       window.removeEventListener(COIN_BALANCE_EVENT, syncLocalCoinBalance)
       document.removeEventListener('visibilitychange', syncVisiblePage)
     }
-  }, [])
+  }, [enabled])
 
   useEffect(() => {
+    if (!enabled) return
     return () => {
       if (rewardTimerRef.current !== null) {
         window.clearTimeout(rewardTimerRef.current)
       }
     }
-  }, [])
+  }, [enabled])
 
   const showRewardFeedback = useCallback((amount: number, prefix: '+' | '×') => {
     if (rewardTimerRef.current !== null) {
@@ -91,9 +99,10 @@ export function useHomeCoinRewards(rewardMultiplier = 1) {
       setRewardFeedback(null)
       rewardTimerRef.current = null
     }, 1_250)
-  }, [])
+  }, [enabled])
 
   useEffect(() => {
+    if (!enabled) return
     if (!spawnedInitialCoinRef.current) {
       spawnedInitialCoinRef.current = true
       setCoinPositions((current) =>
@@ -112,10 +121,10 @@ export function useHomeCoinRewards(rewardMultiplier = 1) {
     }, COIN_INTERVAL_MS)
 
     return () => window.clearInterval(timer)
-  }, [])
+  }, [enabled])
 
   const addCoins = useCallback((amount: number, showFeedback = true, applyMultiplier = true) => {
-    if (!Number.isFinite(amount) || amount <= 0) return
+    if (!enabled || !Number.isFinite(amount) || amount <= 0) return
 
     const multipliedAmount = Math.floor(amount) * (applyMultiplier ? Math.max(1, Math.floor(rewardMultiplier)) : 1)
     const previousBalance = readCoinBalance()
@@ -125,7 +134,7 @@ export function useHomeCoinRewards(rewardMultiplier = 1) {
     if (showFeedback) {
       showRewardFeedback(awarded, '+')
     }
-  }, [rewardMultiplier, showRewardFeedback])
+  }, [enabled, rewardMultiplier, showRewardFeedback])
 
   const collectFloatingCoin = useCallback((coinId: number) => {
     const coinPosition = coinPositions.find((position) => position.id === coinId)
@@ -235,22 +244,19 @@ export function HomeCoinBag({
   )
 }
 
-export function CoinRankBadge({ balance, lang, compact = false }: { balance: number; lang: Locale; compact?: boolean }) {
-  const rank = getCoinRank(balance)
+export function CoinRankBadge({ playtimeMs = 0, lang }: { playtimeMs?: number; lang: Locale }) {
+  const rank = getMemberLevel(playtimeMs)
   const names = getCoinRankNames(lang)
   const levelLabel = lang === 'zh-TW' ? '你的等級' : lang === 'en' ? 'Your rank' : lang === 'ja' ? 'あなたのランク' : '你的等级'
   return (
     <div
-      className="coin-rank-badge flex shrink-0 items-center gap-0.5"
-      title={`${names[rank.id]} · ×${rank.multiplier}`}
+      className="flex shrink-0 items-center gap-1.5"
+      title={`${rank.id === 'newbie' ? (lang === 'en' ? 'Newbie' : '新手') : names[rank.id]} · ×${rank.multiplier}`}
     >
-      <img className={compact ? 'h-10 w-10 object-contain' : 'h-9 w-9 object-contain sm:h-12 sm:w-12'} decoding="async" src={rank.icon} alt="" />
-      <span className="-ml-0.5 flex min-w-0 flex-col leading-tight">
-        <small className={compact ? 'text-[9px] text-white/70' : 'text-[8px] text-white/65 sm:text-[10px]'}>{levelLabel}</small>
-        <span className={`member-rank-cycle relative block overflow-hidden ${compact ? 'h-[14px] min-w-12' : 'h-4 min-w-14 sm:h-5 sm:min-w-16'}`}>
-          <strong className={`member-rank-name absolute inset-0 whitespace-nowrap ${compact ? 'text-[11px]' : 'text-xs sm:text-base'}`}>{names[rank.id]}</strong>
-          <strong className={`member-rank-coins absolute inset-0 whitespace-nowrap text-amber-500 ${compact ? 'text-[10px]' : 'text-[11px] sm:text-sm'}`}>币 {balance}</strong>
-        </span>
+      {rank.id === 'newbie' ? <span className="grid h-9 w-9 place-items-center rounded-full bg-emerald-100 text-lg" aria-hidden="true">🌱</span> : <img className="h-9 w-9 object-contain" decoding="async" src={`/images/ranks/${rank.name}.png`} alt="" />}
+      <span className="flex flex-col leading-tight">
+        <small className="text-xs text-black/60">{levelLabel}</small>
+        <strong className="text-sm text-black">{rank.id === 'newbie' ? (lang === 'en' ? 'Newbie' : '新手') : names[rank.id]}</strong>
       </span>
     </div>
   )
@@ -267,19 +273,23 @@ export function useGlobalCoinBalance() {
   const [balance, setBalance] = useState(0)
 
   useEffect(() => {
-    const syncBalance = () => setBalance(readCoinBalance())
+    const syncBalance = () => { void flushMsaicheReturn(); void flushPokerExitReturns(); void flushJzcfReturn(); setBalance(readCoinBalance()) }
     const syncVisiblePage = () => {
       if (document.visibilityState === 'visible') syncBalance()
     }
 
     syncBalance()
     window.addEventListener('storage', syncBalance)
+    window.addEventListener('pageshow', syncBalance)
     window.addEventListener(COIN_BALANCE_EVENT, syncBalance)
+    window.addEventListener(MEMBER_SESSION_EVENT, syncBalance)
     document.addEventListener('visibilitychange', syncVisiblePage)
 
     return () => {
       window.removeEventListener('storage', syncBalance)
+      window.removeEventListener('pageshow', syncBalance)
       window.removeEventListener(COIN_BALANCE_EVENT, syncBalance)
+      window.removeEventListener(MEMBER_SESSION_EVENT, syncBalance)
       document.removeEventListener('visibilitychange', syncVisiblePage)
     }
   }, [])
@@ -390,8 +400,8 @@ function createRandomCoinPosition(): CoinPosition {
 }
 
 function getCoinCopy(lang: Locale) {
-  if (lang === 'zh-CN') return { bag: '金币袋', collect: '收集金币' }
-  if (lang === 'zh-TW') return { bag: '金幣袋', collect: '收集金幣' }
+  if (lang === 'zh-CN') return { bag: '游戏币袋', collect: '收集游戏币' }
+  if (lang === 'zh-TW') return { bag: '遊戲幣袋', collect: '收集遊戲幣' }
   if (lang === 'ja') return { bag: 'コイン袋', collect: 'コインを集める' }
   return { bag: 'Coin bag', collect: 'Collect coin' }
 }

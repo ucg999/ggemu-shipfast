@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN" data-auto-wallet="false" data-exit-settlement="false" data-manual-wallet="true">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>亡灵大盗</title><link rel="stylesheet" href="/raiden-online/assets/rank-design.css"><link rel="stylesheet" href="/shared/pg-manual-wallet.css?v=manual-funding-2"><script src="/shared/hourly-data.js?v=2"></script><script src="/shared/local-member-wallet.js?v=back-refund-1"></script><script defer src="/shared/member-access.js?v=hourly-exit-1"></script><script defer src="/shared/member-game-gate.js?v=hourly-exit-1"></script><link rel="stylesheet" href="/shared/arcade-interface-lock.css?v=2"><script defer src="/shared/arcade-interface-lock.js?v=2"></script><script src="/shared/browser-only-coins.js?v=compat-140-20261206"></script></head>
+<body>
+<main>
+  <iframe id="screen" title="亡灵大盗游戏画面" allow="autoplay" src="about:blank"></iframe>
+  <p id="notice" role="status" aria-live="polite"></p>
+</main>
+<button id="open-funding" type="button" aria-haspopup="dialog" aria-controls="funding-dialog" title="点击金额选择投币">余币 <b id="funding-amount">0.00</b><span class="funding-add">＋投币</span></button>
+<dialog id="funding-dialog" aria-labelledby="funding-title" aria-describedby="funding-description">
+  <header class="funding-header">
+    <h1 id="funding-title">游戏币</h1>
+    <button id="close-funding" type="button" aria-label="关闭投币面板" autofocus>关闭</button>
+  </header>
+  <p id="funding-description" class="funding-description">自己选数量，点投币后才会投入。</p>
+  <div class="account">
+    <span>浏览游戏币 <b id="browser-coins">0</b></span>
+    <span>账号游戏币 <b id="member-coins">正在登录</b></span>
+    <span>本局已投 <b id="invested-coins">0</b></span>
+    <span class="funding-credit">游戏余币 <b id="credit-coins">0</b></span>
+  </div>
+  <div class="funding-details">
+    <span>本局净得 <b id="earned-coins">0</b></span>
+    <span title="不足1游戏币的零头保留，下次同来源投币自动合并">零头 <b id="fraction-coins">0</b></span>
+  </div>
+  <label class="funding-source" for="coin-source">使用币种
+    <select id="coin-source" aria-label="使用币种"><option value="browser">浏览游戏币</option><option value="member" disabled>会员游戏币</option></select>
+  </label>
+  <div class="funding-deposit">
+    <label for="coin-amount">投币数量
+      <select id="coin-amount" aria-label="投币数量" disabled>
+        <option value="1">×1</option><option value="10">×10</option><option value="100">×100</option><option value="1000">×1000</option>
+      </select>
+    </label>
+    <button id="paid-coin" type="button" disabled>投币</button>
+  </div>
+  <div class="funding-actions">
+    <button id="open-bets" type="button" disabled>投注设置</button>
+    <button id="cashout" type="button" disabled>退币</button>
+    <button id="exit-game" type="button" disabled>退币退出</button>
+    <button id="open-ranks" type="button" style="display:none">排行榜</button>
+  </div>
+  <p id="funding-status" role="status" aria-live="polite"></p>
+  <small class="funding-footnote">18+ · 禁止赌博 · 仅供娱乐</small>
+</dialog>
+<dialog id="ranks"><header class="rank-header"><strong>亡灵大盗全国排行榜</strong><button id="close-ranks">关闭</button></header><div class="rank-tabs"><button data-rank="win" aria-pressed="true">胜利者</button><button data-rank="loss" aria-pressed="false">失败者</button><button data-rank="time" aria-pressed="false">游玩时间</button></div><p style="font-size:12px;opacity:.7">每次退币后统计本局净赢或净输，分别累计；含零头，打平不计。</p><p id="rank-status"></p><div id="rank-podium" class="rank-podium"></div><ol id="rank-rows"></ol><button id="refresh-ranks">手动刷新</button><p id="rank-sync-status"></p></dialog>
+<script type="application/x-member-game" data-member-src="/shared/arcade-rank-podium.js"></script><script type="application/x-member-game" data-member-src="screen-lock.js"></script><script type="application/x-member-game" data-member-src="wallet.js?v=browser-only-20261206"></script><script type="application/x-member-game" data-member-type="module" data-member-src="/shared/wanted-static-game.js?v=presence-1"></script><script defer src="/shared/pg-manual-wallet.js?v=manual-funding-2"></script>
+</body>
+</html>

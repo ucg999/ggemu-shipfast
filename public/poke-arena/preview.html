@@ -1,0 +1,5 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>喷火龙 · 宝可梦竞技台</title><style>body{margin:0;background:#102b33;color:#eef8ef;font-family:system-ui;text-align:center}h1{margin:18px 0 6px;font-size:24px}p{margin:6px 12px 16px;color:#bbd4d7}iframe{display:block;width:min(88vw,74vh);height:min(88vw,74vh);margin:auto;border:1px solid #5c8e91;border-radius:16px}a{display:inline-block;margin:16px;color:#a6e4c6}</style></head><body><h1>喷火龙 #006</h1><p>当前实际比例 · 自动升空与落地</p><iframe src="lite/index.html" title="喷火龙动态预览"></iframe><a href="/zh-CN/poke-arena">返回竞技台</a><script>
+const frame=document.querySelector('iframe');
+window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==frame.contentWindow||e.data?.type!=='poke-ready')return;frame.contentWindow.postMessage({type:'poke-view',event:{kind:'idle',team:[10]}},location.origin);});
+</script></body></html>

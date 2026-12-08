@@ -1,0 +1,1 @@
+import{l as e,o as t,s as n}from"./lazyRouteComponent-DMD7Rj6X.js";function r(r){let i=e({warn:r?.router===void 0}),a=r?.router||i;return n(a.stores.__store,t(r,a))}export{r as t};

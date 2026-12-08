@@ -97,6 +97,7 @@ return JSON.parse(raw);
 let nes = null;
 let ready = false;
 let paused = false;
+window.GGEMU_GAME_RUNNING = function () { return ready && !paused; };
 let speedMultiplier = 1;
 let activeMapper = 0;
 let activeGameId = 'super_mario_bros_world';
@@ -440,7 +441,7 @@ for (let offset = 0; offset < bytes.length; offset += chunkSize) {
 binary += String.fromCharCode.apply(null, bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
 }
 const mapper = ((binary.charCodeAt(6) >> 4) | (binary.charCodeAt(7) & 0xf0));
-if (mapper !== 0 && mapper !== 4 && mapper !== 5 && mapper !== 15 && mapper !== 85) throw new Error('暂不支持Mapper ' + mapper);
+if (mapper !== 0 && mapper !== 4 && mapper !== 5 && mapper !== 15 && mapper !== 66 && mapper !== 85) throw new Error('暂不支持Mapper ' + mapper);
 initAudio();
 nes = new window.jsnes.NES({ onFrame: onFrame, onAudioSample: onAudioSample, sampleRate: audioCtx ? audioCtx.sampleRate : 48000 });
 nes.loadROM(mapper === 15 ? prepareMapper15Rom(binary) : mapper === 85 ? prepareCustomMapperRom(binary) : binary);
@@ -464,6 +465,13 @@ tick: function () {
 if (!ready || paused || document.hidden) return;
 for (let step = 0; step < speedMultiplier; step++) { nes.frame(); applyRawCheats(); }
 },
+setZapper: function (x, y, pressed) {
+if (!nes || activeGameId !== 'duck-hunt') return false;
+nes.zapperMove(x, y);
+if (pressed) nes.zapperFireDown(); else nes.zapperFireUp();
+return true;
+},
+isZapperGame: function () { return activeGameId === 'duck-hunt'; },
 setSpeed: function (value) { speedMultiplier = value === 4 ? 4 : value === 2 ? 2 : 1; },
 setPaused: function (value) {
 paused = !!value;

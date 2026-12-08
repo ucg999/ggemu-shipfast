@@ -1,0 +1,35 @@
+/* Finite effects run only while the victory panel pauses combat. */
+#status.show-result{z-index:60}
+#status.show-result .stake-options,#status.show-result .funding-options,#status.show-result .challenge-rules{display:none}
+#status:has(#challenge-choice:not([hidden])) #challenge-wallet{display:none}
+#challenge-choice{position:relative;width:min(100%,440px);padding:6px}
+#challenge-choice h2{color:#fff2c8;font-weight:900;letter-spacing:1px}
+#choice-amount.coin-reward,#result-reward.coin-reward{position:relative;isolation:isolate;display:block;flex-shrink:0;width:100%;margin:8px 0;padding:10px 12px;border:1px solid #f6c85d;border-radius:16px;background:radial-gradient(ellipse at 50% 20%,#725012,#241b11 75%);box-shadow:inset 0 0 0 3px #ffd87315,0 5px 22px #0005;color:#ffdf7b;text-align:center}
+#result-reward.coin-reward{width:min(100%,420px)}
+.coin-reward .reward-label{display:block;font:800 12px/1.3 system-ui;letter-spacing:3px;color:#ffeec0}
+.coin-reward .reward-value{display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;margin:2px 0}
+.coin-reward .reward-number{font:1000 clamp(42px,7vw,72px)/1.05 system-ui;font-variant-numeric:tabular-nums;letter-spacing:-2px;color:#ffe682;text-shadow:0 2px 0 #93651b,0 4px 0 #684112,0 6px 14px #0006}
+.coin-reward .reward-unit{align-self:flex-end;margin-bottom:8px;font:800 13px/1 system-ui;letter-spacing:1px}
+.coin-reward .reward-emblem{display:grid;place-items:center;width:30px;height:30px;border:2px solid #ffedaa;border-radius:50%;background:linear-gradient(135deg,#fff2a0,#e1a123);box-shadow:inset 0 0 0 3px #bd7b27;color:#85500e;font:900 18px/1 system-ui}
+.coin-reward .reward-detail{display:block;font:500 11px/1.4 system-ui;color:#f5ddb1}
+.coin-reward .reward-multiplier{display:inline-block;margin-top:5px;padding:2px 10px;border-radius:20px;background:#be302b;color:#fff1c8;font:900 12px/1.3 system-ui;letter-spacing:1px}
+.reward-coins{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none}
+.reward-coins i{position:absolute;left:50%;top:40%;display:grid;place-items:center;width:23px;height:23px;margin:-11px;border:2px solid #fff2b2;border-radius:50%;background:#efbd42;color:#865615;font:900 14px/1 system-ui;opacity:0;animation:reward-coins 1100ms var(--coin-delay) both}
+.is-celebrating .reward-number{animation:reward-pop 650ms cubic-bezier(.2,.8,.2,1.2) both}
+.coin-reward.is-celebrating{animation:reward-glow 1100ms ease-out both}
+#result-reward[hidden]{display:none!important}
+@keyframes reward-pop{0%{transform:scale(.55);opacity:0}45%{transform:scale(1.16);opacity:1}70%{transform:scale(.96)}100%{transform:scale(1)}}
+@keyframes reward-glow{0%,45%{border-color:#fff8c9;box-shadow:inset 0 0 0 3px #ffe9a333,0 0 30px #f4b43088}100%{border-color:#f6c85d;box-shadow:inset 0 0 0 3px #ffd87315,0 5px 22px #0005}}
+@keyframes reward-coins{0%{transform:translate(0,15px) scale(.3) rotateY(0);opacity:0}20%{opacity:1}75%{opacity:1}100%{transform:translate(var(--coin-x),var(--coin-y)) scale(.6) rotateY(270deg);opacity:0}}
+@media(orientation:portrait) and (max-width:440px){
+ #choice-amount.coin-reward,#result-reward.coin-reward{padding:6px 8px;margin:5px 0;border-radius:12px}
+ .coin-reward .reward-number{font-size:44px}
+ .coin-reward .reward-emblem{width:25px;height:25px;font-size:15px}
+ .coin-reward .reward-label{font-size:10px;letter-spacing:2px}
+ .coin-reward .reward-detail{font-size:10px}
+ .coin-reward .reward-multiplier{font-size:10px;margin-top:3px}
+ #challenge-choice h2{font-size:17px;margin:2px 0}
+ #challenge-choice p:not(.coin-reward){font-size:10px;line-height:1.3;margin:4px 0}
+ #challenge-choice button{padding:8px 12px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.coin-reward,.coin-reward *{animation:none!important}.reward-coins{display:none}}

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>数码宝贝 · 竞技场预览</title>
+  <style>
+    body { margin:0; background:#102b33; color:#eef8ef; font-family:system-ui; text-align:center; }
+    h1 { margin:20px 12px 8px; font-size:24px; }
+    p { margin:8px 12px 16px; color:#bbd4d7; }
+    nav { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin:16px 12px; }
+    button { padding:10px 14px; border:1px solid #5c8e91; border-radius:10px; background:#193f47; color:#eef8ef; font:inherit; cursor:pointer; }
+    button[aria-pressed="true"] { background:#b8d88b; color:#152f30; border-color:#b8d88b; }
+    iframe { display:block; width:min(94vw,70vh); height:min(94vw,70vh); margin:auto; border:1px solid #5c8e91; border-radius:16px; }
+    a { display:inline-block; margin:18px; color:#a6e4c6; }
+  </style>
+</head>
+<body>
+  <h1>数码宝贝</h1>
+  <p id="status">正在准备竞技场…</p>
+  <nav aria-label="选择数码宝贝"></nav>
+  <p><button id="duel" disabled>亚古兽 vs 小火龙（战斗中进化）</button> <button id="digimon-duel" disabled>亚古兽 vs 加布兽（战斗中进化）</button> <button id="kurama-duel" disabled>九尾 vs 战斗暴龙兽</button> <button id="shukaku-duel" disabled>一尾 vs 八尾</button> <button id="angel-duel" disabled>巴达兽 vs 迪路兽（战斗中进化）</button></p>
+  <iframe src="lite/index.html" title="数码宝贝动态预览"></iframe>
+  <a href="/zh-CN/poke-arena">打开宝可梦竞技台</a>
+  <script>
+    const frame = document.querySelector('iframe');
+    const status = document.querySelector('#status');
+    const navigation = document.querySelector('nav');
+    const duelButton = document.querySelector('#duel');
+    const digimonDuelButton = document.querySelector('#digimon-duel');
+    const kuramaButton = document.querySelector('#kurama-duel');
+    const shukakuButton = document.querySelector("#shukaku-duel");
+    const angelButton = document.querySelector("#angel-duel");
+    const duelButtons = [duelButton, digimonDuelButton, kuramaButton, shukakuButton, angelButton];
+    let ready = false;
+    let playing = false;
+    let selected;
+    let roster = [];
+
+    function showSelected() {
+      if (!ready || !selected || playing) return;
+      for (const button of duelButtons) button.disabled = false;
+      frame.contentWindow.postMessage({ type:'poke-view', event:{ kind:'idle', team:[selected.index] } }, location.origin);
+      status.textContent = selected.name + ' · 当前战斗比例';
+    }
+
+    window.addEventListener('message', event => {
+      if (event.origin !== location.origin || event.source !== frame.contentWindow || event.data?.type !== 'poke-ready') return;
+      ready = true;
+      showSelected();
+    });
+
+    async function playDuel(file, label) {
+      playing = true;
+      for (const button of duelButtons) button.disabled = true;
+      for (const button of navigation.children) button.disabled = true;
+      status.textContent = label + ' · 双方 Lv.55 · 满血开战';
+      try {
+        const response = await fetch(file);
+        if (!response.ok) throw new Error('加载失败');
+        const battle = await response.json();
+        const started = performance.now();
+        let cursor = 0;
+        const play = now => {
+          const elapsed = (now - started) / 1000;
+          while (cursor < battle.events.length && battle.events[cursor].t <= elapsed) {
+            const event = battle.events[cursor++];
+            frame.contentWindow.postMessage({ type:'poke-view', event }, location.origin);
+            const own = event.units[0][0], enemy = event.units[1][0];
+            status.textContent = `${roster[own.index][1]} ${Math.ceil(own.hp)} 血 · ${roster[enemy.index][1]} ${Math.ceil(enemy.hp)} 血`;
+            if (event.kind === 'finish') status.textContent = roster[event.won ? own.index : enemy.index][1] + '获胜！';
+          }
+          if (cursor < battle.events.length) requestAnimationFrame(play);
+          else {
+            playing = false;
+            for (const button of duelButtons) button.disabled = false;
+            for (const button of navigation.children) button.disabled = false;
+          }
+        };
+        requestAnimationFrame(play);
+      } catch {
+        playing = false;
+        for (const button of duelButtons) button.disabled = false;
+        for (const button of navigation.children) button.disabled = false;
+        status.textContent = '对战加载失败，请重试。';
+      }
+    }
+    duelButton.addEventListener('click', () => playDuel('agumon-duel.json', '亚古兽 vs 小火龙'));
+    digimonDuelButton.addEventListener('click', () => playDuel('agumon-gabumon-duel.json', '亚古兽 vs 加布兽'));
+
+    kuramaButton.addEventListener('click', () => playDuel('kurama-duel.json', '九尾 vs 战斗暴龙兽'));
+
+    shukakuButton.addEventListener('click', () => playDuel('shukaku-gyuki-duel.json', '一尾 vs 八尾'));
+
+    angelButton.addEventListener('click', () => playDuel('angel-duel.json', '巴达兽 vs 迪路兽'));
+
+    fetch('lite/data.json').then(response => {
+      if (!response.ok) throw new Error('加载失败');
+      return response.json();
+    }).then(data => {
+      roster = data.roster;
+      for (const dex of Object.keys(data.digimon).map(Number)) {
+        const index = data.roster.findIndex(mon => mon[0] === dex);
+        if (index < 0) continue;
+        const mon = { index, name:data.roster[index][1] };
+        const button = document.createElement('button');
+        button.textContent = mon.name;
+        button.setAttribute('aria-pressed', String(!selected));
+        button.addEventListener('click', () => {
+          selected = mon;
+          for (const item of navigation.children) item.setAttribute('aria-pressed', String(item === button));
+          showSelected();
+        });
+        navigation.append(button);
+        selected ??= mon;
+      }
+      showSelected();
+    }).catch(() => { status.textContent = '素材加载失败，请刷新页面重试。'; });
+  </script>
+</body>
+</html>

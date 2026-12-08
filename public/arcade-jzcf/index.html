@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <title>金猪赐福</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css?v=right-20261204">
+  <link rel="stylesheet" href="/shared/arcade-interface-lock.css?v=2">
+  <script defer src="/shared/arcade-interface-lock.js?v=2"></script>
+<script src="/shared/browser-only-coins.js?v=compat-140-20261206"></script></head>
+<body>
+  <main class="app">
+    <header class="topbar"><h1>金猪赐福</h1><button id="exit-game" type="button" disabled>退币退出</button></header>
+    <div id="machine" role="group" aria-label="金猪赐福原机画面，底部八个图案可押注">
+      <div id="artwork" aria-hidden="true"></div>
+      <div id="bet-controls"></div>
+      <p id="status" role="status" aria-live="polite">正在准备原机…</p>
+    </div>
+    <section class="controls" aria-label="原机操作">
+      <div class="balance-line" aria-label="游戏币余额">
+        <span>浏览 <b id="browser-coins">—</b></span>
+        <span>会员 <b id="member-coins">—</b></span>
+        <span class="game-balance">已投 <b id="invested-coins">0</b><i>·</i>余分 <b id="credit-coins">0</b></span>
+      </div>
+      <div class="game-controls">
+        <button data-bit="8" class="start" type="button">开始 / 收分</button>
+        <button data-bit="11" class="shift-left" type="button">左移</button>
+        <button data-bit="12" class="shift-right" type="button">右移</button>
+        <button data-bit="9" class="high" type="button">比大</button>
+        <button data-bit="10" class="low" type="button">比小</button>
+      </div>
+      <div class="funding-controls" aria-label="投币与退币">
+        <select id="coin-source" aria-label="游戏币来源">
+          <option value="browser" selected>浏览币</option>
+          <option value="member" disabled>会员币</option>
+        </select>
+        <select id="coin-amount" aria-label="投币数量">
+          <option value="1" selected>×1</option>
+          <option value="10">×10</option>
+          <option value="100">×100</option>
+          <option value="1000">×1000</option>
+        </select>
+        <button id="paid-coin" class="coin" type="button" disabled>投币</button>
+        <button id="cashout" type="button" disabled>退币</button>
+      </div>
+    </section>
+  </main>
+  <canvas id="canvas" tabindex="-1" aria-hidden="true"></canvas>
+  <script src="layout-data.js"></script>
+  <script src="seven-segment.js"></script>
+  <script src="/shared/hourly-data.js?v=jzcf-hourly-1"></script>
+  <script src="/shared/member-access.js?v=hourly-exit-1"></script>
+  <script src="/shared/coin-guest-trial.js"></script>
+  <script src="ui.js"></script>
+  <script src="player.js?v=native-return-20261204-1"></script>
+  <script type="module" src="wallet.js?v=browser-only-20261206"></script>
+  <script type="module" src="/shared/wanted-static-game.js?v=presence-1"></script>
+</body>
+</html>

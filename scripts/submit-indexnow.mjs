@@ -37,9 +37,10 @@ async function submitBatch(urlList) {
 
 const requested = process.argv.slice(2)
 const submitAll = requested.includes('--all')
+const priorityUrls = requested.includes('--priority') ? ['/zh-CN','/zh-CN/games/vice-city-html5-2002','/zh-CN/games/the-king-of-fighters-97-arcade-1997','/zh-CN/games/the-king-of-fighters-97-plus-arcade-1997','/zh-CN/pokemon'] : []
 const urls = submitAll
   ? await readSitemapUrls()
-  : normalizeRequestedUrls(requested.filter(value => value !== '--all'))
+  : normalizeRequestedUrls([...priorityUrls,...requested.filter(value => value !== '--all' && value !== '--priority')])
 
 if (!urls.length) {
   console.error('Provide one or more changed URLs, or use --all for the initial submission.')

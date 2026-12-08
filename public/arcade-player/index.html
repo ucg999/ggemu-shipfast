@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <meta name="theme-color" content="#d6d6d8" />
+  <title>街机游戏机｜恐龙快打</title>
+  <link rel="stylesheet" href="./styles.css?v=20261020-19" />
+</head>
+<body>
+  <main class="console-shell">
+    <section class="screen-frame" aria-label="街机游戏画面"><div id="game"></div><div id="loading-tip">正在载入街机游戏……</div></section>
+    <section class="controller-panel">
+      <div class="controller-brand">更多游戏请上UCG999</div>
+      <section class="controls" aria-label="街机虚拟按键">
+        <div class="fc-dpad arcade-stick" data-control="dpad" role="group" aria-label="八方向街机摇杆">
+          <span class="stick-base" aria-hidden="true"></span>
+          <span class="stick-shaft" aria-hidden="true"></span>
+          <span class="stick-knob" aria-hidden="true"></span>
+        </div>
+        <button class="fc-action fc-d" type="button" data-input="1" aria-label="拳"><span>拳</span></button>
+        <button class="fc-action fc-b" type="button" data-input="0" aria-label="跳"><span>跳</span></button>
+        <button class="fc-capsule fc-select" type="button" data-input="2"><span>投币</span></button>
+        <button class="fc-capsule fc-start" type="button" data-input="3"><span>开始</span></button>
+        <button class="fc-capsule fc-insurance" type="button" data-combo="1,0" aria-label="保险 拳加跳"><span>保险</span></button>
+      </section>
+      <nav class="function-bar" aria-label="游戏功能"><button data-action="save">存档</button><button data-action="load">读档</button><button data-action="restart">重置</button><button data-action="pause">暂停</button></nav>
+    </section>
+  </main>
+  <script src="../shared/controller-haptics.js?v=20261018-2"></script>
+  <script src="../shared/controller-sound.js?v=20261018-2"></script>
+  <script src="./config.js?v=20261021-3"></script>
+  <script src="https://cdn.emulatorjs.org/stable/data/loader.js"></script>
+  <script src="./controls.js?v=20261020-9"></script>
+</body>
+</html>

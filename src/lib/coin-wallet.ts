@@ -1,8 +1,15 @@
+import { MAX_BROWSER_COIN_BALANCE } from './member-coin-limits.ts'
 import { getCurrentMemberSession, spendMemberCoinsOptimistic } from './member-client.ts'
+import { getMemberLevel, MEMBER_LEVELS } from './member-level.ts'
 
 export const COIN_BALANCE_STORAGE_KEY = 'game-adventure-coin-balance'
 export const COIN_BALANCE_EVENT = 'game-adventure-coin-balance-change'
-export const MAX_COIN_BALANCE = 99_999
+export const MAX_COIN_BALANCE = MAX_BROWSER_COIN_BALANCE
+
+export async function withBrowserCoinLock<T>(operation: () => T | Promise<T>): Promise<T> {
+  const locks = globalThis.navigator?.locks
+  return locks ? locks.request('ggemu-browser-coins', operation) : operation()
+}
 
 export type CoinRankId = 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond' | 'master' | 'king' | 'legend'
 
@@ -61,13 +68,14 @@ export function spendMemberCoinBalance(amount: number) {
 
 export function addCoinBalance(amount: number) {
   if (!Number.isFinite(amount) || amount <= 0) return readCoinBalance()
-  const next = Math.min(MAX_COIN_BALANCE, readCoinBalance() + Math.floor(amount))
+  const current = readCoinBalance()
+  const next = Math.min(MAX_COIN_BALANCE, current + Math.floor(amount))
 
   try {
     window.localStorage.setItem(COIN_BALANCE_STORAGE_KEY, String(next))
     window.dispatchEvent(new CustomEvent(COIN_BALANCE_EVENT, { detail: next }))
   } catch {
-    // Rewards remain available for the current visit when storage is unavailable.
+    return current
   }
 
   return next
@@ -79,7 +87,7 @@ export function setCoinBalance(amount: number) {
     window.localStorage.setItem(COIN_BALANCE_STORAGE_KEY, String(next))
     window.dispatchEvent(new CustomEvent(COIN_BALANCE_EVENT, { detail: next }))
   } catch {
-    // Keep the current page usable when browser storage is unavailable.
+    return readCoinBalance()
   }
   return next
 }
@@ -89,18 +97,18 @@ export function getCoinRank(balance = readCoinBalance()) {
   return [...COIN_RANKS].reverse().find(rank => safeBalance >= rank.min) ?? COIN_RANKS[0]
 }
 
-export function hasCoinRank(requiredRank: CoinRankId, balance = readCoinBalance()) {
-  const currentIndex = COIN_RANKS.findIndex(rank => rank.id === getCoinRank(balance).id)
-  const requiredIndex = COIN_RANKS.findIndex(rank => rank.id === requiredRank)
+export function hasCoinRank(requiredRank: CoinRankId, _balance = readCoinBalance()) {
+  const currentIndex = MEMBER_LEVELS.findIndex(rank => rank.id === getMemberLevel(getCurrentMemberSession()?.playtimeMs).id)
+  const requiredIndex = MEMBER_LEVELS.findIndex(rank => rank.id === requiredRank)
   return requiredIndex >= 0 && currentIndex >= requiredIndex
 }
 
 export function addCoinReward(amount: number, maximumAward = MAX_COIN_BALANCE) {
   const current = readCoinBalance()
   const isMember = Boolean(getCurrentMemberSession())
-  const rankMultiplier = isMember ? getCoinRank(current).multiplier : 1
-  const checkInMultiplier = isMember ? getDailyCheckInMultiplier() : 1
-  const multiplier = combineCoinMultipliers(rankMultiplier, checkInMultiplier)
+  const rankMultiplier = isMember ? getMemberLevel(getCurrentMemberSession()?.playtimeMs).multiplier : 1
+  const checkInMultiplier = getDailyCheckInMultiplier()
+  const multiplier = isMember ? combineCoinMultipliers(rankMultiplier, checkInMultiplier) : checkInMultiplier
   const requested = calculateCappedCoinReward(amount, multiplier, maximumAward)
   const balance = requested > 0 ? addCoinBalance(requested) : current
   return { awarded: Math.max(0, balance - current), balance, checkInMultiplier, multiplier, rankMultiplier }
@@ -176,6 +184,7 @@ export function spendCoinBalance(amount: number) {
   const browserCost = Math.min(current, cost)
   const memberCost = cost - browserCost
   if (memberCost > 0 && !spendMemberCoinsOptimistic(memberCost)) return false
+  if (!browserCost) return true
 
   const next = current - browserCost
   try {

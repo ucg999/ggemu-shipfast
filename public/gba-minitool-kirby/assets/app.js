@@ -1,0 +1,627 @@
+(function () {
+  "use strict";
+
+  // Emulator core: gbajs2, GPL-2.0.
+
+  var gba = null;
+  var soundEnabled = true;
+  var pendingRecording = null;
+  var stateSlots = [null, null];
+  var loadingStoredSlots = false;
+  var speedMultiplier = 1;
+  var statusTimer = 0;
+  var keyPressCounts = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  var mediaRecorder = null;
+  var recordStopTimer = 0;
+  var recordCountdownTimer = 0;
+  var pausedForVisibility = false;
+  var minimumTapDuration = 55;
+  var lastHapticTime = 0;
+  var controlResetters = [];
+  var lowFpsSamples = 0;
+
+  function showStatus(message) {
+    var status = document.getElementById("status");
+    status.textContent = message;
+    status.style.display = "block";
+    window.clearTimeout(statusTimer);
+    statusTimer = window.setTimeout(function () {
+      status.style.display = "none";
+    }, 1200);
+  }
+
+  function shortHaptic() {
+    var now = Date.now();
+    if (now - lastHapticTime < 80) return;
+    lastHapticTime = now;
+    var miniTool = window.xhs && window.xhs.miniTool;
+    if (miniTool && typeof miniTool.vibrateShort === "function") {
+      try {
+        var result = miniTool.vibrateShort({ type: "light" });
+        if (result && typeof result.catch === "function") result.catch(function () {});
+      } catch (error) {}
+    }
+  }
+
+  function unlockAudio() {
+    if (!gba || !gba.audio) return;
+    gba.audio.masterEnable = soundEnabled;
+    var context = gba.audio.context;
+    if (context && context.state === "suspended" && typeof context.resume === "function") {
+      try {
+        var result = context.resume();
+        if (result && typeof result.catch === "function") result.catch(function () {});
+      } catch (error) {}
+    }
+  }
+
+  function decodeRom() {
+    var chunks = window.GBA_ROM_CHUNKS || [];
+    var total = window.GBA_ROM_LENGTH || 0;
+    var output = new Uint8Array(total);
+    var offset = 0;
+    for (var i = 0; i < chunks.length; i += 1) {
+      var binary = window.atob(chunks[i]);
+      for (var j = 0; j < binary.length; j += 1) output[offset++] = binary.charCodeAt(j);
+    }
+    return output.buffer;
+  }
+
+  function pressKeys(keys) {
+    if (!gba) return;
+    for (var i = 0; i < keys.length; i += 1) {
+      keyPressCounts[keys[i]] += 1;
+      gba.keypad.currentDown &= ~(1 << keys[i]);
+    }
+  }
+
+  function releaseKeyState(keys) {
+    if (!gba) return;
+    for (var i = 0; i < keys.length; i += 1) {
+      keyPressCounts[keys[i]] = Math.max(0, keyPressCounts[keys[i]] - 1);
+      if (keyPressCounts[keys[i]] === 0) {
+        gba.keypad.currentDown |= 1 << keys[i];
+      } else {
+        gba.keypad.currentDown &= ~(1 << keys[i]);
+      }
+    }
+  }
+
+  function releaseKeys(keys, button) {
+    releaseKeyState(keys);
+    button.classList.remove("pressed");
+  }
+
+  function releaseAllKeys() {
+    for (var resetIndex = 0; resetIndex < controlResetters.length; resetIndex += 1) {
+      controlResetters[resetIndex]();
+    }
+    for (var i = 0; i < keyPressCounts.length; i += 1) keyPressCounts[i] = 0;
+    if (gba) gba.keypad.currentDown = 0x03ff;
+    Array.prototype.forEach.call(document.querySelectorAll(".controls .pressed"), function (button) {
+      button.classList.remove("pressed");
+    });
+  }
+
+  function bindDpad() {
+    var dpad = document.querySelector(".dpad");
+    var directions = {
+      up: { key: 6, button: dpad.querySelector(".up") },
+      down: { key: 7, button: dpad.querySelector(".down") },
+      left: { key: 5, button: dpad.querySelector(".left") },
+      right: { key: 4, button: dpad.querySelector(".right") }
+    };
+    var activePointer = null;
+    var activeDirections = {};
+    var dpadPressedAt = 0;
+    var dpadReleaseTimer = 0;
+    var dpadBounds = null;
+
+    function setDirection(name, pressed) {
+      var direction = directions[name];
+      if (pressed === Boolean(activeDirections[name])) return;
+      activeDirections[name] = pressed;
+      if (pressed) {
+        pressKeys([direction.key]);
+        direction.button.classList.add("pressed");
+      } else {
+        releaseKeys([direction.key], direction.button);
+      }
+    }
+
+    function updateDirection(event) {
+      var bounds = dpadBounds || dpad.getBoundingClientRect();
+      var x;
+      var y;
+      if (document.body.classList.contains("manual-landscape")) {
+        x = (event.clientY - bounds.top) / bounds.height * 2 - 1;
+        y = 1 - (event.clientX - bounds.left) / bounds.width * 2;
+      } else {
+        x = (event.clientX - bounds.left) / bounds.width * 2 - 1;
+        y = (event.clientY - bounds.top) / bounds.height * 2 - 1;
+      }
+      var deadZone = 0.18;
+      var ax = Math.abs(x), ay = Math.abs(y);
+      // Reserve diagonals for a narrow area around each corner.
+      var horizontal = ax > deadZone && ax >= ay * 0.75;
+      var vertical = ay > deadZone && ay >= ax * 0.75;
+      setDirection("left", horizontal && x < 0);
+      setDirection("right", horizontal && x > 0);
+      setDirection("up", vertical && y < 0);
+      setDirection("down", vertical && y > 0);
+    }
+
+    function releaseDpad() {
+      setDirection("up", false);
+      setDirection("down", false);
+      setDirection("left", false);
+      setDirection("right", false);
+      activePointer = null;
+      dpadBounds = null;
+    }
+
+    function scheduleDpadRelease() {
+      var wait = Math.max(0, minimumTapDuration - (Date.now() - dpadPressedAt));
+      window.clearTimeout(dpadReleaseTimer);
+      dpadReleaseTimer = window.setTimeout(function () {
+        dpadReleaseTimer = 0;
+        releaseDpad();
+      }, wait);
+    }
+
+    function handleDpadEnd(event) {
+      if (activePointer === null || event.pointerId === activePointer) scheduleDpadRelease();
+    }
+
+    dpad.addEventListener("pointerdown", function (event) {
+      if (activePointer !== null) {
+        if (!dpadReleaseTimer) return;
+        window.clearTimeout(dpadReleaseTimer);
+        dpadReleaseTimer = 0;
+        releaseDpad();
+      }
+      event.preventDefault();
+      unlockAudio();
+      window.clearTimeout(dpadReleaseTimer);
+      activePointer = event.pointerId;
+      dpadPressedAt = Date.now();
+      dpadBounds = dpad.getBoundingClientRect();
+      dpad.setPointerCapture(event.pointerId);
+      updateDirection(event);
+      shortHaptic();
+    });
+    dpad.addEventListener("pointermove", function (event) {
+      if (event.pointerId === activePointer) updateDirection(event);
+    });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (name) {
+      dpad.addEventListener(name, handleDpadEnd);
+    });
+    window.addEventListener("pointerup", handleDpadEnd, true);
+    window.addEventListener("pointercancel", handleDpadEnd, true);
+    controlResetters.push(function () {
+      window.clearTimeout(dpadReleaseTimer);
+      releaseDpad();
+    });
+    window.addEventListener("blur", releaseDpad);
+  }
+
+  function bindControls() {
+    var buttons = document.querySelectorAll("[data-key], [data-keys]");
+    Array.prototype.forEach.call(buttons, function (button) {
+      if (button.classList.contains("direction")) return;
+      var keyList = button.getAttribute("data-keys") || button.getAttribute("data-key");
+      var keys = keyList.split(",").map(function (key) { return Number(key); });
+      var comboTargets = button.hasAttribute("data-keys")
+        ? keys.map(function (key) {
+          return document.querySelector('.action[data-key="' + key + '"]');
+        }).filter(Boolean)
+        : [];
+      var activePointers = {};
+      var releaseTimers = {};
+
+      function releasePointer(event) {
+        if (!activePointers[event.pointerId]) return;
+        var pointerId = event.pointerId;
+        var wait = Math.max(0, minimumTapDuration - (Date.now() - activePointers[pointerId]));
+        delete activePointers[pointerId];
+        releaseTimers[pointerId] = window.setTimeout(function () {
+          delete releaseTimers[pointerId];
+          releaseKeys(keys, button);
+          comboTargets.forEach(function (target) { target.classList.remove("pressed"); });
+        }, wait);
+      }
+
+      button.addEventListener("pointerdown", function (event) {
+        if (activePointers[event.pointerId]) return;
+        event.preventDefault();
+        unlockAudio();
+        if (releaseTimers[event.pointerId]) {
+          window.clearTimeout(releaseTimers[event.pointerId]);
+          delete releaseTimers[event.pointerId];
+          releaseKeyState(keys);
+        }
+        activePointers[event.pointerId] = Date.now();
+        button.setPointerCapture(event.pointerId);
+        pressKeys(keys);
+        button.classList.add("pressed");
+        comboTargets.forEach(function (target) { target.classList.add("pressed"); });
+        shortHaptic();
+      });
+      ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (name) {
+        button.addEventListener(name, releasePointer);
+      });
+      window.addEventListener("pointerup", releasePointer, true);
+      window.addEventListener("pointercancel", releasePointer, true);
+      controlResetters.push(function () {
+        var pointerId;
+        for (pointerId in activePointers) {
+          if (Object.prototype.hasOwnProperty.call(activePointers, pointerId)) releaseKeyState(keys);
+        }
+        for (pointerId in releaseTimers) {
+          if (!Object.prototype.hasOwnProperty.call(releaseTimers, pointerId)) continue;
+          window.clearTimeout(releaseTimers[pointerId]);
+          releaseKeyState(keys);
+        }
+        activePointers = {};
+        releaseTimers = {};
+        button.classList.remove("pressed");
+        comboTargets.forEach(function (target) { target.classList.remove("pressed"); });
+      });
+    });
+    bindDpad();
+  }
+
+  function bindKeyboard() {
+    var keyMap = {
+      ArrowRight: 4,
+      ArrowLeft: 5,
+      ArrowUp: 6,
+      ArrowDown: 7,
+      KeyZ: 0,
+      KeyX: 1,
+      KeyA: 9,
+      KeyS: 8,
+      Enter: 3,
+      Backslash: 2
+    };
+    var held = {};
+
+    function targetFor(key) {
+      return document.querySelector('[data-key="' + key + '"]');
+    }
+
+    window.addEventListener("keydown", function (event) {
+      var key = keyMap[event.code];
+      if (typeof key === "undefined" || held[event.code]) return;
+      event.preventDefault();
+      held[event.code] = true;
+      pressKeys([key]);
+      var target = targetFor(key);
+      if (target) target.classList.add("pressed");
+    }, true);
+
+    window.addEventListener("keyup", function (event) {
+      var key = keyMap[event.code];
+      if (typeof key === "undefined" || !held[event.code]) return;
+      event.preventDefault();
+      delete held[event.code];
+      releaseKeyState([key]);
+      var target = targetFor(key);
+      if (target) target.classList.remove("pressed");
+    }, true);
+
+    window.addEventListener("blur", function () {
+      held = {};
+      Array.prototype.forEach.call(document.querySelectorAll(".controls .pressed"), function (button) {
+        button.classList.remove("pressed");
+      });
+    });
+  }
+
+  function lockPageGestures() {
+    ["touchmove", "gesturestart", "gesturechange", "gestureend"].forEach(function (name) {
+      document.addEventListener(name, function (event) {
+        event.preventDefault();
+      }, { passive: false });
+    });
+    ["contextmenu", "selectstart", "dragstart"].forEach(function (name) {
+      document.addEventListener(name, function (event) {
+        event.preventDefault();
+      });
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll(".controls, .screen-ratio"), function (zone) {
+      ["touchstart", "touchend", "dblclick"].forEach(function (name) {
+        zone.addEventListener(name, function (event) {
+          event.preventDefault();
+        }, { passive: false });
+      });
+    });
+  }
+
+  function bindFunctions() {
+    document.querySelector('[data-action="sound"]').addEventListener('click',function(){
+      soundEnabled=!soundEnabled;
+      this.textContent=soundEnabled?'声音开':'声音关';
+      this.setAttribute('aria-pressed',String(soundEnabled));
+      unlockAudio();
+      if(soundEnabled && gba.audio.context && gba.audio.jsAudio && !gba.paused){
+        try{gba.audio.jsAudio.disconnect(gba.audio.context.destination);}catch(error){}
+        try{gba.audio.jsAudio.connect(gba.audio.context.destination);}catch(error){showStatus('声音开启失败，请再试一次');}
+      }
+    });
+
+    [0,1].forEach(function(index){
+      var row=document.querySelector('[data-slot="'+index+'"]');
+      var actions=document.createElement('div');actions.className='save-card-actions';
+      var exportButton=document.createElement('button');exportButton.textContent='导出存档卡';
+      var importButton=document.createElement('button');importButton.textContent='导入存档卡';
+      var picker=document.createElement('input');picker.type='file';picker.accept='image/png';picker.hidden=true;
+      exportButton.addEventListener('click',function(){exportButton.disabled=true;window.gbaSaveCard.exportCard(stateSlots[index],index).then(function(){showStatus('存档卡已保存到相册');}).catch(function(error){showStatus(error.message||error.errMsg||'导出失败');}).then(function(){exportButton.disabled=false;});});
+      importButton.addEventListener('click',function(){picker.click();});
+      picker.addEventListener('change',function(){var file=picker.files[0];if(!file)return;importButton.disabled=true;window.gbaSaveCard.importCard(file).then(function(slot){return window.gbaSaveStore.save(index,slot).then(function(){stateSlots[index]=slot;updateSaveDialog();showStatus('导入成功，点击读档继续');});}).catch(function(error){showStatus(error.message||error.errMsg||'导入失败');}).then(function(){importButton.disabled=false;picker.value='';});});
+      actions.appendChild(exportButton);actions.appendChild(importButton);actions.appendChild(picker);row.appendChild(actions);
+    });
+    document.querySelector('[data-action="orientation"]').addEventListener("click", function () {
+      var enabled = document.body.classList.toggle("manual-landscape");
+      this.textContent = enabled ? "竖屏" : "横屏";
+      releaseAllKeys();
+    });
+    document.querySelector('[data-action="save"]').addEventListener("click", function () {
+      openSaveDialog();
+    });
+    document.querySelector('[data-action="speed"]').addEventListener("click", function () {
+      speedMultiplier = speedMultiplier === 1 ? 2 : speedMultiplier === 2 ? 5 : 1;
+      gba.speedMultiplier = speedMultiplier;
+      this.textContent = speedMultiplier === 1 ? "加速x2" : "当前x" + speedMultiplier;
+      this.classList.toggle("active", speedMultiplier !== 1);
+      showStatus(speedMultiplier === 1 ? "已恢复正常速度" : "已开启" + speedMultiplier + "倍速");
+    });
+    document.querySelector('[data-action="close-save-dialog"]').addEventListener("click", closeSaveDialog);
+    document.getElementById("save-dialog").addEventListener("click", function (event) {
+      if (event.target === this) closeSaveDialog();
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-save-slot]"), function (button) {
+      button.addEventListener("click", function () { saveToSlot(Number(this.getAttribute("data-save-slot"))); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-load-slot]"), function (button) {
+      button.addEventListener("click", function () { loadFromSlot(Number(this.getAttribute("data-load-slot"))); });
+    });
+    document.querySelector('[data-action="screenshot"]').addEventListener("click", function () {
+      var canvas = document.getElementById("screen");
+      var miniTool = window.xhs && window.xhs.miniTool;
+      if (!miniTool || typeof miniTool.saveImageToPhotosAlbum !== "function") {
+        return showStatus("请在小红书内截图");
+      }
+      miniTool.saveImageToPhotosAlbum({ filePath: canvas.toDataURL("image/png") })
+        .then(function () { showStatus("截图已保存"); })
+        .catch(function () { showStatus("截图保存失败"); });
+    });
+    document.querySelector('[data-action="record"]').addEventListener("click", function () {
+      if (pendingRecording) return publishRecording(pendingRecording.blob, pendingRecording.cover);
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+        return;
+      }
+      startRecording();
+    });
+  }
+
+  function openSaveDialog() {
+    if(!loadingStoredSlots){
+      loadingStoredSlots=true;
+      Promise.all([0,1].map(function(index){return window.gbaSaveStore.load(index).then(function(slot){if(slot&&!stateSlots[index])stateSlots[index]=slot;});})).then(updateSaveDialog).catch(function(){showStatus('读取本地存档失败');loadingStoredSlots=false;});
+    }
+    updateSaveDialog();
+    document.getElementById("save-dialog").hidden = false;
+  }
+
+  function closeSaveDialog() {
+    document.getElementById("save-dialog").hidden = true;
+  }
+
+  function updateSaveDialog() {
+    stateSlots.forEach(function (slot, index) {
+      var row = document.querySelector('[data-slot="' + index + '"]');
+      row.querySelector("span").textContent = slot ? slot.savedAt : "空存档";
+      row.querySelector("[data-load-slot]").hidden = !slot;
+      row.classList.toggle("has-save", !!slot);
+    });
+  }
+
+  async function saveToSlot(index) {
+    var shouldResume = !gba.paused;
+    gba.pause();
+    stateSlots[index] = {
+      state: gba.freeze(),
+      savedAt: "已保存 " + new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })
+    };
+    if (shouldResume) gba.runStable();
+    updateSaveDialog();
+    try {
+      await window.gbaSaveStore.save(index,stateSlots[index]);
+      showStatus("已保存到存档 " + (index + 1));
+    } catch(error) { showStatus("保存失败，请勿退出：" + (error.message || error.errMsg || "存储不可用")); }
+  }
+
+  function loadFromSlot(index) {
+    var slot = stateSlots[index];
+    if (!slot) return;
+    var shouldResume = !gba.paused;
+    gba.pause();
+    gba.defrost(slot.state);
+    unlockAudio();
+    if (shouldResume) gba.runStable();
+    closeSaveDialog();
+    showStatus("已读取存档 " + (index + 1));
+  }
+
+  function startRecording() {
+    var canvas = document.getElementById("screen");
+    var recordButton = document.querySelector('[data-action="record"]');
+    if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
+      return showStatus("当前环境不支持录制");
+    }
+
+    unlockAudio();
+    var fullRecording = window.createConsoleRecording(gba.audio);
+    canvas = fullRecording.canvas;
+    var stream = canvas.captureStream(30);
+    fullRecording.audioTracks.forEach(function (track) { stream.addTrack(track); });
+    var chunks = [];
+    var options = {};
+    var types = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4"];
+    for (var i = 0; i < types.length; i += 1) {
+      if (MediaRecorder.isTypeSupported(types[i])) {
+        options.mimeType = types[i];
+        break;
+      }
+    }
+
+    if (!options.mimeType) {
+      fullRecording.stop();
+      stream.getTracks().forEach(function (track) { track.stop(); });
+      return showStatus("当前环境不支持MP4录制，无法发布视频");
+    }
+    try {
+      mediaRecorder = new MediaRecorder(stream, options);
+    } catch (error) {
+      fullRecording.stop();
+      stream.getTracks().forEach(function (track) { track.stop(); });
+      return showStatus("录制启动失败");
+    }
+
+    mediaRecorder.addEventListener("dataavailable", function (event) {
+      if (event.data && event.data.size) chunks.push(event.data);
+    });
+    mediaRecorder.addEventListener("stop", function () {
+      fullRecording.stop();
+      window.clearTimeout(recordStopTimer);
+      window.clearInterval(recordCountdownTimer);
+      stream.getTracks().forEach(function (track) { track.stop(); });
+      recordButton.textContent = "录制15S";
+      recordButton.classList.remove("active");
+      if (chunks.length) {
+        publishRecording(
+          new Blob(chunks, { type: (mediaRecorder.mimeType || options.mimeType || "video/mp4").split(";")[0] }),
+          canvas.toDataURL("image/png")
+        );
+      } else {
+        showStatus("录像失败");
+      }
+      mediaRecorder = null;
+    });
+
+    var seconds = 15;
+    recordButton.textContent = "录制中 " + seconds;
+    recordButton.classList.add("active");
+    mediaRecorder.start(500);
+    recordCountdownTimer = window.setInterval(function () {
+      seconds -= 1;
+      recordButton.textContent = "录制中 " + Math.max(0, seconds);
+    }, 1000);
+    recordStopTimer = window.setTimeout(function () {
+      if (mediaRecorder && mediaRecorder.state === "recording") mediaRecorder.stop();
+    }, 15000);
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(reader.result); };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function publishRecording(videoBlob, coverDataUrl) {
+    pendingRecording = { blob: videoBlob, cover: coverDataUrl };
+    var publishButton = document.querySelector('[data-action="record"]');
+    publishButton.textContent = "发布录像";
+    var miniTool = window.xhs && window.xhs.miniTool;
+    if (!miniTool || typeof miniTool.postNote !== "function") {
+      return showStatus("请在小红书内发布");
+    }
+    showStatus("正在准备笔记");
+    blobToDataUrl(videoBlob)
+      .then(function (videoDataUrl) {
+        var publishOptions = {
+          title: "我在小红书玩上了星之卡比镜之大迷宫",
+          content: "真厉害，重新回忆一下经典的GBA游戏，这是我刚试玩的精彩片段！\n\n#星之卡比镜之大迷宫 #GBA #怀旧游戏 #经典游戏 #模拟器 #ucg999",
+          pageType: "video_publish",
+          mediaInfo: {
+            video_resources: {
+              video_url: videoDataUrl
+            }
+          }
+        };
+        var tempFile = typeof miniTool.writeTempFile === "function"
+          ? miniTool.writeTempFile({ data: videoDataUrl }).catch(function () { return null; })
+          : Promise.resolve(null);
+        return tempFile.then(function (file) {
+          if (file && file.filePath) publishOptions.mediaInfo.video_resources.video_url = file.filePath;
+          return Promise.resolve().then(function () {
+            return miniTool.postNote(publishOptions);
+          }).catch(function (error) {
+            if (publishOptions.mediaInfo.video_resources.video_url === videoDataUrl) throw error;
+            publishOptions.mediaInfo.video_resources.video_url = videoDataUrl;
+            return miniTool.postNote(publishOptions);
+          });
+        });
+      })
+      .then(function () {
+        pendingRecording = null;
+        publishButton.textContent = "录制15S";
+      })
+      .catch(function (error) { showStatus("发布失败：" + (error.errMsg || error.message || "点击发布录像重试")); });
+  }
+
+  function initialize() {
+    var tip = document.getElementById("loading-tip");
+    try {
+      gba = new GameBoyAdvance();
+      gba.keypad.eatInput = true;
+      gba.keypad.pollGamepads = function () {};
+      gba.logLevel = gba.LOG_ERROR;
+      gba.reportFPS = function (fps) {
+        if (fps < 48) {
+          lowFpsSamples += 1;
+          if (lowFpsSamples >= 3) gba.video.skipEvery = 2;
+        } else {
+          lowFpsSamples = 0;
+        }
+      };
+      gba.setLogger(function (level, error) {
+        tip.textContent = "模拟器运行失败：" + String(error);
+        gba.pause();
+      });
+      // CSS handles visual scaling, so draw directly to the native 240x160 canvas.
+      gba.setCanvasDirect(document.getElementById("screen"));
+      gba.setBios(biosBin);
+      gba.audio.masterEnable = true;
+      if (!gba.setRom(decodeRom())) throw new Error("ROM 无法识别");
+      bindControls();
+      bindKeyboard();
+      lockPageGestures();
+      bindFunctions();
+      gba.runStable();
+      tip.parentNode.removeChild(tip);
+    } catch (error) {
+      tip.textContent = "加载失败：" + String(error && error.message ? error.message : error);
+    }
+  }
+
+  window.addEventListener("blur", function () {
+    releaseAllKeys();
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden && gba && !gba.paused) {
+      gba.pause();
+      pausedForVisibility = true;
+    } else if (!document.hidden && gba && pausedForVisibility) {
+      pausedForVisibility = false;
+      gba.runStable();
+    }
+  });
+  window.addEventListener("load", initialize);
+})();

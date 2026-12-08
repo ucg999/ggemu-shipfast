@@ -1,3 +1,5 @@
+import { CoinGameVisitHeart, recordCoinGameClick } from '#/components/coin-game-visits'
+import { getCoinEntertainmentHref } from '#/lib/coin-entertainment-games'
 import { getLibraryImage } from '#/lib/library-image'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -8,29 +10,29 @@ import { normalizeLocale } from '#/lib/i18n'
 import { getI18n } from '#/lib/i18n'
 import { getPlatformLabel } from '#/lib/platform-label'
 import { getThemeAsset, themePlatformLabel } from '#/lib/k-team'
+import { arcadeLibrary } from '#/lib/arcade-library'
 import { SWITCH_LIBRARY_GAMES } from '#/lib/switch-library'
 import { PSP_LIBRARY_GAMES } from '#/lib/psp-library'
-import { PspLikeButton, useGameLikeCounts } from '#/components/psp-like-button'
+import { PspLikeButton, useGameLikeCounts, addPspGameLike } from '#/components/psp-like-button'
 import { MemberAccountButton } from '#/components/member-account'
 import { requestMemberLogin, useMemberSession } from '#/lib/member-client'
 import {
   CoinRewardPopup,
-  CoinRankBadge,
   HomeCoinBag,
   useHomeCoinRewards,
 } from '#/components/home/coin-rewards'
-import { getOriginalGamesTitle } from '#/lib/original-games'
+import { getCoinEntertainmentTitle } from '#/lib/coin-entertainment-games'
 import { getLocalizedSeoLinks } from '#/lib/seo'
 import { SITE_ORIGIN } from '#/lib/site-url'
 import '#/styles/theme-mode.css'
+import { loadThemeGamePage } from '#/lib/theme-game-pages'
 import { createThemeGameCache } from '#/lib/theme-game-cache'
+const homeConsolePreviewCache = createThemeGameCache<GameSearchResult>(86_400_000, 'home-console-preview-day-v1', 'localStorage')
 import themeImageFormats from '#/lib/theme-image-formats.json'
 import libraryUpdates from '#/lib/library-updates.json'
 import { prefersThemeMode, setThemeModePreference } from '#/lib/theme-mode-preference'
 import { rememberGameDetailReturnPath } from '#/lib/game-detail-return'
 
-const themeGamesCache = createThemeGameCache<Array<PublicGame>>()
-const themeFirstPagesCache = createThemeGameCache<Array<GameSearchResult>>()
 const DAILY_CHALLENGE_STORAGE_KEY = 'game-adventure-daily-challenge'
 const PLATFORM_COIN_DROP_CHANCE = 0.12
 const PLATFORM_COIN_DROP_COOLDOWN_MS = 15_000
@@ -80,6 +82,8 @@ function claimDailyPlatformCoinJackpot(jackpot: DailyPlatformCoinJackpot) {
 
 export const Route = createFileRoute('/$locale/PRO')({
   validateSearch: (search: Record<string, unknown>) => ({
+    ...(search.embed === 'home' ? { embed: 'home' as const } : {}),
+    ...(search.from === 'home' ? { from: 'home' as const } : {}),
     platform: typeof search.platform === 'string' && search.platform.trim().length <= 120
       ? search.platform.trim()
       : undefined,
@@ -91,7 +95,7 @@ export const Route = createFileRoute('/$locale/PRO')({
     const locale = normalizeLocale(params.locale)
     const seo = getI18n(locale).homeSeo
     return {
-      links: getLocalizedSeoLinks({ locale, origin: SITE_ORIGIN, path: '/' }),
+      links: getLocalizedSeoLinks({ locale, origin: SITE_ORIGIN, path: '/PRO' }),
       meta: [
         { title: seo.title },
         { name: 'description', content: seo.description },
@@ -99,7 +103,7 @@ export const Route = createFileRoute('/$locale/PRO')({
         { property: 'og:title', content: seo.title },
         { property: 'og:description', content: seo.description },
         { property: 'og:type', content: 'website' },
-        { property: 'og:url', content: `${SITE_ORIGIN}/${locale}` },
+        { property: 'og:url', content: `${SITE_ORIGIN}/${locale}/PRO` },
         { name: 'twitter:card', content: 'summary_large_image' },
         { name: 'twitter:title', content: seo.title },
         { name: 'twitter:description', content: seo.description },
@@ -111,6 +115,8 @@ export const Route = createFileRoute('/$locale/PRO')({
 
 function ThemeMode() {
   const { platforms: sourcePlatforms } = Route.useLoaderData()
+  const embedded = Route.useSearch().embed === 'home'
+  const fromHome = Route.useSearch().from === 'home'
   const requestedLibrary = Route.useSearch().platform
   const lang = normalizeLocale(Route.useParams().locale)
   const english = lang === 'en'
@@ -125,6 +131,7 @@ function ThemeMode() {
     let addedFlash = false
     for (const item of sourcePlatforms) {
       const name = item.name.toLowerCase()
+      if (['famicom disk system', 'fds', 'symbian'].includes(name.trim())) continue
       if (name === 'genesis' || name === 'sega genesis') {
         if (!addedMd) {
           const members = sourcePlatforms.filter(entry => ['genesis', 'sega genesis'].includes(entry.name.toLowerCase()))
@@ -142,6 +149,7 @@ function ThemeMode() {
         continue
       }
       merged.push(item)
+      if (name === 'arcade') merged.push({ name: 'arcade-companions', slug: 'arcade-companions', count: arcadeLibrary.length })
     }
     const fcIndex = merged.findIndex(item => ['famicom', 'nes', 'nintendo entertainment system'].includes(item.name.toLowerCase()))
     const snesIndex = merged.findIndex(item => ['super famicom', 'snes', 'super nintendo'].includes(item.name.toLowerCase()))
@@ -183,6 +191,14 @@ function ThemeMode() {
     return requested.length > 0 && [item.name, item.slug].some(value => normalizeThemePlatformKey(value) === requested)
   })
   const [selected, setSelected] = useState(requestedLibraryIndex >= 0 ? requestedLibraryIndex : 0)
+  useEffect(() => {
+    if (!embedded) return
+    try {
+      const saved = window.sessionStorage.getItem('home-console-platform')
+      const index = platforms.findIndex(item => getThemePlatformReturnKey(item) === saved)
+      if (index >= 0) setSelected(index)
+    } catch {}
+  }, [embedded, platforms])
   const [inLibrary, setInLibrary] = useState(requestedLibraryIndex >= 0)
   const [page, setPage] = useState(1)
   const [query, setQuery] = useState('')
@@ -200,9 +216,9 @@ function ThemeMode() {
   const [backgroundReady, setBackgroundReady] = useState(false)
   const [consoleReady, setConsoleReady] = useState(false)
   const [wheelLogoStage, setWheelLogoStage] = useState(0)
-  const coinRewards = useHomeCoinRewards(2)
-  const memberSession = useMemberSession()
-  const gameLikeCounts = useGameLikeCounts()
+  const coinRewards = useHomeCoinRewards(2, !embedded)
+  const memberSession = useMemberSession(!embedded)
+  const gameLikeCounts = useGameLikeCounts(!embedded)
   const [dailyCheckIn, setDailyCheckIn] = useState({ completed: false, streak: 0 })
   const [fullscreen, setFullscreen] = useState(false)
   const [preferredMode, setPreferredMode] = useState(false)
@@ -243,7 +259,7 @@ function ThemeMode() {
       : (english ? 'Default mode disabled' : lang === 'zh-TW' ? '已取消預設模式' : '已取消默认模式'))
   }
   const asset = platform ? getThemeAsset(platform) : null
-  const activeGame = result?.games[inLibrary ? gameIndex : showcaseIndex]
+  const activeGame = result?.games[embedded ? 0 : inLibrary ? gameIndex : showcaseIndex]
   const activePreviewGame = useMemo(() => {
     if (!pspPlatform || !activeGame) return activeGame
     const id = activeGame.url_slug || activeGame._id
@@ -358,24 +374,22 @@ function ThemeMode() {
   }, [])
 
   const tryPlatformCoinDrop = useCallback(() => {
+    if (embedded) return
     const now = Date.now()
     const firstMove = !hasMovedPlatformWheel.current
     hasMovedPlatformWheel.current = true
     if (platformCoinDropTimer.current !== null || (!firstMove && now - lastPlatformCoinDrop.current < PLATFORM_COIN_DROP_COOLDOWN_MS)) return
-    const dailyJackpot = getDailyPlatformCoinJackpot(now)
-    const isDailyJackpot = !dailyJackpot.claimed && now >= dailyJackpot.unlockAt
-    if (!firstMove && !isDailyJackpot && Math.random() >= PLATFORM_COIN_DROP_CHANCE) return
+    if (!firstMove && Math.random() >= PLATFORM_COIN_DROP_CHANCE) return
 
-    const amount = isDailyJackpot ? 100 : pickPlatformCoinDropAmount()
+    const amount = pickPlatformCoinDropAmount()
     lastPlatformCoinDrop.current = now
     setPlatformCoinDrop({ id: now, amount })
     platformCoinDropTimer.current = window.setTimeout(() => {
       coinRewards.addCoins(amount, true, false)
-      if (isDailyJackpot) claimDailyPlatformCoinJackpot(dailyJackpot)
       setPlatformCoinDrop(null)
       platformCoinDropTimer.current = null
     }, 1_050)
-  }, [coinRewards.addCoins])
+  }, [embedded, coinRewards.addCoins])
 
   const move = useCallback((delta: number) => {
     if (!platforms.length) return
@@ -393,8 +407,33 @@ function ThemeMode() {
 
   useEffect(() => {
     if (!platform) return
+    if (platform.name === 'arcade-companions') {
+      const games: PublicGame[] = arcadeLibrary.filter(game => `${game.title} ${game.english}`.toLowerCase().includes(query.trim().toLowerCase())).map(game => ({ _id: game.id, url_slug: game.id, name: lang === 'en' ? game.english : game.title, game_cover: game.cover, platform: 'Arcade' }))
+      setResult({ games, pagination: { total: games.length, page: 1, limit: games.length || 1, pages: 1 } })
+      setLoading(false); setError(false); setGameIndex(0)
+      return
+    }
+    if (embedded) {
+      let cancelled = false
+      setResult(null)
+      setLoading(true)
+      const localGame = favoritesPlatform ? favoriteGames[0] : lastPlayedPlatform ? readRecentGamesForTheme()[0] : undefined
+      if (favoritesPlatform || lastPlayedPlatform) {
+        const total = favoritesPlatform ? favoriteGames.length : readRecentGamesForTheme().length
+        setResult({ games: localGame ? [localGame] : [], pagination: { total, page: 1, limit: 1, pages: 1 } })
+        setLoading(false)
+        return
+      }
+      const data = { locale: lang, platform: allGames ? undefined : platform.name, page: 1, limit: 1, query: '', sort: 'newest' as const }
+      const timer = window.setTimeout(() => {
+        homeConsolePreviewCache.load(JSON.stringify(data), () => searchGames({ data }))
+          .then(value => { if (!cancelled) setResult(value) })
+          .catch(() => {})
+          .finally(() => { if (!cancelled) setLoading(false) })
+      }, 180)
+      return () => { cancelled = true; window.clearTimeout(timer) }
+    }
     let cancelled = false
-    let hasFirstPage = false
     setLoading(true); setError(false); setGameIndex(0); setResult(null)
     if (favoritesPlatform || lastPlayedPlatform) {
       const games = favoritesPlatform ? favoriteGames : readRecentGamesForTheme()
@@ -451,29 +490,9 @@ function ThemeMode() {
       const platformNames: Array<string | undefined> = allGames
         ? [undefined]
         : mergedNames.length > 0 ? mergedNames : [platform.name]
-      const cacheKey = `${lang}:${platformNames.map(name => name || 'all-games').join('|').toLocaleLowerCase()}`
-      const cachedGames = themeGamesCache.get(cacheKey)
-      const completeGamesRequest = cachedGames ? Promise.resolve(cachedGames) : themeFirstPagesCache.load(`${cacheKey}:first`, () =>
-        Promise.all(platformNames.map(platform => searchGames({ data: { platform, locale: lang, page: 1, limit: 100, query: '', sort: 'name_asc' } }))),
-      ).then(firstPages => {
-        if (!cancelled && !query && page === 1) {
-          const total = firstPages.reduce((sum, first) => sum + first.pagination.total, 0)
-          const initial = paginateThemePlatformGames(firstPages.flatMap(first => first.games), '', 1, allGames ? 18 : 24)
-          setResult({ ...initial, pagination: { total, page: 1, limit: 24, pages: Math.max(1, Math.ceil(total / 24)) } })
-          hasFirstPage = true
-          setLoading(false)
-        }
-        return themeGamesCache.load(cacheKey, () => loadCompleteThemePlatform(platformNames, lang, firstPages))
-      })
-      const request = allGames
-        ? Promise.all([
-            completeGamesRequest,
-            themeGamesCache.load(`${lang}:latest`, () => searchGames({ data: { platform: undefined, locale: lang, page: 1, limit: 24, query: '', sort: 'newest' } }).then(value => value.games)),
-          ]).then(([games, latest]) => paginateThemePlatformGames(games, query, page, 18, latest))
-        : completeGamesRequest.then(games => paginateThemePlatformGames(games, query, page, 24))
-      request
-        .then(value => { if (!cancelled) setResult(value) })
-        .catch(() => { if (!cancelled && !hasFirstPage) setError(true) })
+      loadThemeGamePage(searchGames, { platforms: platformNames, locale: lang, page, query, newest: allGames }, () => !cancelled)
+        .then(value => { if (!cancelled) setResult(prioritizeFirstPageVideos(value, page)) })
+        .catch(() => { if (!cancelled) setError(true) })
         .finally(() => { if (!cancelled) setLoading(false) })
     }, query ? 220 : 0)
     return () => { cancelled = true; window.clearTimeout(timer) }
@@ -494,14 +513,14 @@ function ThemeMode() {
   useEffect(() => {
     const previous = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    root.current?.focus()
+    if (!embedded) root.current?.focus()
     const changed = () => setFullscreen(Boolean(document.fullscreenElement))
     document.addEventListener('fullscreenchange', changed)
     return () => { document.body.style.overflow = previous; document.removeEventListener('fullscreenchange', changed) }
   }, [])
 
   useEffect(() => {
-    if (!inLibrary) {
+    if (!inLibrary && !embedded) {
       if (!platforms.length) return
       const preloadNeighbors = () => {
         const sources = new Set<string>()
@@ -547,7 +566,29 @@ function ThemeMode() {
     } catch { setNotice(english ? 'Browser fullscreen unavailable. Window-filling mode is active.' : '当前浏览器不支持全屏，已使用铺满窗口模式。') }
   }
 
+  useEffect(() => {
+    if (!embedded) return
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault()
+      window.parent.postMessage({ type: 'home-console-scroll', deltaY: event.deltaY, deltaMode: event.deltaMode }, window.location.origin)
+    }
+    const selectPlatform = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== window.parent || event.data?.type !== 'home-console-platform-wheel') return
+      if (Date.now() - lastWheel.current < 180) return
+      lastWheel.current = Date.now()
+      move(event.data.direction > 0 ? 1 : -1)
+    }
+    window.addEventListener('wheel', wheel, { passive: false })
+    window.addEventListener('message', selectPlatform)
+    return () => { window.removeEventListener('wheel', wheel); window.removeEventListener('message', selectPlatform) }
+  }, [embedded, selected])
+
   function enter() {
+    if (embedded) {
+      try { window.sessionStorage.setItem('home-console-platform', getThemePlatformReturnKey(platform)) } catch {}
+      window.top!.location.href = `/${lang}/PRO?from=home&platform=${encodeURIComponent(getThemePlatformReturnKey(platform))}`
+      return
+    }
     setInLibrary(true); setGameIndex(0)
   }
   function back() { setInLibrary(false); setQuery(''); setPage(1) }
@@ -571,7 +612,7 @@ function ThemeMode() {
   const box = (position: number[], size: number[]): CSSProperties => ({ left: `${position[0] * 100}%`, top: `${position[1] * 100}%`, width: `${size[0] * 100}%`, height: `${size[1] * 100}%` })
 
   return (
-    <div className="kt-root" ref={root} tabIndex={-1} onKeyDown={keyDown}>
+    <div className={`kt-root${embedded ? ' kt-home-embed' : ''}`} ref={root} tabIndex={-1} onKeyDown={keyDown}>
       <div className="kt-rotate-notice" role="status">
         <span aria-hidden="true">↻</span>
         <strong>{english ? 'Please rotate your phone' : lang === 'ja' ? 'スマートフォンを横向きにしてください' : lang === 'zh-TW' ? '請將手機旋轉為橫屏' : '请将手机旋转为横屏'}</strong>
@@ -584,6 +625,7 @@ function ThemeMode() {
           <img alt="" className="kt-background" decoding="async" fetchPriority="high" key={asset.background} onLoad={() => setBackgroundReady(true)} src={getThemeBackgroundVariant(asset.background, 1920, 'webp')} />
         </picture>
         <div className="kt-shade" />
+        {embedded ? <div className="kt-home-console-like"><PspLikeButton gameId="home-console-mode" locale={lang} icon="thumb" labelSubject={english ? 'Like console mode' : '为首页主机模式点赞'} /></div> : null}
         <header className="kt-header">
           <button className={preferredMode ? 'is-liked' : ''} onClick={togglePreferredMode}>{preferredMode ? (english ? 'Default' : lang === 'zh-TW' ? '已設預設' : '已设默认') : (english ? 'Set default' : lang === 'zh-TW' ? '預設模式' : '默认模式')} ♥</button>
           <button onClick={toggleFullscreen}>{fullscreen ? (english ? 'Exit fullscreen' : '退出全屏') : (english ? 'Fullscreen' : '全屏')} ⛶</button>
@@ -603,7 +645,7 @@ function ThemeMode() {
           </section>
           <div className="kt-scene" key={platform.name}>
             {asset.console ? <>
-              <div className={`kt-machine-video ${centeredCollectionPreview ? 'is-centered' : ''} ${!preciselyCenteredPlatform && centeredCollectionPreview ? 'is-nudged-left' : ''} ${atariPlatform ? 'is-atari' : ''} ${gbaPlatform ? 'is-gba' : ''} ${sega32xPlatform ? 'is-sega32x' : ''}`} style={{ ...box(asset.videoPosition, asset.videoSize), ...(gbaPlatform ? { height: `calc(${asset.videoSize[1] * 100}% + 3px)` } : {}), ...(sega32xPlatform ? { width: `calc(${asset.videoSize[0] * 100}% + 5px)` } : {}), ...(virtualBoyPlatform ? { width: `calc(${asset.videoSize[0] * 100}% + 40px)` } : {}) }}><GamePreview allowVideo={criticalImagesReady} game={activePreviewGame} playing={pageVisible} /></div>
+              <div className={`kt-machine-video ${centeredCollectionPreview ? 'is-centered' : ''} ${!preciselyCenteredPlatform && centeredCollectionPreview ? 'is-nudged-left' : ''} ${atariPlatform ? 'is-atari' : ''} ${gbaPlatform ? 'is-gba' : ''} ${sega32xPlatform ? 'is-sega32x' : ''}`} style={{ ...box(asset.videoPosition, asset.videoSize), ...(gbaPlatform ? { height: `calc(${asset.videoSize[1] * 100}% + 3px)` } : {}), ...(sega32xPlatform ? { width: `calc(${asset.videoSize[0] * 100}% + 5px)` } : {}), ...(virtualBoyPlatform ? { width: `calc(${asset.videoSize[0] * 100}% + 40px)` } : {}) }}><GamePreview allowVideo={!embedded && criticalImagesReady} game={activePreviewGame} playing={pageVisible} /></div>
               <img className="kt-console" src={getCompactThemeConsole(asset.console)} decoding="async" fetchPriority="high" alt="" onLoad={() => setConsoleReady(true)} style={box(asset.consolePosition, asset.consoleSize)} />
             </> : <div className="kt-fallback-preview"><GamePreview allowVideo={criticalImagesReady} game={activePreviewGame} playing={pageVisible} /></div>}
           </div>
@@ -618,7 +660,7 @@ function ThemeMode() {
           </div>
           <img src={getLosslessThemeImage('/themes/es-k-team/wheel.png')} decoding="async" className="kt-wheel-art" alt="" />
           <nav className="kt-wheel" aria-label={english ? 'Select platform' : '选择游戏平台'}
-            onWheel={event => { if (Math.abs(event.deltaY) > 8 && Date.now() - lastWheel.current > 180) { lastWheel.current = Date.now(); move(event.deltaY > 0 ? 1 : -1) } }}
+            onWheel={event => { if (!embedded && Math.abs(event.deltaY) > 8 && Date.now() - lastWheel.current > 180) { lastWheel.current = Date.now(); move(event.deltaY > 0 ? 1 : -1) } }}
             onTouchStart={event => { touchY.current = event.touches[0].clientY }}
             onTouchEnd={event => { const delta = touchY.current - event.changedTouches[0].clientY; if (Math.abs(delta) > 25) move(delta > 0 ? 1 : -1) }}>
             {platforms.map((item, index) => {
@@ -641,7 +683,7 @@ function ThemeMode() {
           <img className="kt-pointer" src={getPixelThemeImage(asset.pointer)} decoding="async" alt="" />
         </> : <section className="kt-library">
           <div className="kt-library-top">
-            <button onClick={back}>← {english ? 'Platforms' : '平台选择'}</button><h1>{platformLabel}</h1>
+            <button onClick={back}>← {english ? 'Platforms' : '平台选择'}</button>{fromHome ? <a className="kt-library-home-return" href={`/${lang}#home-console`} onClick={() => { try { window.sessionStorage.setItem('home-console-platform', getThemePlatformReturnKey(platform)) } catch {} }}>{english ? 'Return to homepage console' : '返回首页主机模式'}</a> : null}<h1>{platformLabel}</h1>
             {(switchPlatform || pspPlatform) ? <a
               className="kt-library-archive"
               href={switchPlatform ? 'https://www.kdocs.cn/l/cs8H4NUI4lC4' : 'https://www.kdocs.cn/l/coH3Z1VLgop3'}
@@ -682,15 +724,18 @@ function ThemeMode() {
                 <a
                   className={`kt-game-select${switchPlatform || pspPlatform ? ' kt-download-card' : ''}${pspPlatform ? ' kt-psp-download-card' : ''}`}
                   data-start-game
-                  href={switchPlatform ? `/${lang}/platform/switch/${id}#PRO` : pspPlatform ? `/${lang}/platform/psp/${id}#PRO` : `/${lang}/games/${id}#PRO`}
+                  href={(platform.name === 'arcade-companions' ? arcadeLibrary.find(game => game.id === id)?.href : undefined) ?? getCoinEntertainmentHref(id, lang) ?? (switchPlatform ? `/${lang}/platform/switch/${id}#PRO` : pspPlatform ? `/${lang}/platform/psp/${id}#PRO` : `/${lang}/games/${id}#PRO`)}
                   onFocus={() => setGameIndex(index)}
+                  onAuxClick={event => { if (event.button !== 1) return; if (platform.name === 'arcade-companions') recordCoinGameClick(id); if (fromHome) void addPspGameLike('home-console-mode').catch(() => {}) }}
                   onClick={() => {
-                    rememberGameDetailReturnPath(lang, `/${lang}/PRO?platform=${encodeURIComponent(getThemePlatformReturnKey(platform))}`)
+                    if (platform.name === 'arcade-companions') recordCoinGameClick(id)
+                    if (fromHome) void addPspGameLike('home-console-mode').catch(() => {})
+                    rememberGameDetailReturnPath(lang, fromHome ? `/${lang}#home-console` : `/${lang}/PRO?platform=${encodeURIComponent(getThemePlatformReturnKey(platform))}`)
                   }}
                 >
                   <span className="kt-game-number">{String((page - 1) * 24 + index + 1).padStart(3, '0')}</span>
                   <ThemeGameCardPreview game={game} eager={index < 6} />
-                  <strong className={pspPlatform ? 'kt-psp-title-line' : undefined}><span>{game.name}</span></strong>
+                  <strong className={platform.name === 'arcade-companions' ? 'kt-arcade-title-line' : pspPlatform ? 'kt-psp-title-line' : undefined}><span>{game.name}</span>{platform.name === 'arcade-companions' ? <CoinGameVisitHeart game={id} title={game.name} inline /> : null}</strong>
                   {(switchPlatform || pspPlatform) ? <small className="kt-game-meta">{formatThemeLibraryCardMeta(game)}</small> : null}
                 </a>
                 {(pspPlatform || switchPlatform) ? <PspLikeButton className={`kt-download-like ${pspPlatform ? 'kt-psp-like' : ''}`} gameId={id} locale={lang} /> : null}
@@ -700,14 +745,13 @@ function ThemeMode() {
           </div>
           <div className="kt-pagination"><button disabled={loading || page <= 1} onClick={() => setPage(v => v - 1)}>← {english ? 'Previous' : '上一页'}</button><span>{page} / {result?.pagination.pages || 1}</span><button disabled={loading || !result || page >= result.pagination.pages} onClick={() => setPage(v => v + 1)}>{english ? 'Next' : '下一页'} →</button></div>
         </section>}
-        <footer className="kt-footer">
+        {!embedded && <footer className="kt-footer">
           <div className="kt-footer-brand">
-            <a href={`/${lang}#classic`} aria-label={layoutCopy.siteName}><img src="/logo-small.webp" alt="" /><span className="kt-footer-title"><strong>{layoutCopy.siteName}</strong><small>{layoutCopy.siteSlogan}</small></span></a>
+            <a href={`/${lang}#classic`} aria-label={layoutCopy.siteName}><span className="kt-footer-title"><strong>{layoutCopy.siteName}</strong><small>{layoutCopy.siteSlogan}</small></span></a>
             <HomeCoinBag balance={coinRewards.balance} lang={lang} onOpen={() => {}} />
             <MemberAccountButton locale={lang} />
-            {memberSession ? <CoinRankBadge balance={memberSession.coinBalance} compact lang={lang} /> : null}
             <Link className="kt-footer-shortcut" to="/$locale/platform/$platformId" params={{ locale: lang, platformId: 'coin' }} hash="PRO">{getThemeFooterCopy(lang).coinMode}</Link>
-            <Link className="kt-footer-shortcut" to="/$locale/original-games" params={{ locale: lang }} hash="PRO">{getOriginalGamesTitle(lang)}</Link>
+            <Link className="kt-footer-shortcut" to="/$locale/mahjong" params={{ locale: lang }} hash="PRO">{getCoinEntertainmentTitle(lang)}</Link>
           </div>
           <span className="kt-footer-help"><strong>{english ? 'Game community QQ group: 62119057' : '游戏交流Q群：62119057'}</strong><small>{english ? 'For the active WeChat group, scan the QR code on the home page and request an invite.' : '喜欢V群的（比较活跃）：扫主页的码-需要手拉'}</small></span>
           <div className="kt-footer-actions">
@@ -718,7 +762,7 @@ function ThemeMode() {
             </div></details>
             <span className="kt-version">v1.1</span>
           </div>
-        </footer>
+        </footer>}
         {notice && <button className="kt-notice" onClick={() => setNotice('')}>{notice} ×</button>}
       </div>
       <CoinRewardPopup feedback={coinRewards.rewardFeedback} />
@@ -727,10 +771,10 @@ function ThemeMode() {
 }
 
 function getThemeFooterCopy(lang: ReturnType<typeof normalizeLocale>) {
-  if (lang === 'zh-TW') return { coinMode: '金幣模式', watching: '看別人在玩什麼' }
-  if (lang === 'en') return { coinMode: 'Coin Mode', watching: 'See What Others Play' }
-  if (lang === 'ja') return { coinMode: 'コインモード', watching: 'みんなが遊んでいるゲーム' }
-  return { coinMode: '金币模式', watching: '看别人在玩什么' }
+  if (lang === 'zh-TW') return { coinMode: '段位遊戲', watching: '看別人在玩什麼' }
+  if (lang === 'en') return { coinMode: 'Rank Games', watching: 'See What Others Play' }
+  if (lang === 'ja') return { coinMode: 'ランクゲーム', watching: 'みんなが遊んでいるゲーム' }
+  return { coinMode: '段位游戏', watching: '看别人在玩什么' }
 }
 
 function getLocalDateKey(date: Date) {
@@ -846,84 +890,6 @@ function prioritizeFirstPageVideos(result: GameSearchResult, page: number) {
         return Number(rightHasVideo) - Number(leftHasVideo) || left.index - right.index
       })
       .map(item => item.game),
-  }
-}
-
-async function loadCompleteThemePlatform(
-  platformNames: Array<string | undefined>,
-  locale: ReturnType<typeof normalizeLocale>,
-  firstPages: Array<GameSearchResult>,
-) {
-  const groups = await Promise.all(platformNames.map(async (platform, index) => {
-    const first = firstPages[index]
-    const remaining = []
-    const pages = Array.from({ length: Math.max(0, first.pagination.pages - 1) }, (_, index) => index + 2)
-    for (let offset = 0; offset < pages.length; offset += 4) {
-      remaining.push(...await Promise.all(pages.slice(offset, offset + 4).map(page =>
-        searchGames({ data: { platform, locale, page, limit: 100, query: '', sort: 'name_asc' } }),
-      )))
-    }
-    return [first.games, ...remaining.map(result => result.games)].flat()
-  }))
-
-  const seen = new Set<string>()
-  const games = groups.flat().filter(game => {
-    const id = game.url_slug || game._id || game.name
-    if (!id || seen.has(id)) return false
-    seen.add(id)
-    return true
-  })
-  return games
-}
-
-function paginateThemePlatformGames(
-  games: Array<PublicGame>,
-  query: string,
-  page: number,
-  firstPageVideoLimit: number,
-  newestGames: Array<PublicGame> = [],
-): GameSearchResult {
-  const normalizedQuery = query.trim().toLocaleLowerCase()
-  const filtered = normalizedQuery
-    ? games.filter(game => [game.name, game.keywords, game.description, game.developer, game.platform, ...(game.categories || [])]
-        .filter(Boolean)
-        .join(' ')
-        .toLocaleLowerCase()
-        .includes(normalizedQuery))
-    : games
-  const limit = 24
-  const videos = filtered.filter(game => Boolean(game.game_video && /\.(mp4|webm)(\?|$)/i.test(game.game_video)))
-  const images = filtered.filter(game => !game.game_video || !/\.(mp4|webm)(\?|$)/i.test(game.game_video))
-  const filteredIds = new Set(filtered.map(game => game.url_slug || game._id || game.name))
-  const latestLimit = newestGames.length > 0 ? Math.max(0, limit - firstPageVideoLimit) : 0
-  const latestFill = newestGames
-    .filter(game => {
-      const id = game.url_slug || game._id || game.name
-      return Boolean(id && filteredIds.has(id))
-    })
-    .slice(0, latestLimit)
-  const latestIds = new Set(latestFill.map(game => game.url_slug || game._id || game.name))
-  const promotedVideos = videos
-    .filter(game => !latestIds.has(game.url_slug || game._id || game.name))
-    .slice(0, firstPageVideoLimit)
-  const firstPageIds = new Set([...promotedVideos, ...latestFill].map(game => game.url_slug || game._id || game.name))
-  const fallbackFill = [...videos, ...images]
-    .filter(game => !firstPageIds.has(game.url_slug || game._id || game.name))
-    .slice(0, Math.max(0, limit - firstPageIds.size))
-  const firstPage = [...latestFill, ...promotedVideos, ...fallbackFill]
-  const completeFirstPageIds = new Set(firstPage.map(game => game.url_slug || game._id || game.name))
-  const ordered = [
-    ...firstPage,
-    ...videos.filter(game => !completeFirstPageIds.has(game.url_slug || game._id || game.name)),
-    ...images.filter(game => !completeFirstPageIds.has(game.url_slug || game._id || game.name)),
-  ]
-  const pages = Math.max(1, Math.ceil(ordered.length / limit))
-  const safePage = Math.min(page, pages)
-  const start = (safePage - 1) * limit
-
-  return {
-    games: ordered.slice(start, start + limit),
-    pagination: { total: ordered.length, page: safePage, limit, pages },
   }
 }
 

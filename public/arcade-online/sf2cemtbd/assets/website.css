@@ -1,0 +1,40 @@
+/* Website-only six-button layout. The verified minitool stays unchanged. */
+.console-shell [data-action="menu"] { display:block!important; }
+.utility-options > [hidden] { display:none!important; }
+.function-bar { grid-template-columns:1fr!important; }
+.function-bar [data-action="record"] { display:none!important; }
+.arcade-back { display:block;text-align:center;padding:12px;color:inherit; }
+.console-shell .screen-frame:has(.welcome-screen) { z-index:6; }
+.welcome-screen { padding:14px; }
+.welcome-screen h1 { font-size:clamp(16px,2.2vw,24px); }
+.welcome-screen p { font-size:12px; }
+.web-map-row { grid-template-columns:54px 1fr 1fr; }
+body.web-desktop .console-shell .screen-frame { position:absolute;left:50%;width:min(calc(100vw - 460px),calc((100dvh - 190px)*1.5));transform:translateX(-50%); }
+body.web-desktop .console-shell .controls { position:absolute;inset:0;height:100%;background:transparent;pointer-events:none; }
+body.web-desktop .controls button,body.web-desktop .dpad { pointer-events:auto; }
+body.web-desktop .console-shell .dpad { top:50%;transform:translateY(-50%); }
+body.web-desktop .console-shell .action-buttons { top:50%!important;transform:translateY(-50%)!important; }
+body.web-desktop .console-shell .system-buttons { top:auto;bottom:78px;width:156px!important;left:auto;right:34px;margin:0; }
+body.web-desktop .console-shell .system-buttons > button { width:100%!important;margin:0!important; }
+body.web-desktop .console-shell .function-bar { position:absolute;left:50%; }
+body.web-mobile-landscape .console-shell .screen-ratio {
+  left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
+  width:var(--web-game-width)!important;height:var(--web-game-height)!important;
+  transform:translate(-50%,-50%);aspect-ratio:3/2!important;
+}
+/* Filter output sits above the composite canvas; native touch targets stay visible. */
+body.web-mobile-landscape .console-shell .controls { opacity:1;z-index:6!important; }
+body.web-mobile-landscape .console-shell .function-bar { opacity:1;z-index:7!important; }
+body.web-mobile-landscape .console-shell .screen-bottom-band { opacity:1;z-index:7!important; }
+@media (max-width:999px) and (orientation:portrait) {
+  body .console-shell .controls .action-buttons { right:8px!important;width:168px!important; }
+  body .console-shell .controls .action-buttons .action { width:62px!important;height:62px!important; }
+  .console-shell .function-bar { bottom:calc(12px + env(safe-area-inset-bottom,0px))!important; }
+}
+@media (orientation:landscape) {
+  body:not(.web-desktop) .console-shell .action-buttons { height:210px!important;width:160px!important; }
+  body:not(.web-desktop) .console-shell .controls .action-buttons .action { width:56px!important;height:56px!important; }
+  body:not(.web-desktop) .console-shell .controls .action-buttons .action[data-key="10"],body:not(.web-desktop) .console-shell .controls .action-buttons .action[data-key="11"] { top:8px!important; }
+  body:not(.web-desktop) .console-shell .controls .action-buttons .action[data-key="8"],body:not(.web-desktop) .console-shell .controls .action-buttons .action[data-key="9"] { top:77px!important; }
+  body:not(.web-desktop) .console-shell .controls .action-buttons .action[data-key="0"],body:not(.web-desktop) .console-shell .controls .action-buttons .action[data-key="1"] { top:146px!important; }
+}

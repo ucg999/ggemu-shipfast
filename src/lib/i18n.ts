@@ -1,3 +1,4 @@
+import { getPriorityGameSeo } from './priority-game-seo'
 import type { Locale, PublicGame } from '#/lib/ggemu'
 import { enHomeFaqs, enMessages } from '#/lib/i18n/en'
 import { jaHomeFaqs, jaMessages } from '#/lib/i18n/ja'
@@ -42,6 +43,8 @@ export function getHomeFaqs(locale: Locale) {
 }
 
 export function getGameDetailFaqs(game: PublicGame, locale: Locale) {
+  const priority = locale === 'zh-CN' ? getPriorityGameSeo(game) : undefined
+  if (priority) return priority.faqs
   const name = game.name?.trim() || 'this game'
   const platform = game.platform?.trim()
   const developer = game.developer?.trim()
@@ -146,6 +149,8 @@ function truncateText(value: string, maxLength: number) {
 }
 
 export function buildGameDetailSeo(game: PublicGame, locale: Locale) {
+  const priority = locale === 'zh-CN' ? getPriorityGameSeo(game) : undefined
+  if (priority) return { title: priority.title, description: priority.description, keywords: game.keywords || '' }
   const name = game.name?.trim() || 'Retro Game'
   const platform = game.platform?.trim()
   const year = game.released_year?.trim()

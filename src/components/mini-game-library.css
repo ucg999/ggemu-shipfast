@@ -1,0 +1,111 @@
+.mini-library {
+  --mini-ink: #303236;
+  --mini-muted: #7a7c7f;
+  --mini-line: #dcdedc;
+  --mini-accent: #bc3838;
+  min-height: 80vh;
+  padding: 28px 30px 48px;
+  background: #f0f0ed;
+  color: var(--mini-ink);
+}
+.mini-library * { box-sizing: border-box; }
+.mini-library-inner { max-width: 1180px; margin: auto; }
+.mini-library-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.mini-library h1 { font-size: 26px; font-weight: 650; letter-spacing: -.6px; margin: 0; }
+.mini-search { display: flex; align-items: center; gap: 8px; width: 270px; height: 36px; padding: 0 11px; background: #f8f8f6; border: 1px solid var(--mini-line); border-radius: 5px; color: var(--mini-muted); }
+.mini-search input { min-width: 0; width: 100%; border: 0; outline: none; background: transparent; font: inherit; font-size: 12px; color: var(--mini-ink); }
+.mini-search input::-webkit-search-cancel-button { display: none; }
+.mini-search:focus-within { border-color: #999d9d; }
+.mini-search button { border: 0; background: transparent; color: var(--mini-muted); font-size: 19px; cursor: pointer; }
+.mini-save-guide { margin: 10px 0 24px; border-bottom: 1px solid var(--mini-line); }
+.mini-save-guide > button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 0; border: 0; background: transparent; text-align: left; cursor: pointer; color: var(--mini-muted); }
+.mini-save-guide strong { font-size: 11px; font-weight: 400; }
+.mini-guide-more { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 10px; white-space: nowrap; }
+.mini-help-content:not([hidden]) { display: flex; align-items: flex-start; gap: 25px; padding: 8px 0 22px; font-size: 12px; line-height: 1.9; color: var(--mini-muted); }
+.mini-help-content h2 { margin: 0 0 7px; font-size: 14px; font-weight: 600; color: var(--mini-ink); }
+.mini-help-content p { margin: 6px 0; }
+.mini-help-content img { width: 110px; height: auto; flex-shrink: 0; }
+.mini-library-body { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 26px; align-items: start; }
+.mini-category-sidebar { position: sticky; top: 90px; max-height: calc(100dvh - 104px); overflow-y: auto; background: #e8e9e6; border-radius: 5px; padding: 14px 7px; scrollbar-width: thin; scrollbar-color: #c9cbc7 transparent; }
+.mini-category-sidebar h2, .mini-category-sidebar h3 { margin: 0 8px 10px; font-size: 10px; font-weight: 400; color: var(--mini-muted); }
+.mini-category-sidebar h3 { border-top: 1px solid #d4d7d3; margin-top: 16px; padding-top: 15px; }
+.mini-platforms, .mini-categories { display: flex; flex-direction: column; gap: 3px; }
+.mini-platforms button, .mini-categories button { position: relative; display: flex; align-items: center; gap: 7px; width: 100%; min-height: 38px; padding: 8px 10px; border: 0; border-radius: 3px; text-align: left; font: inherit; font-size: 11px; color: #666b6c; background: transparent; cursor: pointer; }
+.mini-platforms button i { font-size: 14px; color: #8b9090; }
+.mini-platforms button span { flex: 1; }
+.mini-platforms small { color: #929696; font-size: 9px; }
+.mini-platforms button:hover, .mini-categories button:hover { background: #dedfdb; }
+.mini-platforms button[aria-pressed=true], .mini-categories button[aria-pressed=true] { background: #f8f8f6; color: #303236; font-weight: 600; }
+.mini-platforms button[aria-pressed=true]::before, .mini-categories button[aria-pressed=true]::before { content: ''; position: absolute; left: 0; top: 11px; bottom: 11px; width: 2px; background: var(--mini-accent); }
+.mini-categories button { min-height: 34px; }
+.mini-library-catalog { min-width: 0; }
+.mini-results-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 1px 0 17px; font-size: 11px; color: var(--mini-muted); }
+.mini-results-bar p { margin: 0; }
+.mini-results-bar b { color: var(--mini-ink); font-weight: 500; }
+.mini-results-bar p button { border: 0; background: transparent; margin-left: 12px; padding: 0; color: #6c7479; text-decoration: underline; cursor: pointer; }
+.mini-results-bar label { display: flex; align-items: center; gap: 6px; }
+.mini-results-bar select { border: 0; background: transparent; color: #4a4e50; font: inherit; font-size: 11px; cursor: pointer; }
+.mini-game-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 18px; list-style: none; padding: 0; margin: 0; }
+.mini-game-card { min-width: 0; }
+.mini-game-companion{display:flex;justify-content:flex-end;padding-top:5px}.mini-game-companion button{border:0;background:transparent;color:#657d6d;font:inherit;font-size:10px;line-height:1.8;padding:2px 0 2px 8px;white-space:nowrap;cursor:pointer}.mini-game-companion button:hover{color:#355c43;text-decoration:underline}
+.mini-game-cover { display: block; overflow: hidden; aspect-ratio: 3/4; border-radius: 5px; border: 1px solid #d8dad6; background: #e5e6e2; }
+.mini-game-cover > img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.mini-game-cover:hover { border-color: #a3a8a6; }
+.mini-game-info { display: flex; align-items: flex-start; justify-content: space-between; gap: 7px; padding: 9px 0 0; }
+.mini-game-info h2 { min-width: 0; margin: 0; font-size: 12px; line-height: 1.7; font-weight: 500; }
+.mini-game-info h2 a { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-game-info h2 a:hover { text-decoration: underline; }
+.mini-game-info > button { flex-shrink: 0; padding-top: 2px; }
+.mini-library :focus-visible { outline: 2px solid #9a6161; outline-offset: 3px; }
+.mini-empty { padding: 65px 8px; text-align: center; }
+.mini-empty > span { font-size: 35px; color: #a3a7a6; }
+.mini-empty h2 { font-size: 16px; font-weight: 500; margin: 10px 0; }
+.mini-empty p { font-size: 12px; color: var(--mini-muted); }
+.mini-empty button { margin-top: 18px; border: 1px solid var(--mini-line); background: #f8f8f6; padding: 8px 15px; border-radius: 4px; font-size: 12px; cursor: pointer; }
+@media (min-width: 1400px) { .mini-game-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (min-width: 900px) {
+  .mini-library { height: var(--mini-page-height, calc(100dvh - 88px)); min-height: 0; padding: 24px 28px; }
+  .mini-library-inner { max-width: none; width: 100%; height: 100%; display: flex; flex-direction: column; }
+  .mini-library-header, .mini-save-guide { flex-shrink: 0; }
+  .mini-library-body { flex: 1; min-height: 0; }
+  .mini-category-sidebar { position: static; height: 100%; max-height: 100%; }
+  .mini-library-catalog { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+  .mini-results-bar { flex-shrink: 0; }
+  .mini-game-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); flex: 1; min-height: 0; overflow-y: auto; align-content: start; padding-right: 8px; scrollbar-width: thin; scrollbar-color: #c9cbc7 transparent; }
+  .mini-empty { flex: 1; overflow-y: auto; }
+  .mini-library-catalog:has(.mini-empty) .mini-game-grid { display: none; }
+}
+@media (max-width: 600px) {
+  .mini-library { padding: 18px 8px 32px; }
+  .mini-library-header { gap: 12px; padding: 0 3px; }
+  .mini-library h1 { font-size: 21px; white-space: nowrap; }
+  .mini-search { width: 155px; max-width: 47%; height: 32px; padding: 0 8px; }
+  .mini-search input { font-size: 10px; }
+  .mini-save-guide { margin: 5px 2px 16px; }
+  .mini-save-guide > button { padding: 10px 0; }
+  .mini-save-guide strong { font-size: 9px; }
+  .mini-guide-more { font-size: 9px; gap: 8px; }
+  .mini-help-content:not([hidden]) { font-size: 11px; gap: 12px; padding: 8px 0 16px; }
+  .mini-help-content h2 { font-size: 12px; }
+  .mini-help-content img { width: 80px; }
+  .mini-library-body { grid-template-columns: 79px minmax(0, 1fr); gap: 9px; }
+  .mini-category-sidebar { top: 70px; max-height: calc(100dvh - 82px); padding: 11px 4px; border-radius: 4px; }
+  .mini-category-sidebar h2, .mini-category-sidebar h3 { font-size: 9px; margin-left: 4px; margin-right: 0; }
+  .mini-platforms button, .mini-categories button { min-height: 37px; padding: 7px 5px; font-size: 9px; gap: 3px; line-height: 1.6; }
+  .mini-platforms button i { display: none; }
+  .mini-platforms small { font-size: 8px; flex-shrink: 0; }
+  .mini-categories button { min-height: 31px; }
+  .mini-game-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 17px 6px; }
+  .mini-game-cover { border-radius: 3px; }
+  .mini-game-info { display: block; padding-top: 6px; }
+  .mini-game-info h2 { font-size: 10px; line-height: 1.6; }
+  .mini-game-info > button { margin-top: 2px; font-size: 9px; }
+  .mini-results-bar { gap: 3px; min-height: 30px; padding: 0 0 11px; font-size: 9px; }
+  .mini-results-bar label { gap: 1px; }
+  .mini-results-bar select { font-size: 9px; max-width: 70px; padding: 0; }
+  .mini-results-bar p button { display: block; margin: 4px 0 0; }
+  .mini-empty { padding-top: 38px; }
+  .mini-empty h2 { font-size: 13px; }
+}
+
+@media(max-width:600px){.mini-library--arcade .mini-library-header{flex-wrap:wrap}.mini-library--arcade .mini-library-header h1{font-size:20px}.mini-library--arcade .mini-library-actions{flex-basis:100%}}

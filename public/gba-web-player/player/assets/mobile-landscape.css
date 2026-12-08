@@ -1,0 +1,60 @@
+/* Match GBA 5.0 on touch devices while preserving the desktop layout. */
+body.gba-mobile-landscape .console-shell {
+  max-width: none !important; width: 100%; height: 100%;
+  padding: 0 !important; display: block !important;
+}
+body.gba-mobile-landscape.manual-landscape .console-shell { width: 100vh; width: 100dvh; height: 100vw; }
+body.gba-mobile-landscape .console-shell .screen-frame {
+  position: absolute !important; inset: 0 !important;
+  width: 100% !important; height: 100% !important; max-width: none !important;
+  transform: none !important; border: 0 !important; border-radius: 0 !important; margin: 0 !important;
+}
+body.gba-mobile-landscape .console-shell .screen-ratio {
+  position: absolute !important; inset: 0; width: 100%; height: 100%;
+  padding: 0 !important; aspect-ratio: auto !important;
+}
+body.gba-mobile-landscape .screen-top-band,
+body.gba-mobile-landscape .console-brand { display: none !important; }
+body.gba-mobile-landscape .console-shell .screen-bottom-band {
+  position: absolute; top: 8px; bottom: auto; left: 50%; right: auto;
+  width: auto; height: 29px; padding: 0; transform: translateX(-50%);
+  background: transparent; white-space: nowrap; z-index: 7;
+}
+body.gba-mobile-landscape .console-shell .controls {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  z-index: 2; pointer-events: none;
+}
+body.gba-mobile-landscape .console-shell .controls button,
+body.gba-mobile-landscape .console-shell .dpad { pointer-events: auto; }
+body.gba-mobile-landscape .console-shell .dpad {
+  top: auto !important; bottom: 48px; left: 22px !important;
+  transform: scale(1) !important; transform-origin: left bottom;
+}
+body.gba-mobile-landscape .console-shell .action-buttons {
+  top: auto !important; bottom: 70px; right: 24px !important;
+  transform: scale(1) !important; transform-origin: right bottom;
+}
+body.gba-mobile-landscape .console-shell .system-buttons {
+  top: auto !important; left: auto !important; bottom: 14px !important;
+  right: 24px !important; margin: 0 !important;
+}
+body.gba-mobile-landscape .console-shell .function-bar {
+  position: absolute; top: auto !important; bottom: 12px !important;
+  left: 50% !important; right: auto !important; width: 44% !important;
+  max-width: 460px; height: 38px; margin: 0; transform: translateX(-50%) !important;
+  padding: 2px; background: transparent; border-color: transparent; z-index: 3;
+}
+body.gba-mobile-landscape .console-shell .function-bar button { font-size: 11px; }
+/* The visible canvas draws controls; these transparent elements receive input. */
+body.gba-mobile-landscape .controls,
+body.gba-mobile-landscape .function-bar,
+body.gba-mobile-landscape .screen-bottom-band { opacity: 0; }
+.console-shell > .hud-toggle {
+  position: absolute; top: 10px; right: 12px; z-index: 12;
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; opacity: 0; touch-action: none;
+}
+.console-shell > .hud-toggle::before { content: ''; position: absolute; inset: -7px; border-radius: 50%; }
+.console-shell > .hud-toggle[hidden] { display: none !important; }
+.console-shell.minimal-hud .screen-bottom-band,
+.console-shell.minimal-hud .function-bar,
+.console-shell.minimal-hud .console-brand { visibility: hidden !important; pointer-events: none !important; }

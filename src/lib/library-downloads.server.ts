@@ -2,6 +2,7 @@ export type DownloadPlatform = 'psp' | 'switch'
 
 const DOWNLOAD_URLS: Record<DownloadPlatform, Record<string, string>> = {
   psp: {
+    'crisis-core-final-fantasy-vii': 'https://pan.baidu.com/s/19OF6rO9gRrAIA_pFkB_7jw?pwd=384a',
     'tales-of-phantasia-narikiri-dungeon-x': 'https://pan.baidu.com/s/1-wXLBASytlJmlRPI62r3xw?pwd=9999',
     'ridge-racer': 'https://pan.baidu.com/s/1pSdu1XeGRhPVNgMIrupP4w?pwd=9999',
     'monster-hunter-portable': 'https://pan.baidu.com/s/1ua3xTM1tSvb7Y7nKiMfY8w?pwd=9999',
@@ -18,6 +19,10 @@ const DOWNLOAD_URLS: Record<DownloadPlatform, Record<string, string>> = {
     'moto-gp': 'https://pan.baidu.com/s/1VyIkxvIP7INThktQ_eYvPA?pwd=9999',
   },
   switch: {
+    'one-piece-grand-gourmet': 'https://pan.baidu.com/s/1qDWhLc_N-nXUSFLwu_5U0g?pwd=hkam',
+    'ultra-street-fighter-iv': 'https://pan.baidu.com/s/1TMlVrpBWQdqbmXj25R__ow?pwd=vh55',
+    'it-takes-two': 'https://pan.baidu.com/s/1LQrR2VIdwySPrWCgG3wFPw?pwd=tpm5',
+    'sword-and-fairy-2': 'https://pan.baidu.com/s/1fusqmoBSNCLcjSTTxO7SUA?pwd=hy9p',
     'river-city-saga-journey-to-the-west': 'https://pan.baidu.com/s/1EDBQghZBMEN67Vkj6vNxbw?pwd=rnj5',
     'dragon-quest-vii-reimagined': 'https://pan.baidu.com/s/1DKiMC1R7KvlUSb6T3tjhag?pwd=ggeb',
     'nin-nin-days-2': 'https://pan.baidu.com/s/1BClXWZvU3q_8tizhJvHBxg?pwd=yqrt',

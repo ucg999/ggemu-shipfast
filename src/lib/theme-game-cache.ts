@@ -1,4 +1,4 @@
-export function createThemeGameCache<T>(ttl = 300_000) {
+export function createThemeGameCache<T>(ttl = 300_000, namespace = 'pro-games', storage: 'sessionStorage' | 'localStorage' = 'sessionStorage') {
   const values = new Map<string, { time: number; value: T }>()
   const pending = new Map<string, Promise<T>>()
   return {
@@ -6,8 +6,8 @@ export function createThemeGameCache<T>(ttl = 300_000) {
       let entry = values.get(key)
       if (!entry && typeof window !== 'undefined') {
         try {
-          const saved = JSON.parse(window.sessionStorage.getItem(`pro-games:${key}`) || 'null')
-          if (saved && typeof saved.time === 'number' && Array.isArray(saved.value)) entry = saved
+          const saved = JSON.parse(window[storage].getItem(`${namespace}:${key}`) || 'null')
+          if (saved && typeof saved.time === 'number' && saved.time <= Date.now() && saved.value !== undefined) entry = saved
         } catch { /* Storage is optional. */ }
       }
       if (!entry || Date.now() - entry.time >= ttl) return undefined
@@ -23,7 +23,7 @@ export function createThemeGameCache<T>(ttl = 300_000) {
         const entry = { time: Date.now(), value }
         values.set(key, entry)
         if (typeof window !== 'undefined') {
-          try { window.sessionStorage.setItem(`pro-games:${key}`, JSON.stringify(entry)) } catch { /* Storage is optional. */ }
+          try { window[storage].setItem(`${namespace}:${key}`, JSON.stringify(entry)) } catch { /* Storage is optional. */ }
         }
         return value
       }).finally(() => pending.delete(key))

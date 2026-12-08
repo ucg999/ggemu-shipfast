@@ -1,4 +1,5 @@
-@import "tailwindcss";
+@import "tailwindcss" source("./");
+@source not "./lib/private";
 @plugin "daisyui" {
   themes: all;
 }
@@ -450,7 +451,7 @@ body:has(.game-play-screen-kof97) {
   }
 
   .awwwards-home > section,
-  .awwwards-home > nav,
+  .awwwards-home > nav:not(.home-multiplayer-bar),
   .awwwards-home > div > section,
   .awwwards-home > div > div > section {
     background: transparent;
@@ -903,7 +904,28 @@ html:not([data-member-logged-in='true']) .coin-rank-badge {
   .wanted-poster-copy{top:75%;left:5%;width:90%}
   .wanted-poster-copy strong{font-size:clamp(1rem,5vw,1.35rem)}
   .wanted-poster-copy span{margin-top:5%;font-size:clamp(.9rem,4.2vw,1.15rem)}
-  .wanted-poster-copy small{display:none}
+  .wanted-poster-copy small{display:block;margin-top:3%;font-size:clamp(.65rem,3vw,.85rem)}
   .wanted-chaser-ranks{margin-top:-.35rem!important}
   .wanted-online-award,.wanted-last-champion{margin-top:0!important}
+}
+
+/* Keep the desktop topic navigation gently animated without layout changes. */
+@media (min-width: 1024px) {
+  .home-rainbow-bar {
+    background: linear-gradient(110deg, #ec145a 0%, #f05216 14%, #c78600 27%, #009c65 40%, #008dcc 53%, #3155ee 66%, #8b22e8 79%, #db1697 90%, #ec145a 100%);
+    background-size: 180% 100%;
+    text-shadow: 0 1px 3px rgb(0 0 0 / .5);
+    animation: home-rainbow-flow 18s ease-in-out infinite alternate;
+  }
+}
+@keyframes home-rainbow-flow {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+@keyframes home-rainbow-breathe {
+  0%, 100% { filter: brightness(.9); box-shadow: 0 0 0 rgb(99 102 241 / 0); }
+  50% { filter: brightness(1.08); box-shadow: 0 3px 16px rgb(99 102 241 / .2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-rainbow-bar { animation: none; filter: none; }
 }

@@ -13,6 +13,7 @@ let audio = null
 let corePromise = null
 let ready = false
 let paused = false
+window.GGEMU_GAME_RUNNING = () => ready && !paused
 let muted = false
 let speed = 1
 let activeGameId = 'green-beret-captain-america'
@@ -203,4 +204,4 @@ window.GGEMU_CORE = {
   },
 }
 
-await import('/fc-player/assets/shell.js?v=20261022-2')
+await import('/fc-player/assets/shell.js?v=20261104-1')

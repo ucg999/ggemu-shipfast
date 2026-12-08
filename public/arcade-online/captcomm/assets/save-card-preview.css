@@ -1,0 +1,11 @@
+.card-preview-backdrop{position:fixed;z-index:300;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.68);display:flex;align-items:center;justify-content:center;padding:12px;touch-action:none;}
+.card-preview-panel{width:420px;max-width:100%;max-height:100%;margin:auto;padding:16px;border-radius:16px;background:#f4f4f6;color:#25262a;display:flex;align-items:center;flex-direction:column;box-shadow:0 8px 40px rgba(0,0,0,.2);}
+.card-preview-panel h2{font-size:17px;line-height:1.4;margin:0 0 10px;}
+#save-card-preview-canvas{display:block;position:static;width:auto;height:auto;max-width:100%;max-height:calc(100vh - 210px);flex:0 1 auto;min-height:0;object-fit:contain;border-radius:8px;background:#eeeeef;}
+.card-preview-help{font-size:11px;line-height:1.5;margin:10px 0 0;text-align:center;}
+.card-preview-status{font-size:11px;line-height:1.5;min-height:17px;margin:4px 0 8px;color:#555;}
+.card-preview-buttons{display:flex;justify-content:center;width:100%;flex-shrink:0;}
+.card-preview-buttons button{font:13px Arial,"Microsoft YaHei",sans-serif;min-height:36px;flex:1;border:1px solid #c5c7cc;border-radius:9px;background:#fff;color:#282a30;padding:8px 12px;}
+.card-preview-buttons button+button{margin-left:8px;}
+.card-preview-buttons button:first-child{background:#18396f;color:#fff;border-color:#18396f;}
+.card-preview-buttons button:disabled{opacity:.55;}

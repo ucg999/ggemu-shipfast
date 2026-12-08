@@ -1,0 +1,5 @@
+import { Link } from '@tanstack/react-router'
+import type { Locale } from '#/lib/ggemu'
+export function PokeArenaCard({lang,coinMode=false,home=false}:{lang:Locale;coinMode?:boolean;home?:boolean}){
+  return <Link to="/$locale/poke-arena" params={{locale:lang}} aria-label="宝可梦竞技台" className={`group relative flex min-w-0 flex-col items-center justify-center overflow-hidden rounded-md border border-lime-300/40 bg-[radial-gradient(circle_at_center,#2b4534,#0d1c23_75%)] text-white ${home?'aspect-[4/3]':coinMode?'aspect-square':'aspect-square lg:aspect-[4/3]'}`}><span aria-hidden="true" className="flex w-full max-w-[180px] items-center justify-center -space-x-2">{[3,6,9].map(dex=><img key={dex} className="w-1/3 max-w-[60px]" src={`/poke-arena/sprites/${dex}.png`} alt="" width={60} height={60} style={{imageRendering:'pixelated'}} loading="lazy"/>)}</span><span className="mt-2 text-center text-xs font-bold sm:text-sm">宝可梦竞技台</span><span className="mt-1 rounded-full bg-lime-300/15 px-2 py-0.5 text-[10px] text-lime-200">自动对战 · 游戏币模式</span></Link>
+}

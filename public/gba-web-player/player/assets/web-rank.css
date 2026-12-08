@@ -1,0 +1,24 @@
+.web-rank {
+  width: min(420px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 16px;
+  border: 1px solid #373e50;
+  border-radius: 16px;
+  background: #171b26;
+  color: #f3f5fc;
+  touch-action: pan-y;
+}
+.web-rank::backdrop { background: #050811b3; }
+.web-rank header, .web-rank li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.web-rank h2 { margin: 0; font-size: 20px; }
+.web-rank button { min-height: 38px; padding: 6px 12px; border: 1px solid #515b73; border-radius: 8px; background: #252c3d; color: inherit; cursor: pointer; }
+.web-rank button[aria-pressed="true"], .web-rank [data-action="sync-rank"] { background: #34498d; border-color: #7792de; }
+.web-rank button:disabled { opacity: .55; }
+.web-rank-tabs { display: flex; gap: 6px; margin: 12px 0; }
+.web-rank-tabs button { flex: 1; padding-inline: 4px; }
+.web-rank ol { max-height: min(280px, 40dvh); margin: 0; padding: 0; overflow: auto; touch-action: pan-y; }
+.web-rank li { min-height: 36px; padding: 7px 3px; border-bottom: 1px solid #33394a; font-size: 14px; }
+.web-rank li span { min-width: 0; overflow-wrap: anywhere; }
+.web-rank li strong { flex-shrink: 0; color: #d8e1ff; }
+.web-rank p { margin: 10px 0; color: #d4d9e9; font-size: 13px; }
+.web-rank [data-action="sync-rank"] { width: 100%; }

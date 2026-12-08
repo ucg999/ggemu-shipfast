@@ -1,4 +1,6 @@
+import { MAX_MEMBER_COIN_BALANCE } from '../lib/member-coin-limits.ts'
 import { createFileRoute } from '@tanstack/react-router'
+import { cachedPublicRanking } from '#/lib/edge-ranking-cache.server'
 
 import { assertSameOrigin, getMemberFromRequest, jsonError, memberDb, sha256, toMemberView } from '#/lib/member-auth.server'
 
@@ -13,9 +15,13 @@ export const Route = createFileRoute('/api/home-share-reward')({
   server: { handlers: { POST: async ({ request }) => {
     try {
       assertSameOrigin(request)
-      await ensureShareTable()
       const payload = await request.json().catch(() => null) as { action?: string; target?: string; token?: string } | null
       const action = String(payload?.action || '')
+      if (!['create','visit','claim'].includes(action)) return jsonError('无效的分享请求',400)
+      await cachedPublicRanking('share-token-retention:'+getShanghaiDateKey(),86400,async()=>{
+        await memberDb().prepare('DELETE FROM homepage_share_links WHERE created_at_ms < ?').bind(Date.now()-LINK_TTL_MS).run()
+        return { cleaned:true }
+      })
       if (action === 'create') return createShareLink(request, String(payload?.target || ''))
       if (action === 'visit') return confirmShareVisit(request, String(payload?.token || ''))
       if (action === 'claim') return claimConfirmedShare(request)
@@ -79,7 +85,7 @@ async function awardMember(row: ShareLinkRow) {
   const claimKey = `homepage_share_reward:${row.share_day}`
   const account = await memberDb().prepare('SELECT coin_balance FROM members WHERE id = ?').bind(row.member_id).first<{ coin_balance: number }>()
   if (!account) return 0
-  const awarded = Math.min(SHARE_REWARD, Math.max(0, 99_999 - account.coin_balance))
+  const awarded = Math.min(SHARE_REWARD, Math.max(0, MAX_MEMBER_COIN_BALANCE - account.coin_balance))
   await memberDb().batch([
     memberDb().prepare(`UPDATE homepage_share_links SET claimed_at_ms = ? WHERE token = ? AND claimed_at_ms IS NULL`).bind(Date.now(), row.token),
     memberDb().prepare(`UPDATE members SET coin_balance = coin_balance + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND NOT EXISTS (SELECT 1 FROM member_coin_transactions WHERE member_id = ? AND idempotency_key = ?)`).bind(awarded, row.member_id, row.member_id, claimKey),
@@ -96,11 +102,6 @@ async function reserveDailyReward(row: ShareLinkRow) {
 
 async function getShareLink(token: string) {
   return memberDb().prepare(`SELECT token, member_id, owner_hash, creator_ip_hash, share_day, created_at_ms, visited_at_ms, claimed_at_ms FROM homepage_share_links WHERE token = ?`).bind(token).first<ShareLinkRow>()
-}
-
-async function ensureShareTable() {
-  await memberDb().prepare(`CREATE TABLE IF NOT EXISTS homepage_share_links (token TEXT PRIMARY KEY, member_id TEXT, owner_hash TEXT NOT NULL, creator_ip_hash TEXT NOT NULL, share_day TEXT NOT NULL, created_at_ms INTEGER NOT NULL, visited_at_ms INTEGER, visitor_ip_hash TEXT, claimed_at_ms INTEGER)`).run()
-  await memberDb().prepare('CREATE INDEX IF NOT EXISTS idx_homepage_share_owner_day ON homepage_share_links(owner_hash, share_day)').run()
 }
 
 function readCookie(request: Request, name: string) {

@@ -14,12 +14,32 @@
   }
 
   function enableMouseTouchBridge(pad) {
+    var activeButtons = new Map();
+
     function input(index, value) {
       var manager = window.EJS_emulator && window.EJS_emulator.gameManager;
       if (manager && typeof manager.simulateInput === 'function') {
         manager.simulateInput(0, index, value);
         document.documentElement.dataset.gbaInput = index + ':' + value;
       }
+    }
+
+    function hasActiveButton(index) {
+      return Array.from(activeButtons.values()).some(function (button) { return button.index === index; });
+    }
+
+    function releaseButton(pointerId) {
+      var button = activeButtons.get(pointerId);
+      if (!button) return;
+      activeButtons.delete(pointerId);
+      if (!hasActiveButton(button.index)) {
+        input(button.index, 0);
+        button.control.classList.remove('is-pressed');
+      }
+    }
+
+    function releaseAllButtons() {
+      Array.from(activeButtons.keys()).forEach(releaseButton);
     }
 
     var mapping = [
@@ -31,12 +51,14 @@
       if (!control) return;
       control.addEventListener('pointerdown', function (event) {
         event.preventDefault();
-        control.setPointerCapture(event.pointerId);
+        activeButtons.set(event.pointerId, { control: control, index: item[1] });
+        try { control.setPointerCapture(event.pointerId); } catch (error) {}
+        control.classList.add('is-pressed');
         input(item[1], 1);
       });
       function release(event) {
         event.preventDefault();
-        input(item[1], 0);
+        releaseButton(event.pointerId);
       }
       control.addEventListener('pointerup', release);
       control.addEventListener('pointercancel', release);
@@ -59,7 +81,7 @@
     dpad.addEventListener('pointerdown', function (event) {
       event.preventDefault();
       dpadPointer = event.pointerId;
-      dpad.setPointerCapture(event.pointerId);
+      try { dpad.setPointerCapture(event.pointerId); } catch (error) {}
       updateDirections(event);
     });
     dpad.addEventListener('pointermove', function (event) {
@@ -73,6 +95,23 @@
     dpad.addEventListener('pointerup', releaseDpad);
     dpad.addEventListener('pointercancel', releaseDpad);
     dpad.addEventListener('lostpointercapture', releaseDpad);
+
+    function releasePointer(event) {
+      releaseButton(event.pointerId);
+      releaseDpad(event);
+    }
+    function releaseAllInputs() {
+      releaseAllButtons();
+      releaseDirections();
+      dpadPointer = null;
+    }
+    window.addEventListener('pointerup', releasePointer, { passive: true });
+    window.addEventListener('pointercancel', releasePointer, { passive: true });
+    window.addEventListener('blur', releaseAllInputs);
+    window.addEventListener('pagehide', releaseAllInputs);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'visible') releaseAllInputs();
+    });
   }
 
   function findEmulatorButton(pattern) {

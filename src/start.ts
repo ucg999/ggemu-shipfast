@@ -1,5 +1,10 @@
+import { runWithMemberDatabase } from '#/lib/coin-game-database.server'
 import { createMiddleware, createStart } from '@tanstack/react-start'
 import { setResponseHeaders } from '@tanstack/react-start/server'
+import { env } from 'cloudflare:workers'
+import { recordVisitorActivity } from '#/lib/visitor-activity.server'
+import { guardRequestCost } from '#/lib/request-cost-guard.server'
+import { hourlyApiResponse } from '#/lib/hourly-api-cache.server'
 
 const securityHeaders = {
   'Content-Security-Policy': [
@@ -33,6 +38,30 @@ function isCacheableGamePage(request: Request) {
 }
 
 const responsePolicy = createMiddleware().server(async ({ next, request }) => {
+  const url = new URL(request.url)
+  // Send bare-domain visits straight to the canonical homepage before starting the router.
+  if (
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    ['ucg999.com', 'www.ucg999.com'].includes(url.hostname) &&
+    url.pathname === '/' && !url.search
+  ) {
+    return new Response(null, {
+      status: 301,
+      headers: {
+        ...securityHeaders,
+        Location: 'https://ucg999.com/zh-CN',
+        'Cache-Control': 'public, max-age=3600',
+      },
+    })
+  }
+  if (['ucg999.com', 'www.ucg999.com'].includes(url.hostname) && (url.protocol !== 'https:' || url.hostname !== 'ucg999.com')) {
+    url.protocol = 'https:'
+    url.hostname = 'ucg999.com'
+    return new Response(null, { status: 308, headers: { Location: url.toString(), ...securityHeaders } })
+  }
+  const blocked = await guardRequestCost(request, env)
+  if (blocked) return blocked
+  await recordVisitorActivity(env.LEADERBOARD_DB, request)
   const acceptsHtml = request.headers.get('accept')?.includes('text/html') ?? false
   const cacheableGamePage = isCacheableGamePage(request)
   const edgeCache = (globalThis.caches as EdgeCacheStorage | undefined)?.default
@@ -52,10 +81,20 @@ const responsePolicy = createMiddleware().server(async ({ next, request }) => {
 
   setResponseHeaders(new Headers({
     ...securityHeaders,
+    ...(/^\/(?:zh-CN|zh-TW|en|ja)\/multiplayer\/?$/.test(url.pathname) ? {
+      'Content-Security-Policy': securityHeaders['Content-Security-Policy'].replace("connect-src 'self' https: wss:", "connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:*"),
+    } : {}),
     ...(cacheControl ? { 'Cache-Control': cacheControl } : {}),
   }))
 
-  const response = await next()
+  const response = await runWithMemberDatabase(request, async () => {
+    let result: Awaited<ReturnType<typeof next>> | undefined
+    const value = await hourlyApiResponse(request, async () => {
+      result = await next()
+      return result.response
+    })
+    return result ? { ...result, response: value } : value
+  })
   if (cacheableGamePage && edgeCache && response instanceof Response && response.ok && !response.headers.has('Set-Cookie')) {
     try {
       await edgeCache.put(request, response.clone())

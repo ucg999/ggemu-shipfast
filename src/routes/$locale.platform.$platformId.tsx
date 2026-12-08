@@ -6,13 +6,14 @@ import { searchCoinModeGames, searchGames } from '#/lib/ggemu'
 import { getI18n, normalizeLocale } from '#/lib/i18n'
 import { getLocalizedSeoLinks, getSeoOrigin } from '#/lib/seo'
 import { PlatformModeContent } from './$locale.arcade'
-import { SwitchDownloadLibrary } from '#/components/switch-download-library'
+import { DownloadLibrary, SwitchDownloadLibrary } from '#/components/switch-download-library'
 import { PspDownloadLibrary } from '#/components/psp-download-library'
 import { FcCartridgeLibrary } from '#/components/fc-cartridge-library'
 import { GbCartridgeLibrary } from '#/components/gb-cartridge-library'
-import { ARCADE_MAHJONG_GAME_QUERIES, normalizeArcadeMahjongGameName } from '#/lib/arcade-mahjong-games'
+import { GbaCartridgeLibrary, getGbaCartridgeCopy } from '#/components/gba-cartridge-library'
+import { CLASSIC_OLD_GAME_QUERIES, CLASSIC_OLD_GAMES, ARCADE_MAHJONG_NEW_GAMES, ARCADE_MAHJONG_GAME_QUERIES, normalizeArcadeMahjongGameName } from '#/lib/arcade-mahjong-games'
 import { PSP_LIBRARY_GAMES } from '#/lib/psp-library'
-import { SWITCH_LIBRARY_GAMES } from '#/lib/switch-library'
+import { SWITCH_LIBRARY_GAMES, SWITCH2_LIBRARY_GAMES } from '#/lib/switch-library'
 
 const PAGE_SIZE = 100
 const PLATFORM_MODES = {
@@ -51,6 +52,13 @@ const PLATFORM_MODES = {
     subtitleKey: 'flashSubtitle',
     titleKey: 'flashTitle',
   },
+  classic: {
+    apiPlatform: 'classic-curated',
+    descriptionKey: 'flashDescription',
+    seoTitleKey: 'flashSeoTitle',
+    subtitleKey: 'flashSubtitle',
+    titleKey: 'flashTitle',
+  },
   mahjong: {
     apiPlatform: 'mahjong-curated',
     descriptionKey: 'flashDescription',
@@ -65,6 +73,10 @@ const PLATFORM_MODES = {
     subtitleKey: 'gbaSubtitle',
     titleKey: 'gbaTitle',
   },
+  switch2: {
+    apiPlatform: 'switch-library',
+    descriptionKey: 'gbaDescription', seoTitleKey: 'gbaSeoTitle', subtitleKey: 'gbaSubtitle', titleKey: 'gbaTitle',
+  },
   'fc-cartridges': {
     apiPlatform: 'fc-cartridge-library',
     descriptionKey: 'famicomDescription',
@@ -78,6 +90,13 @@ const PLATFORM_MODES = {
     seoTitleKey: 'famicomSeoTitle',
     subtitleKey: 'famicomSubtitle',
     titleKey: 'famicomTitle',
+  },
+  'gba-cartridges': {
+    apiPlatform: 'gba-cartridge-library',
+    descriptionKey: 'gbaDescription',
+    seoTitleKey: 'gbaSeoTitle',
+    subtitleKey: 'gbaSubtitle',
+    titleKey: 'gbaTitle',
   },
 } as const
 
@@ -165,6 +184,7 @@ export const Route = createFileRoute('/$locale/platform/$platformId')({
 })
 
 function getStaticLibrarySeoItems(modeId: PlatformModeId | undefined) {
+  if (modeId === 'switch2') return SWITCH2_LIBRARY_GAMES
   if (modeId === 'switch') return SWITCH_LIBRARY_GAMES
   if (modeId === 'psp') return PSP_LIBRARY_GAMES
   return []
@@ -176,10 +196,12 @@ function PlatformModePage() {
   const lang = normalizeLocale(locale)
   const copy = getModeCopy(lang, modeId)
 
+  if (modeId === 'switch2') return <DownloadLibrary lang={lang} platform="switch2" />
   if (modeId === 'switch') return <SwitchDownloadLibrary lang={lang} />
   if (modeId === 'psp') return <PspDownloadLibrary lang={lang} />
   if (modeId === 'fc-cartridges') return <FcCartridgeLibrary lang={lang} />
   if (modeId === 'gb-cartridges') return <GbCartridgeLibrary lang={lang} />
+  if (modeId === 'gba-cartridges') return <GbaCartridgeLibrary lang={lang} />
 
   return (
     <>
@@ -189,8 +211,8 @@ function PlatformModePage() {
       description={copy.description}
       games={games}
       lang={lang}
-      layout={modeId === 'coin' ? 'cards' : modeId === 'mahjong' ? 'library-cards' : 'list'}
-      showCoinChallenge={modeId === 'coin'}
+      layout={modeId === 'coin' ? 'cards' : (modeId === 'mahjong' || modeId === 'classic') ? 'library-cards' : 'list'}
+      showCoinChallenge={false}
       title={copy.title}
     />
     </>
@@ -204,8 +226,17 @@ function getPlatformMode(value: string) {
 }
 
 function getModeCopy(locale: Locale, modeId: PlatformModeId | undefined) {
+  if (modeId === 'classic') {
+    const title = locale === 'en' ? 'Classic Games' : locale === 'zh-TW' ? '一些經典的老遊戲' : '一些经典的老游戏'
+    const description = locale === 'en' ? 'Revisit classic PC games.' : '重温大富翁、扑克总督、全民斗地主等经典老游戏。'
+    return { title, seoTitle: title, description, subtitle: description }
+  }
   if (modeId === 'coin') return getCoinModeCopy(locale)
   if (modeId === 'mahjong') return getMahjongModeCopy(locale)
+  if (modeId === 'switch2') {
+    const copy = getSwitchLibraryCopy(locale)
+    return Object.fromEntries(Object.entries(copy).map(([key, value]) => [key, typeof value === 'string' ? value.replace(/\bSwitch\b/g, 'Switch 2') : value])) as typeof copy
+  }
   if (modeId === 'switch') return getSwitchLibraryCopy(locale)
   if (modeId === 'psp') {
     const copy = getSwitchLibraryCopy(locale)
@@ -213,6 +244,10 @@ function getModeCopy(locale: Locale, modeId: PlatformModeId | undefined) {
   }
   if (modeId === 'fc-cartridges') return getFcCartridgeLibraryCopy(locale)
   if (modeId === 'gb-cartridges') return getGbCartridgeLibraryCopy(locale)
+  if (modeId === 'gba-cartridges') {
+    const { title, description } = getGbaCartridgeCopy(locale)
+    return { title, description, subtitle: description, seoTitle: title }
+  }
   const t = getI18n(locale).arcade
   const mode = modeId ? PLATFORM_MODES[modeId] : PLATFORM_MODES.famicom
 
@@ -225,10 +260,10 @@ function getModeCopy(locale: Locale, modeId: PlatformModeId | undefined) {
 }
 
 function getMahjongModeCopy(locale: Locale) {
-  if (locale === 'zh-TW') return { description: '匯集明星三缺一、全民鬥地主、幸運滿貫、電子基盤等經典街機麻將與休閒棋牌作品。遊客每天累計可試玩30分鐘，登入玩家帳號後不限時間。', seoTitle: '街機麻將遊戲｜懷舊遊戲廳', subtitle: '遊客每天累計可試玩30分鐘；登入後不限時間免費遊玩。', title: '街機麻將' }
-  if (locale === 'en') return { description: 'A hand-picked collection of classic arcade mahjong and casual tabletop games. Guests can play for 30 cumulative minutes per day; signed-in players have unlimited access.', seoTitle: 'Arcade Mahjong | Retro Game Hall', subtitle: 'Guests receive 30 cumulative minutes per day. Sign in for unlimited play.', title: 'Arcade Mahjong' }
-  if (locale === 'ja') return { description: '定番のアーケード麻雀やテーブルゲームを集めました。ゲストは1日累計30分試遊でき、ログイン後は時間制限なく遊べます。', seoTitle: 'アーケード麻雀｜懐かしゲームセンター', subtitle: 'ゲストは1日累計30分試遊可能。ログイン後は時間制限なし。', title: 'アーケード麻雀' }
-  return { description: `街机麻将在线玩，免下载重温经典麻将馆与棋牌室的热闹手感！精选${ARCADE_MAHJONG_GAME_QUERIES.join('、')}等热门作品，涵盖台湾16张麻将、日式立直麻将、斗地主、扑克与经典街机棋牌。游客每天累计可试玩30分钟，登录玩家账号后不限时间，随时开局挑战胡牌、连庄与高分纪录。`, seoTitle: '街机麻将在线玩｜经典麻将、斗地主与棋牌游戏大全｜怀旧游戏厅', subtitle: '经典街机麻将、斗地主与棋牌游戏即点即玩；游客每天累计可试玩30分钟，登录后不限时间。', title: '街机麻将' }
+  if (locale === 'zh-TW') return { description: '匯集明星三缺一、全民鬥地主、幸運滿貫、電子基盤等經典街機麻將與休閒棋牌作品。', seoTitle: '街機麻將遊戲｜懷舊遊戲廳', subtitle: '經典街機麻將、鬥地主與棋牌遊戲即點即玩。', title: '街機麻將' }
+  if (locale === 'en') return { description: 'A hand-picked collection of classic arcade mahjong and casual tabletop games.', seoTitle: 'Arcade Mahjong | Retro Game Hall', subtitle: 'Play classic arcade mahjong and tabletop games in your browser.', title: 'Arcade Mahjong' }
+  if (locale === 'ja') return { description: '定番のアーケード麻雀やテーブルゲームを集めました。', seoTitle: 'アーケード麻雀｜懐かしゲームセンター', subtitle: 'ブラウザーですぐに遊べる定番の麻雀とテーブルゲーム。', title: 'アーケード麻雀' }
+  return { description: `街机麻将在线玩，免下载重温经典麻将馆与棋牌室的热闹手感！精选${ARCADE_MAHJONG_GAME_QUERIES.join('、')}等热门作品，涵盖台湾16张麻将、日式立直麻将、斗地主、扑克与经典街机棋牌。随时开局挑战胡牌、连庄与高分纪录。`, seoTitle: '街机麻将在线玩｜经典麻将、斗地主与棋牌游戏大全｜怀旧游戏厅', subtitle: '经典街机麻将、斗地主与棋牌游戏即点即玩。', title: '街机麻将' }
 }
 
 function getMahjongKeywords(locale: Locale) {
@@ -258,7 +293,8 @@ function getGbCartridgeLibraryCopy(locale: Locale) {
 }
 
 async function loadModeGames(locale: Locale, platform: string) {
-  if (platform === 'switch-library' || platform === 'psp-library' || platform === 'fc-cartridge-library' || platform === 'gb-cartridge-library') return []
+  if (platform === 'classic-curated') return loadCuratedGames(locale, CLASSIC_OLD_GAME_QUERIES, CLASSIC_OLD_GAMES)
+  if (platform === 'switch-library' || platform === 'psp-library' || platform === 'fc-cartridge-library' || platform === 'gb-cartridge-library' || platform === 'gba-cartridge-library') return []
   if (platform === 'mahjong-curated') return loadMahjongGames(locale)
   if (platform === 'coin') {
     return (await searchCoinModeGames({ data: { locale } })).games
@@ -270,12 +306,16 @@ async function loadModeGames(locale: Locale, platform: string) {
 }
 
 async function loadMahjongGames(locale: Locale) {
-  const results = await Promise.all(ARCADE_MAHJONG_GAME_QUERIES.map(query => searchGames({
+  return loadCuratedGames(locale, ARCADE_MAHJONG_GAME_QUERIES, ARCADE_MAHJONG_NEW_GAMES)
+}
+
+async function loadCuratedGames(locale: Locale, queries: readonly string[], additions: readonly PublicGame[]) {
+  const results = await Promise.all(queries.map(query => searchGames({
     data: { locale, query, sort: 'popular', page: 1, limit: 10 },
   })))
 
   const selected = results.flatMap((result, index) => {
-    const query = normalizeArcadeMahjongGameName(ARCADE_MAHJONG_GAME_QUERIES[index])
+    const query = normalizeArcadeMahjongGameName(queries[index])
     const exact = result.games.find(game => normalizeArcadeMahjongGameName(game.name) === query)
       ?? result.games.find(game => {
         const identity = normalizeArcadeMahjongGameName(`${game.name ?? ''} ${game.keywords ?? ''}`)
@@ -283,7 +323,7 @@ async function loadMahjongGames(locale: Locale) {
       })
     return exact ? [exact] : []
   })
-  return dedupeGames(selected)
+  return dedupeGames([...additions, ...selected])
 }
 
 async function loadAllPlatformPages(locale: Locale, platform: string) {
@@ -312,28 +352,28 @@ function loadPlatformPage(locale: Locale, platform: string, page: number) {
 
 function getCoinModeCopy(locale: Locale) {
   if (locale === 'zh-TW') return {
-    description: '金幣模式遊戲依段位解鎖，只檢查段位與金幣餘額，開始遊戲不會扣除金幣。',
-    seoTitle: '金幣模式｜專屬遊戲｜懷舊遊戲廳',
-    subtitle: '美女打鑽、美女彈珠打磚塊、美女天蠶變均需鉑金段位。達到條件即可遊玩，不扣金幣。',
-    title: '金幣模式',
+    description: '段位遊戲依累計遊玩時間等級解鎖，開始遊戲不會扣除遊戲幣。',
+    seoTitle: '段位遊戲｜專屬遊戲｜懷舊遊戲廳',
+    subtitle: '美女打鑽、美女彈珠打磚塊、美女天蠶變均需白銀等級（累計遊玩5小時）。達到條件即可遊玩，不扣遊戲幣。',
+    title: '段位遊戲',
   }
   if (locale === 'en') return {
-    description: 'Coin Mode games unlock by rank. Starting a game does not spend coins.',
-    seoTitle: 'Coin Mode | Exclusive Games | Retro Game Hall',
-    subtitle: 'Wiggie Waggie, Excelsior, and WOW New Fantasia all require Platinum. Coins are not deducted.',
-    title: 'Coin Mode',
+    description: 'Rank games unlock by lifetime playtime level. Starting a game does not spend coins.',
+    seoTitle: 'Rank Games | Exclusive Games | Retro Game Hall',
+    subtitle: 'Wiggie Waggie, Excelsior, and WOW New Fantasia require Silver (5 hours of lifetime playtime). Coins are not deducted.',
+    title: 'Rank Games',
   }
   if (locale === 'ja') return {
-    description: 'コインモードのゲームはランクで解放され、開始時にコインは消費されません。',
-    seoTitle: 'コインモード｜限定ゲーム｜レトロゲームセンター',
-    subtitle: 'Wiggie Waggie、Excelsior、WOW New Fantasiaはいずれもプラチナが必要です。コインは消費されません。',
-    title: 'コインモード',
+    description: 'ランクゲームのゲームはランクで解放され、開始時にコインは消費されません。',
+    seoTitle: 'ランクゲーム｜限定ゲーム｜レトロゲームセンター',
+    subtitle: 'Wiggie Waggie、Excelsior、WOW New Fantasiaはシルバー（累計プレイ5時間）が必要です。コインは消費されません。',
+    title: 'ランクゲーム',
   }
   return {
-    description: '金币模式游戏按段位解锁，只检查段位和金币余额，开始游戏不会扣除金币。',
-    seoTitle: '金币模式｜金币专属游戏｜怀旧游戏厅',
-    subtitle: '美女打钻、美女弹珠打砖块、美女天蚕变均需铂金段位。达到条件即可游玩，不扣金币。',
-    title: '金币模式',
+    description: '段位游戏按累计游戏时间等级解锁，开始游戏不会扣除游戏币。',
+    seoTitle: '段位游戏｜段位专属游戏｜怀旧游戏厅',
+    subtitle: '美女打钻、美女弹珠打砖块、美女天蚕变均需白银等级（累计游玩5小时）。达到条件即可游玩，不扣游戏币。',
+    title: '段位游戏',
   }
 }
 

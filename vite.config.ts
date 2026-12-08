@@ -4,6 +4,9 @@ import tailwindcss from '@tailwindcss/vite'
 import { cloudflare } from '@cloudflare/vite-plugin'
 import viteReact from '@vitejs/plugin-react'
 import { libraryUpdatesPlugin } from './scripts/library-updates.mjs'
+import { nativeGameLoadingPlugin } from './scripts/native-game-loading.mjs'
+import { loadLocalPreviewRomSecret } from './scripts/local-preview-rom-env.mjs'
+import { aiVoicePreviewPlugin } from './scripts/ai-voice-preview.mjs'
 
 function cloudflareWorkersClientShim(localPreview = false): Plugin {
   const moduleId = '\0cloudflare-workers-client-shim'
@@ -27,12 +30,17 @@ function cloudflareWorkersClientShim(localPreview = false): Plugin {
   }
 }
 
-const config = defineConfig(({ mode }) => ({
+const config = defineConfig(({ mode }) => {
+  loadLocalPreviewRomSecret(mode)
+  return {
+  server: { watch: { ignored: ['**/tmp/**', '**/public/poke-arena/game/**', '**/public/gba-player/assets/game.gba', '**/public/arcade-online/dino/assets/voice/**'] } },
   resolve: { tsconfigPaths: true },
   optimizeDeps: {
     exclude: ['@tanstack/router-core', 'seroval', 'seroval-plugins'],
   },
   plugins: [
+    aiVoicePreviewPlugin(),
+    nativeGameLoadingPlugin(),
     libraryUpdatesPlugin(),
     cloudflareWorkersClientShim(mode === 'local-preview'),
     ...(['test', 'local-preview'].includes(mode) ? [] : [cloudflare({ viteEnvironment: { name: 'ssr' } })]),
@@ -40,6 +48,7 @@ const config = defineConfig(({ mode }) => ({
     tailwindcss(),
     viteReact(),
   ],
-}))
+  }
+})
 
 export default config

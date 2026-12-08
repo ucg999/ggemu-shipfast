@@ -1,0 +1,139 @@
+(function(){
+  'use strict';
+  var W=1200,MIN_ART_HEIGHT=420,MAX_ROWS=W-MIN_ART_HEIGHT,MAX_PAYLOAD=MAX_ROWS*W*3-12;
+  var legacyTitle='逆转裁判3 中文版 - 纯 JS GBA';
+  function hash(bytes){var n=2166136261;for(var i=0;i<bytes.length;i++){n^=bytes[i];n=Math.imul(n,16777619);}return n>>>0;}
+  function encode(value){return JSON.stringify(value,function(k,v){if(v instanceof ArrayBuffer){var a=new Uint8Array(v),s='';for(var i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return {gbaBytes:btoa(s)};}if(typeof v==='number'&&!isFinite(v))return {gbaNumber:String(v)};return v;});}
+  function decode(text){return JSON.parse(text,function(k,v){if(v&&v.gbaBytes){var s=atob(v.gbaBytes),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a.buffer;}return v&&v.gbaNumber?Number(v.gbaNumber):v;});}
+  function serialize(slot){
+    if(!slot)throw new Error('请先保存这个槽位');
+    return encode({format:'UCG-GBA-1',game:legacyTitle,slot:slot});
+  }
+  function parseSlot(text){
+    var value;
+    try{value=decode(text);}catch(error){throw new Error('存档内容损坏');}
+    if(!value||value.format!=='UCG-GBA-1')throw new Error('存档格式不受支持');
+    if(value.game!==legacyTitle&&value.game!==document.title){
+      throw new Error('存档属于另一款游戏或版本');
+    }
+    var slot=value.slot,state=slot&&slot.state;
+    if(!state||!state.cpu||!state.mmu||!state.video||typeof slot.savedAt!=='string'){
+      throw new Error('存档内容不完整');
+    }
+    return slot;
+  }
+  function readFile(file,method){
+    return new Promise(function(resolve,reject){
+      var reader=new FileReader();
+      reader.onload=function(){resolve(reader.result);};
+      reader.onerror=function(){reject(new Error('文件读取失败'));};
+      reader.onabort=function(){reject(new Error('文件读取已取消'));};
+      reader[method](file);
+    });
+  }
+  function download(url,name){
+    var link=document.createElement('a');
+    link.href=url;
+    link.download=name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+  function readPixels(image){
+    var width=image.naturalWidth||image.width,height=image.naturalHeight||image.height;
+    if(width<W||width*height>4000000||height<1){
+      throw new Error('卡片尺寸已变化，请让发送方以文件方式发送 PNG 原图');
+    }
+    var canvas=document.createElement('canvas');
+    canvas.width=width;
+    canvas.height=height;
+    var ctx=canvas.getContext('2d');
+    ctx.drawImage(image,0,0);
+    var pixels=ctx.getImageData(0,0,width,height).data;
+    var problem;
+    for(var y=0;y<height;y++){
+      for(var x=0;x<=width-W;x++){
+        var pixel=(y*width+x)*4;
+        if(pixels[pixel]!==0x55||pixels[pixel+1]!==0x43||pixels[pixel+2]!==0x47||pixels[pixel+4]!==0x31)continue;
+        var header=new Uint8Array(12);
+        for(var h=0;h<12;h++)header[h]=pixels[pixel+Math.floor(h/3)*4+h%3];
+        var view=new DataView(header.buffer),length=view.getUint32(4);
+        if(!length||length>MAX_PAYLOAD||length+12>(height-y)*W*3){
+          problem='存档数据不完整，请重新传送 PNG 原文件';
+          continue;
+        }
+        var bytes=new Uint8Array(length);
+        for(var i=0;i<length;i++){
+          var offset=i+12;
+          var source=((y+Math.floor(offset/(W*3)))*width+x+Math.floor((offset%(W*3))/3))*4;
+          bytes[i]=pixels[source+offset%3];
+        }
+        if(hash(bytes)!==view.getUint32(8)){
+          problem='存档校验失败，图片可能被压缩或编辑';
+          continue;
+        }
+        return parseSlot(new TextDecoder().decode(bytes));
+      }
+    }
+    throw new Error(problem||'找不到存档数据，请选择 PNG 原文件，避免截图或聊天压缩图');
+  }
+  window.gbaSaveCard={
+    exportCard:function(slot,index){
+      if(!slot)return Promise.reject(new Error('请先保存这个槽位'));
+      var mini=window.xhs&&window.xhs.miniTool;
+      var bytes=new TextEncoder().encode(serialize(slot));
+      var rows=Math.ceil((bytes.length+12)/(W*3));
+      if(rows>MAX_ROWS)return Promise.reject(new Error('存档过大，超过方形卡片容量'));
+      var canvas=document.createElement('canvas');canvas.width=W;canvas.height=W;
+      var ctx=canvas.getContext('2d');
+      function panel(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();ctx.fill();}
+      var copies=rows*2<=MAX_ROWS?2:1;
+      var dataY=W-rows*copies,unit=dataY/1100;
+      ctx.fillStyle='#eeeeef';ctx.fillRect(0,0,W,W);
+      ctx.save();ctx.scale(1,unit);
+      ctx.textAlign='left';ctx.fillStyle='#28292c';ctx.font='bold 66px sans-serif';ctx.fillText('游戏历险记',60,130);
+      panel(982,65,158,70,35,'#28292c');ctx.fillStyle='#fff';ctx.font='32px sans-serif';ctx.fillText('存档卡',1010,112);
+      panel(60,195,1080,350,44,'#26282c');
+      ctx.fillStyle='#fff';var title=document.title.replace(' - 纯 JS GBA','');var size=88;ctx.font='bold '+size+'px sans-serif';while(ctx.measureText(title).width>960&&size>30){size-=2;ctx.font='bold '+size+'px sans-serif';}ctx.fillText(title,120,370);
+      ctx.fillStyle='#bfc0c3';ctx.font='36px sans-serif';ctx.fillText('GBA · 存档 '+(index+1)+' · '+new Date().toLocaleString('zh-CN'),120,468);
+      var promoColors=['#b84331','#246b69','#345c9c','#765097','#994b70','#806026'];
+      var promoKey='gba-card-color:'+document.title,promoColor;
+      try{promoColor=localStorage.getItem(promoKey);}catch(error){}
+      if(promoColors.indexOf(promoColor)<0){promoColor=promoColors[Math.floor(Math.random()*promoColors.length)];try{localStorage.setItem(promoKey,promoColor);}catch(error){}}
+      panel(60,590,1080,340,44,promoColor);
+      ctx.fillStyle='#fff';ctx.font='bold 48px sans-serif';ctx.fillText('想玩更多的经典游戏',120,690);
+      ctx.font='29px sans-serif';ctx.fillText('街机，GBA，PSP，Switch，打开浏览器就能玩',120,758);
+      ctx.font='bold 78px sans-serif';ctx.fillText('ucg999.com',120,875);
+      ctx.fillStyle='#35383d';ctx.font='bold 34px sans-serif';ctx.fillText('跨设备分享 · 请用「文件」发送 PNG 原图',60,984);
+      ctx.fillStyle='#55585d';ctx.font='27px sans-serif';ctx.fillText('接收后保存原文件，在同款游戏里点「存档 → 导入存档卡」',60,1029);
+      ctx.fillText('请勿截图、裁剪或用聊天的「图片」方式发送，以免压缩。',60,1070);
+      ctx.restore();
+      var image=ctx.createImageData(W,rows),payload=new Uint8Array(bytes.length+12),view=new DataView(payload.buffer);
+      view.setUint32(0,0x55434731);view.setUint32(4,bytes.length);view.setUint32(8,hash(bytes));payload.set(bytes,12);
+      for(var i=0,j=0;i<image.data.length;i+=4){image.data[i]=payload[j++]||0;image.data[i+1]=payload[j++]||0;image.data[i+2]=payload[j++]||0;image.data[i+3]=255;}
+      for(var copy=0;copy<copies;copy++)ctx.putImageData(image,0,dataY+copy*rows);
+      var dataUrl=canvas.toDataURL('image/png');
+      if(!mini||typeof mini.saveImageToPhotosAlbum!=='function'){
+        download(dataUrl,"gba-minitool-ace-attorney-3"+'-slot-'+(index+1)+'.png');
+        return Promise.resolve();
+      }
+      var save=typeof mini.writeTempFile==='function'
+        ? mini.writeTempFile({data:dataUrl}).then(function(file){return mini.saveImageToPhotosAlbum({filePath:file.filePath});})
+        : mini.saveImageToPhotosAlbum({filePath:dataUrl});
+      return save.then(function(){window.alert("存档卡已导出。\n\n发送方：在聊天里选「文件」，发送原始 PNG。请勿选「图片」、截图或裁剪。\n\n接收方：下载原文件并保存到相册，在同款游戏里点「存档 → 导入存档卡」，导入后点「读档」。");});
+    },
+    importCard:function(file){
+      if(file.size>12*1024*1024)return Promise.reject(new Error('图片文件过大，请选择原始存档卡'));
+      return readFile(file,'readAsDataURL').then(function(url){
+        return new Promise(function(resolve,reject){
+          var image=new Image();
+          image.onerror=function(){reject(new Error('图片无法识别'));};
+          image.onload=function(){
+            try{resolve(readPixels(image));}catch(error){reject(error);}
+          };
+          image.src=url;
+        });
+      });
+    }
+  };
+})();

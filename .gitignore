@@ -16,3 +16,11 @@ dev-server.*.log
 build-*.log
 *-typecheck.log
 preview.*.log
+
+# Local work and credentials
+/tmp/
+/.dev.vars
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*

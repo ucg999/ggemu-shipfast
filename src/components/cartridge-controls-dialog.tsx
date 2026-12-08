@@ -1,3 +1,6 @@
+import { useEffect } from 'react'
+import { startCartridgePlaytime } from '#/lib/cartridge-playtime'
+
 type CartridgeControlsDialogProps = {
   actionLabel: string
   cover: string
@@ -57,7 +60,7 @@ export function CartridgeControlsDialog({ actionHint, actionLabel, collectionLab
             {controls.map(([label, key]) => <div className="flex items-center justify-between rounded-lg bg-white px-3 py-2 text-sm shadow-sm" key={label}><span>{label}</span><kbd className="min-w-12 rounded-md bg-neutral px-2 py-1 text-center text-xs font-semibold text-white">{key}</kbd></div>)}
           </div>
           <div className="mt-5 grid gap-2 sm:grid-cols-2">
-            {onTrial ? <div className="flex flex-col items-center gap-1"><button className="btn btn-info w-full" type="button" onClick={onTrial}>{trialLabel ?? '试玩'}</button>{trialHint ? <small className="text-xs text-base-content/55">{trialHint}</small> : null}</div> : null}
+            {onTrial ? <div className="flex flex-col items-center gap-1"><button className="btn btn-info w-full" type="button" onClick={onTrial}>{trialLabel ?? '游客试用'}</button>{trialHint ? <small className="text-xs text-base-content/55">{trialHint}</small> : null}</div> : null}
             <div className={`flex flex-col items-center gap-1 ${onTrial ? '' : 'sm:col-span-2'}`}><button className="btn btn-warning w-full" type="button" onClick={onAction}>{actionLabel}</button>{actionHint ? <small className="text-xs text-base-content/55">{actionHint}</small> : null}{collectionLabel ? <small className="text-xs text-base-content/55">{collectionLabel}</small> : null}</div>
           </div>
         </div>
@@ -73,6 +76,7 @@ type CartridgePlayerDialogProps = {
 }
 
 export function CartridgePlayerDialog({ onClose, src, title }: CartridgePlayerDialogProps) {
+  useEffect(() => startCartridgePlaytime(), [])
   return <div className="fixed inset-0 z-[260] hidden place-items-center bg-black/70 p-4 lg:grid" role="dialog" aria-modal="true" aria-label={title}>
     <section className="relative h-[min(92vh,900px)] w-[min(96vw,520px)] overflow-hidden rounded-2xl bg-[#dedede] shadow-2xl" onClick={event => event.stopPropagation()}>
       <button aria-label="关闭游戏机" className="btn btn-neutral btn-sm btn-circle absolute right-3 top-3 z-20 opacity-60 hover:opacity-100" type="button" onClick={onClose}>×</button>

@@ -1,0 +1,1 @@
+(async()=>{for(const src of ['/shared/member-access.js?v=1','/shared/member-game-gate.js?v=login1'])await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=reject;document.body.append(script);});})().catch(()=>{});

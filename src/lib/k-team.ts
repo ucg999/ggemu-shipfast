@@ -2,6 +2,7 @@ import assets from './k-team-assets.json'
 import type { FilterOption, Locale } from './ggemu'
 
 const aliases: Record<string, keyof typeof assets> = {
+  'arcade-companions': 'fbneohack',
   'all-games': 'allgames',
   'theme-favorites': 'favorites',
   'theme-last-played': 'lastplayed',
@@ -33,6 +34,7 @@ export function themeModeLabel(locale: Locale) {
 }
 
 export function themePlatformLabel(platform: FilterOption, locale: Locale) {
+  if (platform.name === 'arcade-companions') return locale === 'en' ? 'Arcade Mods' : locale === 'zh-TW' ? '街機改版' : '街机改版'
   if (platform.name === 'theme-favorites') {
     return locale === 'en' ? 'Game Favorites' : locale === 'ja' ? 'ゲームのお気に入り' : locale === 'zh-TW' ? '遊戲收藏' : '游戏收藏'
   }

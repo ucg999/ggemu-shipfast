@@ -1,15 +1,18 @@
-import { Link, createFileRoute, notFound, useRouterState } from '@tanstack/react-router'
+import { Link, createFileRoute, notFound, redirect, useRouterState } from '@tanstack/react-router'
 import { SiteLayout } from '#/components/site-layout'
 import { PspDiscCollectionButton } from '#/components/psp-disc-collection-button'
 import { useAutomaticGameLike } from '#/components/psp-like-button'
 import { SwitchLibraryImage } from '#/components/switch-library-image'
 import { normalizeLocale } from '#/lib/i18n'
-import { SWITCH_LIBRARY_GAMES } from '#/lib/switch-library'
+import { SWITCH_LIBRARY_GAMES, type SwitchLibraryGame } from '#/lib/switch-library'
 import { getLocalizedSeoLinks } from '#/lib/seo'
 import { SITE_ORIGIN } from '#/lib/site-url'
 
 export const Route = createFileRoute('/$locale/platform/switch/$gameId')({
   loader: ({ params }) => {
+    if (params.gameId === "switch-catalog-79485") {
+      throw redirect({ to: "/$locale/platform/switch/$gameId", params: { ...params, gameId: "tmnt-splintered-fate" }, statusCode: 301 })
+    }
     const game = SWITCH_LIBRARY_GAMES.find((item) => item.id === params.gameId)
     if (!game) throw notFound()
     return game
@@ -23,6 +26,7 @@ export const Route = createFileRoute('/$locale/platform/switch/$gameId')({
       ? `View ${loaderData.title} for Nintendo Switch, including screenshots, publisher, release date, language and version information.`
       : `查看《${loaderData.title}》Switch游戏资料，包括游戏截图、厂商、发行日期、语言、系统要求与版本信息。`
     const canonicalUrl = `${SITE_ORIGIN}/${locale}/platform/switch/${encodeURIComponent(params.gameId)}`
+    if (!loaderData.cover) return { meta: [{ title: loaderData.title + '｜Switch游戏库' }, { name: 'robots', content: 'noindex,follow' }] }
     const coverUrl = new URL(loaderData.cover, SITE_ORIGIN).toString()
     return {
       links: getLocalizedSeoLinks({ locale, origin: SITE_ORIGIN, path: `/platform/switch/${params.gameId}` }),
@@ -63,15 +67,45 @@ export const Route = createFileRoute('/$locale/platform/switch/$gameId')({
 })
 
 function SwitchGameDetailPage() {
-  const game = Route.useLoaderData()
-  const lang = normalizeLocale(Route.useParams().locale)
+  return <SwitchGameDetail game={Route.useLoaderData()} lang={normalizeLocale(Route.useParams().locale)} platform="switch" />
+}
+
+const DOWNLOAD_QR_LAYOUTS: Record<string, { width: number; height: number; x: number[]; y: number[]; size?: number[] }> = {
+  'switch2-125365': { width: 922, height: 274, x: [76, 391, 703], y: [68, 71, 71], size: [121, 115, 115] },
+  'switch2-125363': { width: 940, height: 268, x: [91, 406, 718], y: [70, 73, 73], size: [121, 115, 115] },
+  'switch2-125359': { width: 934, height: 265, x: [86, 401, 713], y: [64, 67, 67], size: [121, 115, 115] },
+  'switch2-125367': { width: 937, height: 271, x: [83, 398, 710], y: [66, 69, 69], size: [121, 115, 115] },
+  'switch2-125551': { width: 937, height: 275, x: [88, 403, 715], y: [64, 67, 67], size: [121, 115, 115] },
+  'switch2-125553': { width: 897, height: 266, x: [69, 384, 696], y: [66, 69, 69], size: [121, 115, 115] },
+  'switch2-125543': { width: 921, height: 265, x: [79, 394, 706], y: [64, 68, 68], size: [121, 115, 115] },
+  'switch2-125596': { width: 924, height: 268, x: [88, 404, 716], y: [65, 68, 68], size: [121, 115, 115] },
+  'switch2-125613': { width: 900, height: 262, x: [80, 396, 708], y: [66, 69, 69], size: [121, 115, 115] },
+  'switch2-125599': { width: 899, height: 263, x: [72, 388, 700], y: [63, 66, 66], size: [121, 115, 115] },
+  'switch2-125357': { width: 928, height: 269, x: [80, 396, 708], y: [63, 65, 65], size: [121, 115, 115] },
+  'switch2-125353': { width: 933, height: 281, x: [81, 393, 705], y: [67, 67, 67] },
+  'switch2-125549': { width: 927, height: 275, x: [72, 388, 700], y: [63, 66, 66], size: [121, 115, 115] },
+  'switch2-125547': { width: 929, height: 278, x: [83, 398, 710], y: [65, 68, 68], size: [121, 115, 115] },
+  'switch2-125544': { width: 935, height: 264, x: [89, 404, 716], y: [69, 72, 72], size: [121, 115, 115] },
+  'switch2-125361': { width: 944, height: 271, x: [89, 404, 716], y: [68, 71, 71], size: [121, 115, 115] },
+  'switch2-125505': { width: 940, height: 271, x: [85, 400, 712], y: [67, 70, 70], size: [121, 115, 115] },
+  'switch2-125375': { width: 929, height: 255, x: [76, 390, 702], y: [61, 64, 64], size: [121, 115, 115] },
+  'switch2-125373': { width: 930, height: 266, x: [87, 402, 714], y: [68, 71, 71], size: [121, 115, 115] },
+  'switch2-125371': { width: 942, height: 276, x: [89, 404, 716], y: [71, 74, 74], size: [121, 115, 115] },
+  'switch2-125377': { width: 944, height: 279, x: [103, 418, 730], y: [77, 79, 79], size: [121, 115, 115] },
+  'switch2-125369': { width: 940, height: 284, x: [83, 398, 710], y: [66, 69, 69], size: [121, 115, 115] },
+  'switch2-125351': { width: 918, height: 279, x: [70, 383, 695], y: [63, 63, 63] },
+}
+
+export function SwitchGameDetail({ game, lang, platform }: { game: SwitchLibraryGame; lang: ReturnType<typeof normalizeLocale>; platform: 'switch' | 'switch2' }) {
+  const platformName = platform === 'switch2' ? 'Switch 2' : 'Switch'
+  const qrLayout = DOWNLOAD_QR_LAYOUTS[game.id]
   const copy = getCopy(lang)
   useAutomaticGameLike(game.id)
   const isProStandalone = useRouterState({ select: state => state.location.hash === 'PRO' || state.location.hash === '#PRO' })
   return <SiteLayout locale={lang} hideFooter>
       <main className="min-h-screen bg-base-200 px-3 py-5 sm:px-6 lg:px-8">
         <article className="mx-auto max-w-6xl">
-          {!isProStandalone ? <Link className="mb-4 inline-flex items-center gap-1 text-sm text-base-content/65" params={{ locale: lang, platformId: 'switch' }} to="/$locale/platform/$platformId">← {copy.back}</Link> : null}
+          {!isProStandalone ? <Link className="mb-4 inline-flex items-center gap-1 text-sm text-base-content/65" params={{ locale: lang, platformId: platform }} hash={'switch-card-' + game.id} to="/$locale/platform/$platformId">← {copy.back.replace('Switch', platformName)}</Link> : null}
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
             <section className="min-w-0">
               <header className="mb-7 w-full max-w-2xl text-center">
@@ -83,12 +117,25 @@ function SwitchGameDetailPage() {
                   alt={`${game.title} ${copy.screenshot} 1`}
                   eager
                 />
-                <p className="mt-4 whitespace-pre-line text-left text-sm leading-6 text-base-content/70 sm:text-base">{game.description}</p>
               </header>
-              <h2 className="mb-2 text-xl font-semibold">{copy.screenshots}</h2>
-              <div className="flex flex-col items-start gap-3">
+              {game.description && <section className="mb-7 max-w-3xl" aria-labelledby="switch-game-description">
+                <h2 id="switch-game-description" className="mb-3 text-xl font-semibold">
+                  {{ 'zh-CN': '游戏介绍', 'zh-TW': '遊戲介紹', en: 'About the game', ja: 'ゲーム紹介' }[lang]}
+                </h2>
+                <div className="space-y-3 text-sm leading-7 text-base-content/80 sm:text-base">
+                  {(game.description ? getDescriptionSections(game, lang) : []).map((paragraph, index) => (
+                    paragraph.startsWith('## ') ? (
+                      <h3 className="border-b border-base-300 pb-2 pt-3 text-base font-semibold text-base-content sm:text-lg" key={index}>
+                        {paragraph.slice(3)}
+                      </h3>
+                    ) : <p className="whitespace-pre-line" key={index}>{paragraph}</p>
+                  ))}
+                </div>
+              </section>}
+              {game.screenshots.length > 0 ? <h2 className="mb-2 text-xl font-semibold">{copy.screenshots}</h2> : null}
+              <div className="grid grid-cols-2 gap-3">
                 {game.screenshots.map((src, index) => (
-                  <figure className="w-full max-w-2xl overflow-hidden rounded-lg bg-base-100" key={src}>
+                  <figure className="min-w-0 overflow-hidden rounded-lg bg-base-100" key={src}>
                     <SwitchLibraryImage
                       className="aspect-[600/338] w-full"
                       src={src}
@@ -104,7 +151,7 @@ function SwitchGameDetailPage() {
               <dl className="mt-4 divide-y divide-base-200 text-sm">
                 <div className="flex justify-between gap-4 py-3"><dt className="text-base-content/50">{copy.gameName}</dt><dd className="text-right">{game.title}</dd></div>
                 <div className="flex justify-between gap-4 py-3"><dt className="text-base-content/50">{copy.genre}</dt><dd className="text-right">{game.genre}</dd></div>
-                <div className="flex justify-between gap-4 py-3"><dt className="text-base-content/50">{copy.platform}</dt><dd>Switch</dd></div>
+                <div className="flex justify-between gap-4 py-3"><dt className="text-base-content/50">{copy.platform}</dt><dd>{platformName}</dd></div>
                 <div className="flex justify-between gap-4 py-3"><dt className="text-base-content/50">{copy.publisher}</dt><dd className="text-right">{game.publisher}</dd></div>
                 <div className="flex justify-between gap-4 py-3"><dt className="text-base-content/50">{copy.release}</dt><dd>{game.releaseDate}</dd></div>
                 <div className="flex justify-between gap-4 py-3"><dt className="text-base-content/50">{copy.requiredSystem}</dt><dd className="text-right">{game.requiredSystem}</dd></div>
@@ -115,19 +162,50 @@ function SwitchGameDetailPage() {
               {game.videoUrl ? <a className="btn btn-outline" href={game.videoUrl} target="_blank" rel="noopener noreferrer">{copy.videoButton}</a> : <button className="btn btn-outline" disabled type="button">{copy.videoPending}</button>}
             </div>
 
-          <section className="mt-4 rounded-xl bg-base-100 p-5 shadow-sm">
+          {platform === 'switch2' ? (
+            game.downloadQrImage && qrLayout ? (
+              <details className="mt-4 rounded-xl bg-base-100 p-3 shadow-sm">
+                <summary className="cursor-pointer text-center font-semibold">免费下载</summary>
+                <div className="mt-3 grid gap-2 sm:grid-cols-3 lg:grid-cols-1">
+                  {[
+                    { label: '百度网盘', code: game.extractionCode ?? 'regx' },
+                    { label: '夸克网盘' },
+                    { label: '迅雷网盘' },
+                  ].map(({ label, code }, index) => (
+                    <figure className="mx-auto w-full max-w-48 rounded-md bg-white p-3 text-center text-sm text-gray-900" key={label}>
+                      <figcaption className="font-semibold">{label}</figcaption>
+                      <div className="relative mx-auto mt-2 overflow-hidden bg-white" style={{ width: qrLayout.size?.[index] ?? 128, height: qrLayout.size?.[index] ?? 128 }} role="img" aria-label={label + '二维码'}>
+                        <img className="absolute max-w-none" style={{ width: qrLayout.width, height: qrLayout.height, left: -qrLayout.x[index], top: -qrLayout.y[index] }} src={game.downloadQrImage} alt="" />
+                      </div>
+                      {code && <p className="mt-2">提取码 <strong>{code}</strong></p>}
+                    </figure>
+                  ))}
+                </div>
+              </details>
+            ) : game.sourceUrl && <a className="btn btn-outline mt-4 w-full" href={game.sourceUrl} target="_blank" rel="noopener noreferrer">免费下载</a>
+          ) : <section className="mt-4 rounded-xl bg-base-100 p-5 shadow-sm">
             <div className="flex flex-col gap-3">
               <div className="text-sm leading-6 text-base-content/75">
                 <p>解压密码：进群可见</p>
                 <p>游戏交流Q群：62119057</p>
               </div>
               <PspDiscCollectionButton gameId={game.id} locale={lang} platform="switch" />
+              {game.shareQr || game.quarkQr ? (
+                <div className="mt-3 grid grid-cols-2 gap-2 text-center text-xs">
+                  {[['百度网盘', game.shareQr], ['夸克网盘', game.quarkQr]].map(([name, qr]) => qr ? (
+                    <figure className="min-w-0" key={name}>
+                      <img className="mx-auto h-auto w-full max-w-[150px]" src={qr} alt={name + '二维码'} width={150} height={150} loading="lazy" />
+                      <figcaption className="mt-1">{name}</figcaption>
+                    </figure>
+                  ) : null)}
+                </div>
+              ) : null}
               {game.extractionCode || game.shareVersion ? <div className="flex flex-col gap-1 text-sm text-base-content/60">
                 {game.extractionCode ? <span>{copy.extractionCode}：{game.extractionCode}</span> : null}
                 {game.shareVersion ? <span>{copy.version}：{game.shareVersion}</span> : null}
               </div> : null}
             </div>
-          </section>
+          </section>}
             </div>
           </div>
 
@@ -142,3 +220,24 @@ function getCopy(lang: ReturnType<typeof normalizeLocale>) {
   if (lang === 'ja') return { back: 'Switchライブラリへ戻る', information: 'ゲーム情報', gameName: 'ゲーム名', genre: 'ジャンル', platform: '機種', publisher: 'メーカー', language: '言語', release: '発売日', requiredSystem: '必要システム', screenshots: 'スクリーンショット', screenshot: 'スクリーンショット', videoPending: '動画更新待ち', videoButton: 'ゲーム動画', downloadButton: 'ゲーム共有', preparing: '共有リンク準備中', extractionCode: '抽出コード', version: 'バージョン' }
   return { back: '返回Switch游戏库', information: '游戏信息', gameName: '游戏名称', genre: '游戏类型', platform: '平台', publisher: '游戏厂商', language: '语言', release: '发行日期', requiredSystem: '所需系统', screenshots: '游戏截图', screenshot: '游戏截图', videoPending: '视频待更新', videoButton: '游戏视频', downloadButton: '游戏分享', preparing: '分享资源待添加', extractionCode: '提取码', version: '版本号' }
 }
+
+
+function getDescriptionSections(game: (typeof SWITCH_LIBRARY_GAMES)[number], lang: ReturnType<typeof normalizeLocale>) {
+  const paragraphs = game.description.split(/\n\s*\n/).filter(Boolean)
+  if (!game.id.startsWith('switch-catalog-') && !sourceMergedGames.has(game.id)) return paragraphs
+
+  const labels = {
+    'zh-CN': ['玩法与特色', '来源版本说明'],
+    'zh-TW': ['玩法與特色', '來源版本說明'],
+    en: ['Gameplay and features', 'Source edition notes'],
+    ja: ['ゲームの特徴', '掲載版について'],
+  }[lang]
+  const [intro, ...details] = paragraphs
+  const sections = paragraphs.some(paragraph => paragraph.startsWith('## '))
+    ? paragraphs
+    : [intro, ...(details.length ? ['## ' + labels[0], ...details] : [])].filter(Boolean)
+  if (game.shareVersion) sections.push('## ' + labels[1], game.shareVersion)
+  return sections
+}
+
+const sourceMergedGames = new Set(["tmnt-splintered-fate","diablo-2-resurrected","tales-of-eternia-remastered"])

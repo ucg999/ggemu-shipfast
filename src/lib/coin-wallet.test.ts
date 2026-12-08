@@ -1,7 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { calculateCappedCoinReward, combineCoinMultipliers, getCoinRank } from './coin-wallet.ts'
+import { addCoinBalance, calculateCappedCoinReward, combineCoinMultipliers, getCoinRank, setCoinBalance } from './coin-wallet.ts'
+
+test('a blocked storage write leaves the reported balance at the last saved value', () => {
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { localStorage: { getItem: () => '12', setItem: () => { throw new Error('Storage blocked') } } },
+  })
+  try {
+    assert.equal(addCoinBalance(5), 12)
+    assert.equal(setCoinBalance(1), 12)
+  } finally {
+    Reflect.deleteProperty(globalThis, 'window')
+  }
+})
 
 test('coin ranks cover every balance without gaps', () => {
   const cases = [
@@ -14,7 +27,7 @@ test('coin ranks cover every balance without gaps', () => {
     [5_000, 'master', 6],
     [10_000, 'king', 8],
     [50_000, 'legend', 10],
-    [99_999, 'legend', 10],
+    [999_999, 'legend', 10],
   ] as const
 
   for (const [balance, id, multiplier] of cases) {

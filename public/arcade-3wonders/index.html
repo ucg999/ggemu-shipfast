@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>三合一街机 · 3 Wonders</title>
+<link rel="stylesheet" href="./assets/style.css">
+<link rel="stylesheet" href="./assets/minitool-fixes.css">
+<link rel="stylesheet" href="./arcade.css">
+</head>
+<body>
+<main class="console-shell">
+<section class="screen-frame" aria-label="街机画面">
+<div class="screen-top-band"></div>
+<div class="screen-ratio">
+<div id="game"></div>
+<div id="loading-tip" class="welcome-screen"><h1>欢迎来到你的游戏时间</h1><p>3 Wonders · 三合一街机</p><button id="boot" type="button">确定，开始游戏</button></div>
+</div>
+<div class="screen-bottom-band">
+<button class="orientation-toggle" id="orientation">横屏</button>
+</div>
+</section>
+<section class="controls" aria-label="街机按键">
+<div class="dpad fc-dpad" aria-label="八方向"><button class="direction up" aria-label="上"></button><button class="direction left" aria-label="左"></button><i></i><button class="direction right" aria-label="右"></button><button class="direction down" aria-label="下"></button></div>
+<div class="action-buttons">
+<button class="action b" data-input="0"><span>B</span></button>
+<button class="action a" data-input="8"><span>A</span></button>
+</div>
+<div class="system-buttons"><button data-input="2"><span>投币</span></button><button data-input="3"><span>开始</span></button></div>
+</section>
+<nav class="function-bar" aria-label="游戏功能"><button id="arcade-save">存档</button><button id="arcade-record">录制59S</button><button data-action="restart">重置</button><button data-action="pause">暂停</button></nav>
+<div id="status" role="status"></div>
+</main>
+<div id="arcade-saves" class="save-dialog-backdrop" hidden><section class="save-dialog" role="dialog" aria-modal="true" aria-label="即时存档"><header><h2>即时存档</h2><button class="save-dialog-close" data-close aria-label="关闭">×</button></header><div class="save-slot" data-slot><div><strong>存档 1</strong><span>正在读取</span></div><div class="save-slot-actions"><button data-load disabled>读档</button><button data-save disabled>存档</button></div></div><div class="save-slot" data-slot><div><strong>存档 2</strong><span>正在读取</span></div><div class="save-slot-actions"><button data-load disabled>读档</button><button data-save disabled>存档</button></div></div></section></div><script src="./assets/save-store.js"></script><script src="./features.js"></script><script src="./config.js"></script>
+<script src="./controls.js"></script>
+</body>
+</html>

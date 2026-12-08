@@ -25,6 +25,8 @@ export function SwitchLibraryImage({ alt, className = '', eager = false, src, tr
     else setFailed(true)
   }, [imageSrc])
 
+  if (!src) return <span className={`grid place-items-center bg-base-300 text-xs text-base-content/60 ${className}`}>封面待补充</span>
+
   return (
     <span
       className={`relative block ${clickable ? 'cursor-pointer' : 'cursor-default'} select-none overflow-hidden ${transparent ? 'bg-transparent' : 'bg-base-300'} ${className}`}
@@ -48,6 +50,7 @@ export function SwitchLibraryImage({ alt, className = '', eager = false, src, tr
         draggable={false}
         fetchPriority={eager ? 'high' : 'auto'}
         loading={eager ? 'eager' : 'lazy'}
+        referrerPolicy={imageSrc.startsWith('https://img.odbgo.com/') ? 'no-referrer' : undefined}
         onError={() => setFailed(true)}
         onLoad={() => setLoaded(true)}
         ref={imageRef}

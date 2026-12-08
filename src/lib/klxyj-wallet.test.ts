@@ -1,0 +1,15 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {DatabaseSync} from 'node:sqlite'
+import {depositKlxyjCoins,returnKlxyjCoins} from './klxyj-wallet.server.ts'
+import type {DatabaseLike,DatabaseStatement} from './postgres-d1.server.ts'
+function setup(balance=138){
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec(`CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER);INSERT INTO members VALUES('member',${balance});CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key));CREATE TABLE arcade_verified_settlements(id TEXT PRIMARY KEY,member_id TEXT,game TEXT,amount INTEGER,redeemed INTEGER DEFAULT 0);`)
+ function prepare(sql:string,args:unknown[]=[]):DatabaseStatement{return {bind:(...values)=>prepare(sql,values),first:async<T>()=>(sqlite.prepare(sql).get(...args as never[]) as T)??null,all:async<T>()=>({results:sqlite.prepare(sql).all(...args as never[]) as T[]}),run:async()=>({success:true,meta:{changes:Number(sqlite.prepare(sql).run(...args as never[]).changes)}})}}
+ let tail:Promise<unknown>=Promise.resolve();const db:DatabaseLike={prepare,batch:async statements=>Promise.all(statements.map(s=>s.run())),transaction:operation=>{const result=tail.then(async()=>{sqlite.exec('BEGIN');try{const value=await operation(db);sqlite.exec('COMMIT');return value}catch(error){sqlite.exec('ROLLBACK');throw error}});tail=result.catch(()=>{});return result}}
+ return {db,sqlite,balance:()=>Number(sqlite.prepare('SELECT coin_balance FROM members').get()!.coin_balance)}
+}
+const member={id:'member',displayName:'测试会员'}
+test('requested coins debit once, a short account balance is deposited exactly',async()=>{const s=setup(137),id=crypto.randomUUID();const results=await Promise.all(Array.from({length:5},()=>depositKlxyjCoins(s.db,member,id)));assert.equal(s.balance(),37);assert.ok(results.every(r=>r.amount===100));const second=await depositKlxyjCoins(s.db,member,crypto.randomUUID());assert.equal(second.amount,37);assert.equal(s.balance(),0);await assert.rejects(depositKlxyjCoins(s.db,member,crypto.randomUUID()));s.sqlite.close()})
+test('fractional hundred cashout refunds once and retires the receipt',async()=>{const s=setup(137),id=crypto.randomUUID(),refund=crypto.randomUUID();await depositKlxyjCoins(s.db,member,id);await Promise.all(Array.from({length:5},()=>returnKlxyjCoins(s.db,member,refund,[id],95)));assert.equal(s.balance(),132);await assert.rejects(returnKlxyjCoins(s.db,member,crypto.randomUUID(),[id],95));await assert.rejects(returnKlxyjCoins(s.db,member,crypto.randomUUID(),[crypto.randomUUID()],100));s.sqlite.close()})
+test('all four selectable denominations debit one to one',async()=>{const s=setup(5000);for(const amount of [1,10,100,1000]){const before=s.balance();const result=await depositKlxyjCoins(s.db,member,crypto.randomUUID(),amount);assert.equal(result.amount,amount);assert.equal(s.balance(),before-amount)}await assert.rejects(depositKlxyjCoins(s.db,member,crypto.randomUUID(),500));s.sqlite.close()})

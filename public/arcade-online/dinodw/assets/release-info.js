@@ -1,0 +1,1 @@
+window.ARCADE_RELEASE={version:'v1.5',title:'恐龙快打无双版',romSet:'dinodw'};

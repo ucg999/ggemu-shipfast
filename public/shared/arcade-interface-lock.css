@@ -1,0 +1,17 @@
+/* Prevent accidental selection and long-press callouts without blocking scrolling. */
+.ucg-arcade-interface-lock, .ucg-arcade-interface-lock body, .ucg-arcade-interface-lock body * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.ucg-arcade-interface-lock img, .ucg-arcade-interface-lock canvas, .ucg-arcade-interface-lock button, .ucg-arcade-interface-lock a {
+  -webkit-user-drag: none;
+}
+.ucg-arcade-interface-lock {
+  touch-action: manipulation;
+}
+.ucg-arcade-interface-lock input, .ucg-arcade-interface-lock textarea, .ucg-arcade-interface-lock [contenteditable]:not([contenteditable="false"]) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}

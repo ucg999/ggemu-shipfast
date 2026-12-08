@@ -1,0 +1,42 @@
+.arcade-back{display:block;text-align:center;padding:10px;color:inherit}
+html[data-arcade-game] .console-shell .screen-frame:has(.welcome-screen){z-index:6}
+html[data-arcade-game] .console-shell .screen-frame:has(~.controls) .screen-top-band{min-height:20px}
+html[data-arcade-game] body.web-desktop .console-shell .screen-frame{position:absolute;left:50%;width:min(calc(100vw - 400px),calc((100dvh - 160px)*1.5));transform:translateX(-50%)}
+html[data-arcade-game] body.web-desktop .console-shell .controls{position:absolute;inset:0;height:100%;background:transparent;pointer-events:none}
+html[data-arcade-game] body.web-desktop .controls button,html[data-arcade-game] body.web-desktop .dpad{pointer-events:auto}
+html[data-arcade-game] body.web-desktop .console-shell .dpad,html[data-arcade-game] body.web-desktop .console-shell .action-buttons{top:50%;transform:translateY(-50%)}
+html[data-arcade-game] body.web-desktop .console-shell .system-buttons{top:auto;bottom:78px}
+html[data-arcade-game] body.web-desktop .console-shell .function-bar{position:absolute;left:50%}
+
+#cheats-dialog .companion-row[hidden] { display: none; }
+
+
+.arcade-player-name{position:absolute;bottom:2px;box-sizing:border-box;padding:0 5px;color:#fff;font:600 12px/16px sans-serif;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+
+.arcade-desktop-names{position:fixed;height:20px;z-index:8;pointer-events:none;background:#09090b}
+body.web-desktop .screen-top-band .arcade-player-name{display:none}
+
+#cheats-dialog .speed-options[hidden]{display:none!important}
+
+html[data-arcade-game] .console-shell .system-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 236px;
+}
+html[data-arcade-game] .console-shell .system-buttons > button {
+  width: 100%;
+  min-width: 0;
+}
+@media (orientation: portrait) {
+  html[data-arcade-game] body:not(.web-desktop):not(.manual-landscape) .console-shell .controls {
+    translate: 0 -40px;
+  }
+  html[data-arcade-game] body:not(.web-desktop):not(.manual-landscape) .console-shell .function-bar {
+    transform: none;
+    translate: 0 calc(-16px - env(safe-area-inset-bottom, 0px));
+  }
+  html[data-arcade-game] body:not(.web-desktop):not(.manual-landscape) .console-shell .system-buttons {
+    margin-left: -118px;
+  }
+}

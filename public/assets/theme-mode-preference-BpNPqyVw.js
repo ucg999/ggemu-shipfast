@@ -1,0 +1,1 @@
+var e=`ucg999-default-theme-mode`;function t(){if(typeof window>`u`)return!1;try{return window.localStorage.getItem(e)===`1`}catch{return!1}}function n(t){try{t?window.localStorage.setItem(e,`1`):window.localStorage.removeItem(e)}catch{}}export{n,t};

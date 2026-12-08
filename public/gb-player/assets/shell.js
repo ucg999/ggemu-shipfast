@@ -513,7 +513,7 @@ cheatButton.hidden = false;
 const cheatPanel = document.createElement('section');
 cheatPanel.id = 'cheat-panel';
 cheatPanel.setAttribute('aria-hidden', 'true');
-cheatPanel.innerHTML = '<div class="cheat-dialog"><header><div><small>CHEAT CODES</small><h2>金手指</h2></div><button id="btn-close-cheats" type="button" aria-label="关闭">×</button></header><div class="built-in-cheat" id="speed-cheat"><div><strong>加速 X2</strong><small><img alt="金币" src="/images/coin-rewards/floating-gold-coin.webp">1</small></div><button type="button" aria-pressed="false">开启</button></div><div id="gb-built-in-cheats" hidden></div><p id="cheat-pending">待添加</p><div id="custom-cheat-editor" hidden><p>支持 GB/GBC GameShark 01、91–97 银行代码，或“地址:数值”（如 D000:FF），每行一个。</p><textarea id="cheat-codes" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="每行输入一个金手指代码"></textarea><div class="cheat-actions"><button id="btn-clear-cheats" type="button">清除</button><button id="btn-apply-cheats" type="button">启用</button></div></div></div>';
+cheatPanel.innerHTML = '<div class="cheat-dialog"><header><div><small>CHEAT CODES</small><h2>金手指</h2></div><button id="btn-close-cheats" type="button" aria-label="关闭">×</button></header><div class="built-in-cheat" id="speed-cheat"><div><strong>加速 X2</strong><small><img alt="游戏币" src="/images/coin-rewards/floating-gold-coin.webp">1</small></div><button type="button" aria-pressed="false">开启</button></div><div id="gb-built-in-cheats" hidden></div><p id="cheat-pending">待添加</p><div id="custom-cheat-editor" hidden><p>支持 GB/GBC GameShark 01、91–97 银行代码，或“地址:数值”（如 D000:FF），每行一个。</p><textarea id="cheat-codes" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="每行输入一个金手指代码"></textarea><div class="cheat-actions"><button id="btn-clear-cheats" type="button">清除</button><button id="btn-apply-cheats" type="button">启用</button></div></div></div>';
 document.body.appendChild(cheatPanel);
 const cheatInput = document.getElementById('cheat-codes');
 const customCheatEditor = document.getElementById('custom-cheat-editor');
@@ -536,7 +536,7 @@ let selectedSpeed = 2;
 let speedChangePending = false;
 gbBuiltInCheats.innerHTML = Object.keys(builtInCheats).map(function (id) {
 var cheat = builtInCheats[id];
-return '<div class="built-in-cheat" data-cheat-id="' + id + '"><div><strong>' + cheat.name + '</strong><small><img alt="金币" src="/images/coin-rewards/floating-gold-coin.webp">' + cheat.price + '</small></div><button type="button" aria-pressed="false">开启</button></div>';
+return '<div class="built-in-cheat" data-cheat-id="' + id + '"><div><strong>' + cheat.name + '</strong><small><img alt="游戏币" src="/images/coin-rewards/floating-gold-coin.webp">' + cheat.price + '</small></div><button type="button" aria-pressed="false">开启</button></div>';
 }).join('');
 let canEnterCustomCheats = false;
 fetch('/api/member', { credentials: 'same-origin', cache: 'no-store' }).then(function (response) {
@@ -598,7 +598,7 @@ speedCheat.setAttribute('tabindex', '0');
 function renderSpeedCheat() {
 var price = selectedSpeed === 4 ? 2 : 1;
 speedCheat.querySelector('strong').textContent = '加速 X' + selectedSpeed;
-speedCheat.querySelector('small').innerHTML = '<img alt="金币" src="/images/coin-rewards/floating-gold-coin.webp">' + price;
+speedCheat.querySelector('small').innerHTML = '<img alt="游戏币" src="/images/coin-rewards/floating-gold-coin.webp">' + price;
 speedCheat.setAttribute('aria-pressed', speedMode > 1 ? 'true' : 'false');
 speedCheat.querySelector('button').textContent = speedMode === selectedSpeed ? '关闭' : '开启';
 }
@@ -610,7 +610,7 @@ if (speedMode === selectedSpeed) {
 speedMode = 1;
 } else {
 var price = selectedSpeed === 4 ? 2 : 1;
-if (!(await spendCoins(price))) { speedChangePending = false; showToast('金币不足，无法开启加速'); return; }
+if (!(await spendCoins(price))) { speedChangePending = false; showToast('游戏币不足，无法开启加速'); return; }
 speedMode = selectedSpeed;
 }
 if (core.setSpeed) core.setSpeed(speedMode);
@@ -658,12 +658,12 @@ return;
 button.disabled = true;
 var paid = await spendCoins(cheat.price);
 button.disabled = false;
-if (!paid) { showToast('金币不足，无法开启' + cheat.name); return; }
+if (!paid) { showToast('游戏币不足，无法开启' + cheat.name); return; }
 Object.values(builtInCheats).forEach(function (entry) { entry.enabled = false; });
 cheat.enabled = true;
 applyCurrentCheats(cheatInput.value);
 renderBuiltInCheats();
-showToast('已花费 ' + cheat.price + ' 个金币，' + cheat.name + '已开启');
+showToast('已花费 ' + cheat.price + ' 个游戏币，' + cheat.name + '已开启');
 });
 document.getElementById('btn-clear-cheats').addEventListener('click', function () {
 if (!canEnterCustomCheats) return;
@@ -888,24 +888,11 @@ if (core.setPaused) core.setPaused(open);
 window.addEventListener('resize', syncCartridgeScreenBounds);
 window.addEventListener('resize', syncBootVideoBounds);
 async function canOpenCartridgeScreen() {
-if (isLocalDevelopment) { await loadOwnedCartridges(); return true; }
-if (cartridgeMemberAuthenticated) return true;
-try {
-const response = await fetch('/api/member', { credentials: 'same-origin', cache: 'no-store' });
-if (response.ok) {
-const data = await response.json();
-if (data && data.member) { cartridgeMemberAuthenticated = true; await loadOwnedCartridges(); return true; }
-}
-} catch (error) {
-console.warn('Unable to verify player account', error);
-}
-showToast('请先登录玩家账号后换卡带');
-if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'gb-member-login-request' }, window.location.origin);
-return false;
+await loadOwnedCartridges();
+return true;
 }
 document.getElementById('btn-shot').addEventListener('click', async event => {
 event.stopImmediatePropagation();
-if (!requireMemberFeatureAccess()) return;
 if (await canOpenCartridgeScreen()) setCartridgeScreen(true);
 }, true);
 closeCartridgeButton.addEventListener('click', () => setCartridgeScreen(false));
