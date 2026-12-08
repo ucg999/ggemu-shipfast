@@ -8,9 +8,16 @@ const sqlite=new DatabaseSync(filename)
 sqlite.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;')
 const scope=new AsyncLocalStorage<boolean>();let tail:Promise<unknown>=Promise.resolve()
 function serialized<T>(fn:()=>T|Promise<T>):Promise<T>{if(scope.getStore())return Promise.resolve().then(fn);const result=tail.then(()=>scope.run(true,fn));tail=result.catch(()=>{});return result}
+function execute(sql:string, values:unknown[]) {
+ const addition=sql.match(/^ALTER TABLE\s+(\w+)\s+ADD COLUMN IF NOT EXISTS\s+(\w+)\s+([\s\S]+)$/i)
+ if(addition){const [,table,column,definition]=addition;const columns=sqlite.prepare(`PRAGMA table_info(${table})`).all();if(columns.some(row=>row.name===column))return {changes:0,lastInsertRowid:0};sql=`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`}
+ // SQLite has no external SQL API; routes and private file permissions enforce access.
+ if(/^ALTER TABLE \w+ ENABLE ROW LEVEL SECURITY$/i.test(sql.trim()))return {changes:0,lastInsertRowid:0}
+ return sqlite.prepare(sql).run(...values as any[])
+}
 function prepare(source:string,values:unknown[]=[]):any {
  const sql=source.replace(/\s+FOR UPDATE\b/gi,'').replace(/\bILIKE\b/gi,'LIKE')
- return {bind:(...v:unknown[])=>prepare(source,v),first:()=>serialized(()=>sqlite.prepare(sql).get(...values as any[])||null),all:()=>serialized(()=>({results:sqlite.prepare(sql).all(...values as any[])})),run:()=>serialized(()=>{const r=sqlite.prepare(sql).run(...values as any[]);return {success:true,meta:{changes:Number(r.changes),last_row_id:Number(r.lastInsertRowid)}}})}
+ return {bind:(...v:unknown[])=>prepare(source,v),first:()=>serialized(()=>sqlite.prepare(sql).get(...values as any[])||null),all:()=>serialized(()=>({results:sqlite.prepare(sql).all(...values as any[])})),run:()=>serialized(()=>{const r=execute(sql,values);return {success:true,meta:{changes:Number(r.changes),last_row_id:Number(r.lastInsertRowid)}}})}
 }
 const db:any={dialect:'sqlite',prepare,transaction:(fn:any)=>scope.getStore()?Promise.resolve(fn(db)):serialized(async()=>{sqlite.exec('BEGIN IMMEDIATE');try{const r=await fn(db);sqlite.exec('COMMIT');return r}catch(e){sqlite.exec('ROLLBACK');throw e}})}
 db.batch=(statements:any[])=>db.transaction(async()=>{const results=[];for(const s of statements)results.push(await s.run());return results})
