@@ -16,3 +16,5 @@ Cloudflare 构建配置：
 生产密钥继续保存在 Cloudflare，仓库不提交 .dev.vars、.env、数据库或本地验证资料。Wrangler 的 keep_vars、数据库、Hyperdrive、限流、域名和两个 Cron 触发器保留。public/assets 保留旧版本哈希资源，public/.assetsignore 保留原有资源排除项。
 
 恢复用隔离 worktree：E:/game/tmp/github-production-sync-20261208。原主目录本地改动保持；同步远端后主目录的本地 main 可能落后，禁止直接 reset --hard 或用旧目录全量覆盖线上。
+
+Cloudflare 仓库连接已于2026-12-08恢复，使用现有 game build token，生产 main 自动构建开启。首次发布验证版本 V1.3.22。
