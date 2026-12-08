@@ -18,7 +18,7 @@ export const Route = createFileRoute('/api/coin-playtime-rankings')({
           async () => {
             const db = await playtimeDb()
             const environment = import.meta.env.DEV ? 'local' : 'production'
-            await cachedPublicRanking(`coin-game-time-awards-v1:${environment}:${latestCoinSettlementDay()}`, 3600,
+            if(process.env.VPS_READ_ONLY!=='1')await cachedPublicRanking(`coin-game-time-awards-v1:${environment}:${latestCoinSettlementDay()}`, 3600,
               () => settleCoinPlaytimeDays(db))
             return readCoinPlaytimeRankings(db)
           }, import.meta.env.DEV ? 'local' : 'production')

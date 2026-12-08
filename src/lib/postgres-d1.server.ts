@@ -1,5 +1,6 @@
 import postgres, { type Sql } from 'postgres'
 import { translatePostgresSql } from './postgres-sql.ts'
+import { managedSchemaNoop } from './vps-managed-schema.ts'
 
 type QueryRow = Record<string, unknown>
 export type DatabaseResult = { success: boolean; meta: { changes: number; last_row_id?: number }; results?: QueryRow[] }
@@ -18,6 +19,9 @@ export type DatabaseLike = {
 }
 
 type ConnectionOptions = { hyperdrive?: boolean }
+const productionClients = new Map<string,Sql>()
+async function releaseClient(client:Sql) { if(process.env.VPS_ENV!=='production')await client.end({timeout:1}) }
+export async function closeProductionDatabaseClients() { await Promise.all([...productionClients.values()].map(client=>client.end({timeout:3})));productionClients.clear() }
 
 export function postgresDatabase(connectionString: string, options: ConnectionOptions = {}): DatabaseLike {
   return {
@@ -25,7 +29,7 @@ export function postgresDatabase(connectionString: string, options: ConnectionOp
       const client = createClient(connectionString, options)
       try {
         return await client.begin(async tx => operation(transactionDatabase(tx))) as T
-      } finally { await client.end({ timeout: 1 }) }
+      } finally { await releaseClient(client) }
     },
     prepare(query) {
       return createStatement(connectionString, query, [], options)
@@ -44,7 +48,7 @@ export function postgresDatabase(connectionString: string, options: ConnectionOp
           return results
         })
       } finally {
-        await client.end({ timeout: 1 })
+        await releaseClient(client)
       }
     },
   }
@@ -73,16 +77,22 @@ export function postgresClientOptions(connectionString: string, options: Connect
   const hostname = new URL(connectionString).hostname
   const throughHyperdrive = options.hyperdrive || hostname.endsWith('.hyperdrive.local') || hostname.endsWith('.workers.alt')
   return {
-    max: 1,
+    max: process.env.VPS_ENV==='production'?4:1,
     idle_timeout: 20,
     connect_timeout: 10,
     prepare: false,
     fetch_types: false,
+    ...(process.env.VPS_ENV === 'production' && process.env.VPS_READ_ONLY === '1' ? {connection:{default_transaction_read_only:'on'}} : {}),
     ...(throughHyperdrive ? {} : { ssl: 'require' as const }),
   }
 }
 
 function createClient(connectionString: string, options: ConnectionOptions) {
+  if(process.env.VPS_ENV==='production'){
+    let client=productionClients.get(connectionString)
+    if(!client){client=postgres(connectionString,postgresClientOptions(connectionString,options));productionClients.set(connectionString,client)}
+    return client
+  }
   return postgres(connectionString, postgresClientOptions(connectionString, options))
 }
 
@@ -91,7 +101,7 @@ async function withClient<T>(connectionString: string, options: ConnectionOption
   try {
     return await operation(client)
   } finally {
-    await client.end({ timeout: 1 })
+    await releaseClient(client)
   }
 }
 
@@ -129,6 +139,9 @@ function createStatement(connectionString: string, source: string, values: unkno
 async function executeRows(sql: Pick<Sql, 'unsafe'>, source: string, values: unknown[], previousChanges = 0) {
   const query = translatePostgresSql(source, previousChanges)
   try {
+    if (process.env.VPS_ENV === 'production' && await managedSchemaNoop(sql as any, query)) {
+      return Object.assign([], {count:0}) as any
+    }
     const rows = await sql.unsafe(query, values.map(normalizeParameter) as Parameters<Sql['unsafe']>[1])
     for (const row of rows) normalizeRow(row as QueryRow)
     return rows
