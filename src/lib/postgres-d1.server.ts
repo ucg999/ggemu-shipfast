@@ -21,6 +21,7 @@ export type DatabaseLike = {
 type ConnectionOptions = { hyperdrive?: boolean }
 const productionClients = new Map<string,Sql>()
 async function releaseClient(client:Sql) { if(process.env.VPS_ENV!=='production')await client.end({timeout:1}) }
+function beginOperation(client:Sql,operation:any):Promise<any> {return process.env.VPS_ENV==='production'&&process.env.VPS_READ_ONLY==='1'?client.begin('read only',operation) as any:client.begin(operation) as any}
 export async function closeProductionDatabaseClients() { await Promise.all([...productionClients.values()].map(client=>client.end({timeout:3})));productionClients.clear() }
 
 export function postgresDatabase(connectionString: string, options: ConnectionOptions = {}): DatabaseLike {
@@ -28,7 +29,7 @@ export function postgresDatabase(connectionString: string, options: ConnectionOp
     async transaction<T>(operation: (db: DatabaseLike) => Promise<T>): Promise<T> {
       const client = createClient(connectionString, options)
       try {
-        return await client.begin(async tx => operation(transactionDatabase(tx))) as T
+        return await beginOperation(client,async (tx:any) => operation(transactionDatabase(tx))) as T
       } finally { await releaseClient(client) }
     },
     prepare(query) {
@@ -37,7 +38,7 @@ export function postgresDatabase(connectionString: string, options: ConnectionOp
     async batch(statements) {
       const client = createClient(connectionString, options)
       try {
-        return await client.begin(async transaction => {
+        return await beginOperation(client,async (transaction:any) => {
           const results = []
           let previousChanges = 0
           for (const statement of statements as PostgresStatement[]) {
@@ -82,7 +83,6 @@ export function postgresClientOptions(connectionString: string, options: Connect
     connect_timeout: 10,
     prepare: false,
     fetch_types: false,
-    ...(process.env.VPS_ENV === 'production' && process.env.VPS_READ_ONLY === '1' ? {connection:{default_transaction_read_only:'on'}} : {}),
     ...(throughHyperdrive ? {} : { ssl: 'require' as const }),
   }
 }
@@ -99,7 +99,7 @@ function createClient(connectionString: string, options: ConnectionOptions) {
 async function withClient<T>(connectionString: string, options: ConnectionOptions, operation: (client: Sql) => Promise<T>) {
   const client = createClient(connectionString, options)
   try {
-    return await operation(client)
+    return process.env.VPS_ENV==='production'&&process.env.VPS_READ_ONLY==='1'?await beginOperation(client,operation):await operation(client)
   } finally {
     await releaseClient(client)
   }

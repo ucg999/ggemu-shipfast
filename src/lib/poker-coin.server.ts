@@ -12,9 +12,13 @@ export async function withPokerStore<T>(run: (store: PokerStore) => Promise<T>):
   if (!connection) throw new Error('扑克王 Supabase 数据库尚未连接')
   const hostname = new URL(connection).hostname
   const throughHyperdrive = !!env.HYPERDRIVE?.connectionString || hostname.endsWith('.hyperdrive.local') || hostname.endsWith('.workers.alt')
-  const client = postgres(connection, { max: 1, prepare: false, fetch_types: false, connect_timeout: 10, ...(throughHyperdrive ? {} : { ssl: 'require' as const }),...(process.env.VPS_READ_ONLY==='1'?{connection:{default_transaction_read_only:'on'}}:{}) })
-  const sql = (db: Pick<typeof client, 'unsafe'>): PokerSql => ({ query: async (query, values = []) => ({ rows: process.env.VPS_ENV === 'production' && await managedSchemaNoop(db as any,query) ? [] : [...await db.unsafe(query, values as any[])] }) })
-  const db: PokerStore = { dialect: 'postgres', ...sql(client), transaction: run => client.begin(tx => run(sql(tx))) as Promise<any> }
+  const client = postgres(connection, { max: 1, prepare: false, fetch_types: false, connect_timeout: 10, ...(throughHyperdrive ? {} : { ssl: 'require' as const }) })
+  const readOnly=process.env.VPS_ENV==='production'&&process.env.VPS_READ_ONLY==='1'
+  const sql = (db: Pick<typeof client, 'unsafe'>,inTransaction=false): PokerSql => ({ query: async (query, values = []) => {
+    const execute=async(executor:Pick<typeof client,'unsafe'>)=>({rows:process.env.VPS_ENV==='production'&&await managedSchemaNoop(executor as any,query)?[]:[...await executor.unsafe(query,values as any[])]})
+    return readOnly&&!inTransaction?await client.begin('read only',tx=>execute(tx)) as any:await execute(db)
+  } })
+  const db: PokerStore = { dialect: 'postgres', ...sql(client), transaction: run => (readOnly?client.begin('read only',tx=>run(sql(tx,true))):client.begin(tx=>run(sql(tx,true)))) as Promise<any> }
   try {
     schemaReady ??= (async () => {
       for (const statement of POKER_COIN_SCHEMA) await db.query(statement)
