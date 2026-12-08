@@ -1,6 +1,7 @@
 import { MAX_MEMBER_COIN_BALANCE } from '../lib/member-coin-limits.ts'
 import { createFileRoute } from '@tanstack/react-router'
 import { cachedPublicRanking } from '#/lib/edge-ranking-cache.server'
+import { ensureHomeShareSchema } from '#/lib/home-share-schema.server'
 
 import { assertSameOrigin, getMemberFromRequest, jsonError, memberDb, sha256, toMemberView } from '#/lib/member-auth.server'
 
@@ -8,6 +9,14 @@ const SHARE_REWARD = 100
 const LINK_TTL_MS = 48 * 60 * 60 * 1000
 const OWNER_COOKIE = 'ucg_share_owner'
 const SHARE_TARGETS = new Set(['好友', '微信', 'QQ', '小红书', '抖音', 'B站', '快手', '头条'])
+let shareSchemaReady: Promise<void> | undefined
+
+function prepareShareSchema() {
+  return shareSchemaReady ??= ensureHomeShareSchema(memberDb()).catch(error => {
+    shareSchemaReady = undefined
+    throw error
+  })
+}
 
 type ShareLinkRow = { token: string; member_id: string | null; owner_hash: string; creator_ip_hash: string; share_day: string; created_at_ms: number; visited_at_ms: number | null; claimed_at_ms: number | null }
 
@@ -18,13 +27,20 @@ export const Route = createFileRoute('/api/home-share-reward')({
       const payload = await request.json().catch(() => null) as { action?: string; target?: string; token?: string } | null
       const action = String(payload?.action || '')
       if (!['create','visit','claim'].includes(action)) return jsonError('无效的分享请求',400)
+      // Ordinary visitors have no share reward to claim and need no share DB work.
+      if (action === 'claim' && !readCookie(request, OWNER_COOKIE) && !await getMemberFromRequest(request)) {
+        return Response.json({ awarded: 0, pending: false }, noStore())
+      }
+      if (action === 'create' && !SHARE_TARGETS.has(String(payload?.target || ''))) return jsonError('请选择有效的分享方式', 400)
+      if (action === 'visit' && !/^[a-f0-9]{32}$/i.test(String(payload?.token || ''))) return jsonError('分享链接无效', 400)
+      await prepareShareSchema()
       await cachedPublicRanking('share-token-retention:'+getShanghaiDateKey(),86400,async()=>{
         await memberDb().prepare('DELETE FROM homepage_share_links WHERE created_at_ms < ?').bind(Date.now()-LINK_TTL_MS).run()
         return { cleaned:true }
-      })
-      if (action === 'create') return createShareLink(request, String(payload?.target || ''))
-      if (action === 'visit') return confirmShareVisit(request, String(payload?.token || ''))
-      if (action === 'claim') return claimConfirmedShare(request)
+      }).catch(error => { console.warn('Homepage share retention cleanup failed', error) })
+      if (action === 'create') return await createShareLink(request, String(payload?.target || ''))
+      if (action === 'visit') return await confirmShareVisit(request, String(payload?.token || ''))
+      if (action === 'claim') return await claimConfirmedShare(request)
       return jsonError('无效的分享请求', 400)
     } catch (error) {
       if (error instanceof Response) return error
