@@ -404,7 +404,7 @@ function OwnerSiteStatsPanel() {
     async function refresh() {
       const controller = new AbortController()
       active = controller
-      let delay = 500
+      let delay = 1000
       try {
         const path = '/api/owner-site-stats' + (revision ? '?since=' + encodeURIComponent(revision) : '')
         const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal })

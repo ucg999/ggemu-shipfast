@@ -16,7 +16,8 @@ export const Route = createFileRoute('/api/owner-site-stats')({
         const previous = new URL(request.url).searchParams.get('since')
         if (previous && previous === siteStatsRevision()) {
           await waitForSiteStatsChange(previous, request.signal)
-          const current = await getMemberFromRequest(request)
+          // Session lookups are memoized per Request. Recheck after waiting.
+          const current = await getMemberFromRequest(request.clone())
           if (current?.playerNumber !== 1) return jsonError('无权查看网站统计', 403)
         }
         // Read the revision first so an intervening write triggers another read.
