@@ -1,5 +1,7 @@
 # RackNerd 独立测试站
 
+正式站运维请阅读 [production-migration.md](./production-migration.md)。下列初始化和测试账号命令仅适用于独立测试站，正式环境会拒绝执行。
+
 地址：https://test.ucg999.com 。GitHub 分支 `deploy/vps-test`，基于正式版本 1.3.23。此分支不触发正式站 main 的 Cloudflare 发布，测试部署不增加正式版本号。
 
 Node 24 使用原生 SQLite 和 D1 兼容适配器，数据库独立，未接入生产会员、资金、邮件服务或 Cloudflare 数据绑定。测试账号 `vpstest` 的密码和签名密钥只保存在服务器受限环境文件及本机私有凭据文件，不提交 Git。
