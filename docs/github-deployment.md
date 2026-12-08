@@ -1,20 +1,13 @@
-# GitHub 部署
+# GitHub 与服务器部署
 
-生产站为 Cloudflare Worker `ggemu-shipfast`，GitHub 仓库 `ucg999/ggemu-shipfast`。
+正式网站 https://ucg999.com 已于2026-12-09迁至RackNerd，V1.3.24；GitHub仓库仍为ucg999/ggemu-shipfast，正式源码保存在main。测试站https://test.ucg999.com保持独立。
 
-本次恢复以最后成功发布的 V1.3.21 独立快照为基线；账号统一签到等未发布功能未纳入。依赖固定为该次实际构建所用版本，使用 npm 与 package-lock.json，禁止用旧 pnpm 锁文件安装。
+生产服务：ggemu-production.service，用户ggemuprod，源码/srv/ggemu-production/app，127.0.0.1:3302，Nginx负责HTTPS和静态资源。私密配置/etc/ggemu-production.env；账号和余额继续使用原Supabase，原Cloudflare D1历史记录已校验迁到/var/lib/ggemu-production/leaderboard.sqlite，正式启用后此文件是游戏/榜单数据的当前来源，不能再次用旧D1快照覆盖。
 
-Cloudflare 构建配置：
-- 生产分支：main
-- 构建命令：npm run build
-- 部署命令：npx wrangler deploy --config dist/server/wrangler.json
-- 根目录：/
-- 关闭非生产分支预览构建。
+旧Cloudflare Worker版本和绑定保留用于回退，但自定义域名、Cron和GitHub自动构建已停用。wrangler.jsonc的routes/crons为空，避免误发布重新接管正式域名或重复运行奖励任务。不要默认运行Wrangler发布。
 
-修改在 E:/game/ggemu-shipfast 开发。提交上线前，先核对暂存文件，排除本地未发布专项，不得 git add 全部本地目录。部署前按工作区约定同步递增 package.json/package-lock.json；补丁达到100后进位。构建通过后推送 main，由 Cloudflare 构建与部署，检查部署日志及实际流量后才能认定上线。
+当前VPS由人工执行发布：先在E:/game/ggemu-shipfast选择性提交已确认的修改并按约定增加package/package-lock版本，验证后推GitHub main，再安排服务器拉取、安装锁定依赖、build:vps和scripts/vps/build-jobs.mjs，检查服务和静态资源后重启。现阶段GitHub推送不会自动部署到VPS。源码或数据库结构有更新时，先在测试环境验证；表结构由项目管理员显式迁移，运行账号不拥有旧表DDL权限。
 
-生产密钥继续保存在 Cloudflare，仓库不提交 .dev.vars、.env、数据库或本地验证资料。Wrangler 的 keep_vars、数据库、Hyperdrive、限流、域名和两个 Cron 触发器保留。public/assets 保留旧版本哈希资源，public/.assetsignore 保留原有资源排除项。
+维护任务在北京时间04:00执行，日榜奖励在05:30执行；由systemd timers负责，保留原幂等规则。每天03:30分别备份SQLite和Supabase public数据，保留7天在/var/backups/ggemu-production，另存SHA256清单。当前为同机备份，灾难恢复仍需将备份另存到其他设备。HTTPS由Certbot webroot方式自动续期。
 
-恢复用隔离 worktree：E:/game/tmp/github-production-sync-20261208。原主目录本地改动保持；同步远端后主目录的本地 main 可能落后，禁止直接 reset --hard 或用旧目录全量覆盖线上。
-
-Cloudflare 仓库连接已于2026-12-08恢复，使用现有 game build token，生产 main 自动构建开启。首次发布验证版本 V1.3.22。
+完整迁移说明见scripts/vps/production-migration.md。切流后回退必须先冻结新写入并处理新增榜单数据，不能只改DNS；Supabase仍为原库。账号统一签到等主目录未发布改动保留，不因本次迁移自动上线。

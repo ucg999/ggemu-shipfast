@@ -9,7 +9,7 @@
   "main": "src/worker.ts",
   "assets": { "run_worker_first": ["/arcade-tswxp/tswxp.zip", "/arcade-dahuaxy/dahuaxy.zip", "/api/arcade-rom"] },
   "triggers": {
-    "crons": ["0 20 * * *", "30 21 * * *"]
+    "crons": []
   },
   "ratelimits": [
     { "name": "ROM_LOAD_LIMIT", "namespace_id": "2026112901", "simple": { "limit": 20, "period": 60 } },
@@ -31,14 +31,5 @@
       "id": "7d39c00a2ab741e896e5aa8a75503fea"
     }
   ],
-  "routes": [
-    {
-      "pattern": "ucg999.com",
-      "custom_domain": true
-    },
-    {
-      "pattern": "www.ucg999.com",
-      "custom_domain": true
-    }
-  ]
+  "routes": []
 }
