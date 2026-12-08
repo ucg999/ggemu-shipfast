@@ -2,7 +2,7 @@
   'use strict';
   if (window.UcgHourlyData) return;
   const HOUR = 3600000, nativeFetch = window.fetch.bind(window);
-  const paths = new Set(['/api/kof97-challenge','/api/member','/api/raiden','/api/msaiche','/api/jzcf','/api/wanted','/api/coin-rankings','/api/coin-jackpot','/api/psp-likes','/api/fc-cartridges','/api/gb-cartridges','/api/library-collections','/api/game-wishes','/api/game-comments','/api/coin-challenge-community','/api/home-share-reward','/api/owner-site-stats']);
+  const paths = new Set(['/api/kof97-challenge','/api/member','/api/raiden','/api/msaiche','/api/jzcf','/api/wanted','/api/coin-rankings','/api/coin-jackpot','/api/psp-likes','/api/fc-cartridges','/api/gb-cartridges','/api/library-collections','/api/game-wishes','/api/game-comments','/api/coin-challenge-community','/api/home-share-reward']);
   const pending = new Map(), memory = new Map();
   const cacheKey = 'ucg-hourly-reads-v1', queueKey = 'ucg-hourly-hearts-v1', totalsKey = 'ucg-hourly-heart-totals-v1';
   let flushRequest, timer, revision = 0, forceUntil = 0;

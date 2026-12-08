@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import vm from 'node:vm'
 import { stripTypeScriptTypes } from 'node:module'
 import { DatabaseSync } from 'node:sqlite'
+import { siteStatsRevision, notifySiteStatsChanged, waitForSiteStatsChange } from './site-stats-changes.server.ts'
 import { cachedPublicRanking } from './edge-ranking-cache.server.ts'
 
 function route(file:string, extras:Record<string,unknown>) {
@@ -41,16 +42,20 @@ test('cashout boards share cached SQL while account lookup reuses authenticated 
 test('visitor write needs no member SQL, deduplicates daily and removes older months only',async()=>{
  const db=new DatabaseSync(':memory:');db.exec(`CREATE TABLE site_visitor_daily(visitor_key TEXT,visit_date TEXT,first_seen_at TEXT,last_seen_at TEXT,PRIMARY KEY(visitor_key,visit_date));INSERT INTO site_visitor_daily VALUES('old','2000-01-01','2000','2000');`)
  let auth=0,statements=0
- const handlers=route('api.owner-site-stats.ts',{env:{},readRecentVisitorActivity:async()=>1,
+ const handlers=route('api.owner-site-stats.ts',{env:{},readRecentVisitorActivity:async()=>1,siteStatsRevision,notifySiteStatsChanged,waitForSiteStatsChange,
   assertSameOrigin:()=>{},jsonError:(error:string,status=400)=>Response.json({error},{status}),
   getMemberFromRequest:async()=>{auth++;return{id:'owner',playerNumber:1}},
-  memberDb:()=>({prepare:(sql:string)=>{statements++;assert(!sql.includes('CREATE'));return{bind:(...args:unknown[])=>({run:async()=>db.prepare(sql).run(...args as any[]),first:async()=>db.prepare(sql).get(...args as any[])})}}}),
+  memberDb:()=>({prepare:(sql:string)=>{statements++;assert(!sql.includes('CREATE'));return{bind:(...args:unknown[])=>({run:async()=>({meta:db.prepare(sql).run(...args as any[])}),first:async()=>db.prepare(sql).get(...args as any[])})}}}),
  })
  const request=()=>new Request('https://ucg999.com/api/owner-site-stats',{method:'POST',body:JSON.stringify({guestKey:'guest:abcdefghijklmnop'})})
  await handlers.POST({request:request()});await handlers.POST({request:request()})
  assert.equal(auth,0);assert.equal(db.prepare('SELECT COUNT(*) AS n FROM site_visitor_daily').get()?.n,1)
  const response=await handlers.GET({request:new Request('https://ucg999.com/api/owner-site-stats')})
  const body=await response.json();assert.equal(body.today,1);assert.equal(body.month,1);assert.equal(auth,1);assert.equal(statements,4)
+ const waiting=handlers.GET({request:new Request('https://ucg999.com/api/owner-site-stats?since='+body.revision)})
+ await new Promise(resolve=>setTimeout(resolve,10))
+ await handlers.POST({request:new Request('https://ucg999.com/api/owner-site-stats',{method:'POST',body:JSON.stringify({guestKey:'guest:secondvisitor1234'})})})
+ const updated=await(await waiting).json();assert.equal(updated.today,2);assert.equal(updated.month,2);assert.notEqual(updated.revision,body.revision)
 })
 
 test('invalid share actions issue no schema or database queries',async()=>{

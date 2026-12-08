@@ -75,3 +75,13 @@ test('consumed validation failures and empty-body logout preserve the handler re
     assert.equal(result.status, 400)
   }
 })
+
+test('owner statistics always reach the authenticated handler', async () => {
+  let calls = 0
+  const request = req('owner-site-stats')
+  assert.equal(hourlyRead(request), false)
+  for (const expected of [1, 2]) {
+    const fresh = await hourlyApiResponse(request, async () => Response.json({ today: ++calls }))
+    assert.equal((await fresh.json()).today, expected)
+  }
+})

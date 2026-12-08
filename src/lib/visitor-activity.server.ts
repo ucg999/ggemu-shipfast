@@ -1,5 +1,7 @@
 import type { DatabaseLike } from './postgres-d1.server.ts'
 
+import { notifySiteStatsChanged } from './site-stats-changes.server.ts'
+
 const seen = new Map<string, { at: number; pending?: Promise<void> }>()
 const WINDOW_MS = 10 * 60_000
 const WRITE_INTERVAL_MS = 5 * 60_000
@@ -29,6 +31,7 @@ export async function recordVisitorActivity(db: DatabaseLike | undefined, reques
   await db.prepare(`INSERT INTO site_recent_activity(visitor_key,last_seen_ms) VALUES (?,?)
    ON CONFLICT(visitor_key) DO UPDATE SET last_seen_ms=excluded.last_seen_ms
    WHERE site_recent_activity.last_seen_ms < ?`).bind(key,now,now-WRITE_INTERVAL_MS).run()
+  notifySiteStatsChanged()
  })().catch(error=>{
   seen.delete(key)
   console.warn('Visitor activity recording unavailable',error instanceof Error?error.message:'unknown')

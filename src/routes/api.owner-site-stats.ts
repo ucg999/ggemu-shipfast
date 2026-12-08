@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 
 import { env } from 'cloudflare:workers'
 import { readRecentVisitorActivity } from '#/lib/visitor-activity.server'
+import { notifySiteStatsChanged, siteStatsRevision, waitForSiteStatsChange } from '#/lib/site-stats-changes.server'
 import { cachedPublicRanking } from '#/lib/edge-ranking-cache.server'
 import { assertSameOrigin, getMemberFromRequest, jsonError, memberDb } from '#/lib/member-auth.server'
 
@@ -12,8 +13,16 @@ export const Route = createFileRoute('/api/owner-site-stats')({
       GET: async ({ request }) => {
         const member = await getMemberFromRequest(request)
         if (!member || member.playerNumber !== 1) return jsonError('无权查看网站统计', 403)
+        const previous = new URL(request.url).searchParams.get('since')
+        if (previous && previous === siteStatsRevision()) {
+          await waitForSiteStatsChange(previous, request.signal)
+          const current = await getMemberFromRequest(request)
+          if (current?.playerNumber !== 1) return jsonError('无权查看网站统计', 403)
+        }
+        // Read the revision first so an intervening write triggers another read.
+        const revision = siteStatsRevision()
         if (member.id === 'local-owner-00001') {
-          return Response.json({ online: 1, today: 1, month: 1, updatedAt: Date.now(), preview: true }, {
+          return Response.json({ online: 1, today: 1, month: 1, updatedAt: Date.now(), preview: true, revision }, {
             headers: { 'Cache-Control': 'private, no-store' },
           })
         }
@@ -31,6 +40,7 @@ export const Route = createFileRoute('/api/owner-site-stats')({
 
         return Response.json({
           online: activeCount,
+          revision,
           today: Number(stats?.today || 0),
           month: Number(stats?.month || 0),
           updatedAt: Date.now(),
@@ -47,11 +57,12 @@ export const Route = createFileRoute('/api/owner-site-stats')({
           await memberDb().prepare('DELETE FROM site_visitor_daily WHERE visit_date < ?').bind(monthStart).run()
           return { cleaned:true }
         })
-        await memberDb().prepare(`
+        const inserted = await memberDb().prepare(`
           INSERT INTO site_visitor_daily (visitor_key, visit_date, first_seen_at, last_seen_at)
           VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
           ON CONFLICT(visitor_key, visit_date) DO NOTHING
         `).bind(visitorKey, getShanghaiDateKey()).run()
+        if (inserted.meta.changes > 0) notifySiteStatsChanged()
         return Response.json({ recorded: true }, { headers: { 'Cache-Control': 'no-store' } })
       },
     },

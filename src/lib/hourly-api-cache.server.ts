@@ -1,5 +1,5 @@
 const HOUR = 3_600_000
-const paths = new Set(['/api/member', '/api/raiden', '/api/msaiche', '/api/jzcf', '/api/wanted', '/api/coin-rankings', '/api/coin-jackpot', '/api/psp-likes', '/api/fc-cartridges', '/api/gb-cartridges', '/api/library-collections', '/api/game-wishes', '/api/game-comments', '/api/coin-challenge-community', '/api/home-share-reward', '/api/owner-site-stats'])
+const paths = new Set(['/api/member', '/api/raiden', '/api/msaiche', '/api/jzcf', '/api/wanted', '/api/coin-rankings', '/api/coin-jackpot', '/api/psp-likes', '/api/fc-cartridges', '/api/gb-cartridges', '/api/library-collections', '/api/game-wishes', '/api/game-comments', '/api/coin-challenge-community', '/api/home-share-reward'])
 type Snapshot = { body: string; status: number; headers: [string, string][]; expires: number; refreshed: number; manual: boolean }
 type Edge = Pick<Cache, 'match' | 'put'>
 const memory = new Map<string, Snapshot>()

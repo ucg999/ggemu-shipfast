@@ -292,11 +292,12 @@ export function WantedPlaytimeTracker() {
 
 function useSiteVisitorPresence() {
   useEffect(() => {
+    const formatter = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'})
     const key = 'ucg-visitor-reported-day'
     let pending = false
     const report = () => {
       if (pending || document.visibilityState !== 'visible') return
-      const day = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+      const day = formatter.format(new Date())
       try { if (localStorage.getItem(key) === day) return } catch {}
       const send = async () => {
         try { if (localStorage.getItem(key) === day) return } catch {}
@@ -311,6 +312,12 @@ function useSiteVisitorPresence() {
         .catch(() => {}).finally(() => { pending = false })
     }
     report()
+    window.addEventListener('pointerdown', report)
+    window.addEventListener('keydown', report)
+    return () => {
+      window.removeEventListener('pointerdown', report)
+      window.removeEventListener('keydown', report)
+    }
   }, [])
 }
 

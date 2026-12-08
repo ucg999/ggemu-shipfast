@@ -361,7 +361,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
     // Keep that early theme to avoid flashing; only this root attribute may differ.
     <html lang={getDocumentLang(pathname)} suppressHydrationWarning>
       <head>
-        <script src="/shared/hourly-data.js?v=2" />
+        <script src="/shared/hourly-data.js?v=3" />
         <script
           dangerouslySetInnerHTML={{
             __html: getSiteThemeInitScript(),

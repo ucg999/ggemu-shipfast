@@ -391,31 +391,72 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
 }
 
 function OwnerSiteStatsPanel() {
-  const [stats, setStats] = useState<{ online: number; today: number; month: number } | null>(null)
+  type Stats = { online: number; today: number; month: number; revision: string; updatedAt: number }
+  const [stats, setStats] = useState<Stats | null>(null)
   const [failed, setFailed] = useState(false)
-
-  const refresh = useCallback(() => void fetch('/api/owner-site-stats', { credentials: 'same-origin' })
-    .then(response => response.ok ? response.json() : Promise.reject(new Error('owner_stats_failed')))
-    .then((next: { online: number; today: number; month: number }) => {
-      setStats(next)
-      setFailed(false)
-    })
-    .catch(() => setFailed(true)), [])
+  const [refreshKey, setRefreshKey] = useState(0)
 
   useEffect(() => {
-    refresh()
-  }, [refresh])
+    let timer: number | undefined
+    let active: AbortController | undefined
+    let revision = ''
+
+    async function refresh() {
+      const controller = new AbortController()
+      active = controller
+      let delay = 500
+      try {
+        const path = '/api/owner-site-stats' + (revision ? '?since=' + encodeURIComponent(revision) : '')
+        const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal })
+        if (controller.signal.aborted) return
+        if (response.status === 401 || response.status === 403) {
+          setStats(null)
+          setFailed(true)
+          return
+        }
+        if (!response.ok) throw new Error('owner_stats_failed')
+        const next: Stats = await response.json()
+        if (controller.signal.aborted) return
+        revision = next.revision
+        setStats(next)
+        setFailed(false)
+      } catch {
+        if (controller.signal.aborted) return
+        setFailed(true)
+        revision = ''
+        delay = 5000
+      }
+      timer = window.setTimeout(refresh, delay)
+    }
+
+    function stop() {
+      active?.abort()
+      window.clearTimeout(timer)
+    }
+    function onVisibility() {
+      stop()
+      revision = ''
+      if (document.visibilityState === 'visible') void refresh()
+    }
+    onVisibility()
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      stop()
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [refreshKey])
 
   return <div className="mt-4 rounded-2xl border border-blue-200 bg-blue-50 p-4">
     <div className="mb-3 flex items-center justify-between gap-2">
       <strong className="text-sm text-blue-950">网站访问统计</strong>
-      <button className="text-[11px] text-blue-900/70 hover:underline" onClick={refresh} type="button">仅00001可见 · 手动刷新</button>
+      <button className="text-[11px] text-blue-900/70 hover:underline" onClick={() => setRefreshKey(key => key + 1)} type="button">立即刷新</button>
     </div>
     <div className="grid grid-cols-3 gap-2 text-center">
       <OwnerSiteStat label="最近10分钟活跃" value={stats?.online} />
       <OwnerSiteStat label="本日进站" value={stats?.today} />
       <OwnerSiteStat label="本月进站" value={stats?.month} />
     </div>
+    {stats && <p className="mt-2 text-right text-[11px] text-blue-900/70">实时更新 · {new Date(stats.updatedAt).toLocaleTimeString()}</p>}
     {failed ? <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-center text-xs text-red-700">统计暂时加载失败，请稍后再试</p> : null}
   </div>
 }

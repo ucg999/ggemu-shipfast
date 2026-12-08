@@ -110,3 +110,11 @@ test('Jzcf keeps its own hourly preview read and refills confirmed member balanc
   assert.equal((await (await next.window.fetch('/api/jzcf')).json()).member.coinBalance, 900); assert.equal(next.requests.length, 1)
   next.fail(false); await next.window.fetch('/api/jzcf?refresh=1'); assert.equal(next.requests.length, 2)
 })
+
+test('live owner statistics bypass browser snapshots', async () => {
+  let count = 0
+  const page = setup(undefined, undefined, () => ({ today: ++count }))
+  for (const expected of [1, 2]) {
+    assert.equal((await (await page.window.fetch('/api/owner-site-stats')).json()).today, expected)
+  }
+})
