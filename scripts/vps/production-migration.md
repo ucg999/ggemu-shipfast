@@ -1,6 +1,6 @@
-# 正式迁移记录（尚未切流）
+# 正式迁移记录（V1.3.24已切流）
 
-2026-12-09：正式版本1.3.23。独立分支deploy/vps-production基于测试分支；主目录未发布功能不混入。正式发布成功后升级1.3.24。
+2026-12-09：正式版本1.3.23。独立分支deploy/vps-production基于测试分支；主目录未发布功能不混入。正式发布已成功，当前版本1.3.24。
 
 已确认原Supabase项目ukfgocyopzgnlhmsdlzq的132个会员及55张public表。用户已授权并亲自完成ggemu_vps密码创建；VPS只读连接验证通过。该角色限12连接，仅网站表CRUD/序列权限和专属行访问策略，没有超级用户、BYPASSRLS、创建角色或数据库权限；完成一次性迁移后撤回public schema CREATE。旧postgres密码不变。运行时DDL通过vps-managed-schema核对已有表、索引、列和RLS，缺少迁移时报错停止，不忽略权限错误。Node端共用最多4连接的池，避免每条SQL重连。
 
