@@ -3,6 +3,9 @@ import { createServerFn } from '@tanstack/react-start'
 import { SITE_ORIGIN } from './site-url'
 import { createThemeGameCache } from './theme-game-cache'
 
+import { collectPreviewPage } from './home-console-previews'
+import { arcadeLibrary } from './arcade-library'
+
 const API_BASE_URL = 'https://ggemu.com'
 const PAGE_SIZE = 20
 const MAX_PAGE_SIZE = 100
@@ -671,14 +674,42 @@ export const searchLiveRooms = createServerFn({ method: 'GET' })
 
 const themePlatformsCache = createThemeGameCache<Array<FilterOption>>(86_400_000)
 
-export const getThemePlatforms = createServerFn({ method: 'GET' })
-  .handler(async () => {
-    const platforms = await themePlatformsCache.load('platforms', async () => {
-      const result = await fetchJson<FilterOptionResponse>('/api/games/platforms', new URLSearchParams())
-      return normalizeFilterOptions(result.data)
+const consolePreviewPools = createThemeGameCache<GameSearchResult>(86_400_000)
+const companionNames = new Set(arcadeLibrary.map(game => game.english.toLowerCase()))
+
+export const getHomeConsolePreviews = createServerFn({ method: 'GET' })
+  .validator((value: { platform: string }) => ({ platform: String(value.platform).slice(0, 120) }))
+  .handler(async ({ data }) => {
+    const all = data.platform === 'all-games'
+    const companions = data.platform === 'arcade-companions'
+    const names = (await loadThemePlatforms()).map(item => item.name)
+    const selection = all ? [''] : companions ? ['Arcade'] : names.filter(name => {
+      if (data.platform === 'theme-merged-md') return ['genesis', 'sega genesis'].includes(name.toLowerCase())
+      if (data.platform === 'theme-merged-flash') return ['flash', 'html5'].includes(name.toLowerCase())
+      return name === data.platform
     })
-    return { platforms }
+    if (!selection.length) return { games: [], pagination: { page: 1, pages: 1, limit: 1, total: 0 } }
+    return consolePreviewPools.load(data.platform, async () => {
+      const parts = await Promise.all(selection.map(platform => collectPreviewPage(page => {
+        const params = new URLSearchParams({ page: String(page), limit: '100', sort: 'popular', is_gcoin_game: NON_GCOIN_GAME, play_online: '1' })
+        addOptionalParam(params, 'platform', platform)
+        return fetchGames(params)
+      }, companions ? game => companionNames.has((game.name || '').toLowerCase()) : undefined)))
+      const games = parts.flatMap(part => part.games)
+      const total = companions ? arcadeLibrary.length : parts.reduce((sum, part) => sum + part.pagination.total, 0)
+      return { games, pagination: { page: 1, pages: 1, limit: games.length || 1, total } }
+    })
   })
+
+function loadThemePlatforms() {
+  return themePlatformsCache.load('platforms', async () => {
+    const result = await fetchJson<FilterOptionResponse>('/api/games/platforms', new URLSearchParams())
+    return normalizeFilterOptions(result.data)
+  })
+}
+
+export const getThemePlatforms = createServerFn({ method: 'GET' })
+  .handler(async () => ({ platforms: await loadThemePlatforms() }))
 
 export const getGameFilterOptions = createServerFn({ method: 'GET' })
   .handler(async () => {

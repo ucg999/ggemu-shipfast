@@ -4,7 +4,8 @@ import { getLibraryImage } from '#/lib/library-image'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { getThemePlatforms, searchGames } from '#/lib/ggemu'
+import { playablePreview, shufflePreviews } from '#/lib/home-console-previews'
+import { getHomeConsolePreviews, getThemePlatforms, searchGames } from '#/lib/ggemu'
 import type { FilterOption, GameSearchResult, PublicGame } from '#/lib/ggemu'
 import { normalizeLocale } from '#/lib/i18n'
 import { getI18n } from '#/lib/i18n'
@@ -27,7 +28,7 @@ import { SITE_ORIGIN } from '#/lib/site-url'
 import '#/styles/theme-mode.css'
 import { loadThemeGamePage } from '#/lib/theme-game-pages'
 import { createThemeGameCache } from '#/lib/theme-game-cache'
-const homeConsolePreviewCache = createThemeGameCache<GameSearchResult>(86_400_000, 'home-console-preview-day-v1', 'localStorage')
+const homeConsolePreviewCache = createThemeGameCache<GameSearchResult>(86_400_000, 'home-console-video-pool-v2', 'localStorage')
 import themeImageFormats from '#/lib/theme-image-formats.json'
 import libraryUpdates from '#/lib/library-updates.json'
 import { prefersThemeMode, setThemeModePreference } from '#/lib/theme-mode-preference'
@@ -206,7 +207,8 @@ function ThemeMode() {
   const [librarySortReverse, setLibrarySortReverse] = useState(false)
   const [librarySearchField, setLibrarySearchField] = useState<'all' | 'genre' | 'publisher'>('all')
   const [libraryRandomSeed, setLibraryRandomSeed] = useState(0)
-  const [result, setResult] = useState<GameSearchResult | null>(null)
+  const [libraryResult, setResult] = useState<GameSearchResult | null>(null)
+  const [homePool, setHomePool] = useState<{ platform: string; result: GameSearchResult } | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [retry, setRetry] = useState(0)
@@ -234,6 +236,7 @@ function ThemeMode() {
   const lastPlatformCoinDrop = useRef(0)
   const hasMovedPlatformWheel = useRef(false)
   const platform = platforms[selected]
+  const result = embedded ? (homePool?.platform === platform?.name ? homePool?.result : null) : libraryResult
   const allGames = platform?.name === 'all-games'
   const favoritesPlatform = platform?.name === 'theme-favorites'
   const lastPlayedPlatform = platform?.name === 'theme-last-played'
@@ -270,6 +273,9 @@ function ThemeMode() {
   const count = result?.pagination.total ?? platform?.count
   const platformLabel = themePlatformLabel(platform, lang) || getPlatformLabel(platform.name, lang)
   const criticalImagesReady = backgroundReady && (consoleReady || !asset.console)
+  const showcase = embedded
+    ? result && <HomeConsolePreview key={platform.name} games={result.games} ready={criticalImagesReady} playing={pageVisible} />
+    : <GamePreview allowVideo={criticalImagesReady} game={activePreviewGame} playing={pageVisible} />
 
   useEffect(() => {
     setBackgroundReady(false)
@@ -310,9 +316,10 @@ function ThemeMode() {
   }
 
   useEffect(() => {
+    if (embedded) return
     const games = result?.games || []
     setShowcaseIndex(selectDailyShowcaseIndex(games, platform?.name || 'all-games'))
-  }, [platform?.name, result?.games])
+  }, [embedded, platform?.name, result?.games])
 
   useEffect(() => {
     const updateVisibility = () => setPageVisible(document.visibilityState === 'visible')
@@ -407,31 +414,36 @@ function ThemeMode() {
 
   useEffect(() => {
     if (!platform) return
+    if (embedded) {
+      let cancelled = false
+      const show = (result: GameSearchResult) => {
+        if (cancelled) return
+        setHomePool({ platform: platform.name, result })
+        setLoading(false)
+      }
+      const local = favoritesPlatform ? favoriteGames : lastPlayedPlatform ? readRecentGamesForTheme()
+        : pspPlatform || switchPlatform ? (pspPlatform ? PSP_LIBRARY_GAMES : SWITCH_LIBRARY_GAMES).map(game => ({
+          _id: game.id, name: game.title, game_cover: getLibraryImage(game.cover), game_video: game.videoUrl,
+        })) : undefined
+      if (local) {
+        show({ games: local, pagination: { page: 1, pages: 1, limit: local.length || 1, total: local.length } })
+        return
+      }
+      setLoading(true)
+      setError(false)
+      const key = ['theme-merged-md', 'theme-merged-flash'].includes(platform.slug || '') ? platform.slug! : platform.name
+      const timer = window.setTimeout(() => {
+        homeConsolePreviewCache.load(key, () => getHomeConsolePreviews({ data: { platform: key } }))
+          .then(show)
+          .catch(() => { if (!cancelled) { setLoading(false); setError(true) } })
+      }, 180)
+      return () => { cancelled = true; window.clearTimeout(timer) }
+    }
     if (platform.name === 'arcade-companions') {
       const games: PublicGame[] = arcadeLibrary.filter(game => `${game.title} ${game.english}`.toLowerCase().includes(query.trim().toLowerCase())).map(game => ({ _id: game.id, url_slug: game.id, name: lang === 'en' ? game.english : game.title, game_cover: game.cover, platform: 'Arcade' }))
       setResult({ games, pagination: { total: games.length, page: 1, limit: games.length || 1, pages: 1 } })
       setLoading(false); setError(false); setGameIndex(0)
       return
-    }
-    if (embedded) {
-      let cancelled = false
-      setResult(null)
-      setLoading(true)
-      const localGame = favoritesPlatform ? favoriteGames[0] : lastPlayedPlatform ? readRecentGamesForTheme()[0] : undefined
-      if (favoritesPlatform || lastPlayedPlatform) {
-        const total = favoritesPlatform ? favoriteGames.length : readRecentGamesForTheme().length
-        setResult({ games: localGame ? [localGame] : [], pagination: { total, page: 1, limit: 1, pages: 1 } })
-        setLoading(false)
-        return
-      }
-      const data = { locale: lang, platform: allGames ? undefined : platform.name, page: 1, limit: 1, query: '', sort: 'newest' as const }
-      const timer = window.setTimeout(() => {
-        homeConsolePreviewCache.load(JSON.stringify(data), () => searchGames({ data }))
-          .then(value => { if (!cancelled) setResult(value) })
-          .catch(() => {})
-          .finally(() => { if (!cancelled) setLoading(false) })
-      }, 180)
-      return () => { cancelled = true; window.clearTimeout(timer) }
     }
     let cancelled = false
     setLoading(true); setError(false); setGameIndex(0); setResult(null)
@@ -496,7 +508,7 @@ function ThemeMode() {
         .finally(() => { if (!cancelled) setLoading(false) })
     }, query ? 220 : 0)
     return () => { cancelled = true; window.clearTimeout(timer) }
-  }, [platform, allGames, favoritesPlatform, lastPlayedPlatform, favoriteGames, switchPlatform, pspPlatform, lang, page, query, retry, sourcePlatforms, librarySearchField, librarySort, librarySortReverse, libraryRandomSeed, gameLikeCounts])
+  }, [embedded, platform, allGames, favoritesPlatform, lastPlayedPlatform, favoriteGames, switchPlatform, pspPlatform, lang, page, query, retry, sourcePlatforms, librarySearchField, librarySort, librarySortReverse, libraryRandomSeed, gameLikeCounts])
 
   function toggleFavorite(game: PublicGame) {
     const id = game.url_slug || game._id
@@ -645,9 +657,9 @@ function ThemeMode() {
           </section>
           <div className="kt-scene" key={platform.name}>
             {asset.console ? <>
-              <div className={`kt-machine-video ${centeredCollectionPreview ? 'is-centered' : ''} ${!preciselyCenteredPlatform && centeredCollectionPreview ? 'is-nudged-left' : ''} ${atariPlatform ? 'is-atari' : ''} ${gbaPlatform ? 'is-gba' : ''} ${sega32xPlatform ? 'is-sega32x' : ''}`} style={{ ...box(asset.videoPosition, asset.videoSize), ...(gbaPlatform ? { height: `calc(${asset.videoSize[1] * 100}% + 3px)` } : {}), ...(sega32xPlatform ? { width: `calc(${asset.videoSize[0] * 100}% + 5px)` } : {}), ...(virtualBoyPlatform ? { width: `calc(${asset.videoSize[0] * 100}% + 40px)` } : {}) }}><GamePreview allowVideo={!embedded && criticalImagesReady} game={activePreviewGame} playing={pageVisible} /></div>
+              <div className={`kt-machine-video ${centeredCollectionPreview ? 'is-centered' : ''} ${!preciselyCenteredPlatform && centeredCollectionPreview ? 'is-nudged-left' : ''} ${atariPlatform ? 'is-atari' : ''} ${gbaPlatform ? 'is-gba' : ''} ${sega32xPlatform ? 'is-sega32x' : ''}`} style={{ ...box(asset.videoPosition, asset.videoSize), ...(gbaPlatform ? { height: `calc(${asset.videoSize[1] * 100}% + 3px)` } : {}), ...(sega32xPlatform ? { width: `calc(${asset.videoSize[0] * 100}% + 5px)` } : {}), ...(virtualBoyPlatform ? { width: `calc(${asset.videoSize[0] * 100}% + 40px)` } : {}) }}>{showcase}</div>
               <img className="kt-console" src={getCompactThemeConsole(asset.console)} decoding="async" fetchPriority="high" alt="" onLoad={() => setConsoleReady(true)} style={box(asset.consolePosition, asset.consoleSize)} />
-            </> : <div className="kt-fallback-preview"><GamePreview allowVideo={criticalImagesReady} game={activePreviewGame} playing={pageVisible} /></div>}
+            </> : <div className="kt-fallback-preview">{showcase}</div>}
           </div>
           <div className="kt-platform-info">
             <dl>
@@ -974,6 +986,32 @@ function getCompactThemeConsole(source: string) {
   return source.replace(/-console\.png$/i, '-console-720.webp')
 }
 
+function HomeConsolePreview({ games, ready, playing }: { games: PublicGame[]; ready: boolean; playing: boolean }) {
+  const order = useMemo(() => shufflePreviews(games), [games])
+  const [position, setPosition] = useState(0)
+  const [broken, setBroken] = useState<Set<string>>(() => new Set())
+  const videos = useMemo(() => {
+    const seen = new Set<string>()
+    return order.filter(game => {
+      const url = game.game_video
+      if (!url || !playablePreview(url) || seen.has(url) || broken.has(url)) return false
+      seen.add(url)
+      return true
+    })
+  }, [order, broken])
+  const slides = videos.length ? videos : order.filter(game => game.game_cover)
+  const game = slides.length ? slides[position % slides.length] : undefined
+  const advance = () => setPosition(value => value + 1)
+  useEffect(() => {
+    if (videos.length || slides.length < 2 || !playing || !ready) return
+    const timer = window.setInterval(() => setPosition(value => value + 1), 6000)
+    return () => window.clearInterval(timer)
+  }, [videos.length, slides.length, playing, ready])
+  return <GamePreview key={game?.game_video || game?._id} game={game} allowVideo={ready && videos.length > 0}
+    playing={playing} onEnded={videos.length > 1 ? advance : undefined}
+    onVideoError={() => { if (game?.game_video) setBroken(previous => new Set([...previous, game.game_video!])) }} />
+}
+
 function GamePreview({ allowVideo = true, game, onEnded, onVideoError, playing = true }: { allowVideo?: boolean; game?: PublicGame; onEnded?: () => void; onVideoError?: () => void; playing?: boolean }) {
   const [failed, setFailed] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -987,7 +1025,7 @@ function GamePreview({ allowVideo = true, game, onEnded, onVideoError, playing =
     }
     void video.play().catch(() => {})
   }, [game?.game_video, playing])
-  if (allowVideo && game?.game_video && /\.(mp4|webm)(\?|$)/i.test(game.game_video) && !failed) return <video ref={videoRef} src={game.game_video} poster={game.game_cover} autoPlay={playing} preload="metadata" loop={!onEnded} muted playsInline onCanPlay={() => { if (playing) void videoRef.current?.play().catch(() => {}) }} onEnded={onEnded} onError={() => { setFailed(true); onVideoError?.() }} />
+  if (allowVideo && game?.game_video && /\.(mp4|webm)(\?|$)/i.test(game.game_video) && !failed) return <video ref={videoRef} aria-label={game.name} src={game.game_video} poster={game.game_cover} autoPlay={playing} preload="metadata" loop={!onEnded} muted playsInline onCanPlay={() => { if (playing) void videoRef.current?.play().catch(() => {}) }} onEnded={onEnded} onError={() => { setFailed(true); onVideoError?.() }} />
   return game?.game_cover ? <img src={game.game_cover} alt={game.name || ''} decoding="async" /> : <div className="kt-preview-placeholder">UCG999<span>SELECT YOUR GAME</span></div>
 }
 
