@@ -13,3 +13,17 @@ test('tenkaibb saved active hand retains failure detection after restore',()=>{c
 test('zero credit during sea-bottom still preserves the last-chance sequence',()=>{const t=setup();t.session.sample({...hand,phase:2,credit:0});for(let i=0;i<120;i++)t.session.sample({...hand,phase:0,credit:0,roundEnded:true});assert.equal(t.failures(),0);t.session.sample({...hand,phase:0,mode:1,credit:0});assert.equal(t.failures(),1)})
 
 test('recorded tenkaibb native loss trace only fails after complete hand boundary',()=>{const t=setup(),trace=JSON.parse(fs.readFileSync(new URL('./fixtures/tenkaibb-hand-boundary.json',import.meta.url),'utf8'));let entered=false;for(const value of trace){t.session.sample(value);if(value.mode===8){entered=true;assert.equal(t.failures(),0)}if(entered&&value.mode===2){assert.equal(t.failures(),1);break}}assert.equal(entered,true);assert.equal(t.failures(),1)})
+test('three consecutive winning hands each release the previous wager exactly once',()=>{
+  const t=setup()
+  let resets=0
+  t.window.tenkaiNative={resetFinishedBet(){resets++},read:()=>({...hand,mode:2,bet:0})}
+  for(let round=1;round<=3;round++){
+    t.session.sample({...hand,mode:2,bet:1})
+    t.session.sample({...hand,bet:2})
+    t.session.sample({...hand,credit:8,bet:2})
+    t.session.sample({...hand,mode:2,credit:8,bet:2})
+    t.session.sample({...hand,mode:2,credit:8,bet:1})
+    assert.equal(resets,round)
+    assert.equal(t.failures(),0)
+  }
+})

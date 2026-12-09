@@ -1,4 +1,5 @@
 export const cardBoards = {
+  'coin-tenkaibb': { title: '单次最高退币', unit: '币' },
   'coin-jzcf': { title: '累计净赢', unit: '币' },
   'coin-poker-king': { title: '累计净赢', unit: '币' },
   'coin-red-blue-arena': { title: '双球模式胜场', unit: '胜' },

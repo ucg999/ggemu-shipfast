@@ -85,6 +85,7 @@ import { Route as ApiPspLikesRouteImport } from './routes/api.psp-likes'
 import { Route as ApiRaidenRouteImport } from './routes/api.raiden'
 import { Route as ApiSdmg641RouteImport } from './routes/api.sdmg641'
 import { Route as ApiShareImageRouteImport } from './routes/api/share-image'
+import { Route as ApiTenkaibbRankingsRouteImport } from './routes/api.tenkaibb-rankings'
 import { Route as ApiWantedRouteImport } from './routes/api.wanted'
 import { Route as GamesGameIdRouteImport } from './routes/games/$gameId'
 import { Route as LocaleBlogBlogIdRouteImport } from './routes/$locale.blog.$blogId'
@@ -484,6 +485,11 @@ const ApiShareImageRoute = ApiShareImageRouteImport.update({
   path: '/api/share-image',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTenkaibbRankingsRoute = ApiTenkaibbRankingsRouteImport.update({
+  id: '/api/tenkaibb-rankings',
+  path: '/api/tenkaibb-rankings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWantedRoute = ApiWantedRouteImport.update({
   id: '/api/wanted',
   path: '/api/wanted',
@@ -646,6 +652,7 @@ export interface FileRoutesByFullPath {
   '/api/raiden': typeof ApiRaidenRoute
   '/api/sdmg641': typeof ApiSdmg641Route
   '/api/share-image': typeof ApiShareImageRoute
+  '/api/tenkaibb-rankings': typeof ApiTenkaibbRankingsRoute
   '/api/wanted': typeof ApiWantedRoute
   '/games/$gameId': typeof GamesGameIdRouteWithChildren
   '/$locale/': typeof LocaleIndexRoute
@@ -739,6 +746,7 @@ export interface FileRoutesByTo {
   '/api/raiden': typeof ApiRaidenRoute
   '/api/sdmg641': typeof ApiSdmg641Route
   '/api/share-image': typeof ApiShareImageRoute
+  '/api/tenkaibb-rankings': typeof ApiTenkaibbRankingsRoute
   '/api/wanted': typeof ApiWantedRoute
   '/games/$gameId': typeof GamesGameIdRouteWithChildren
   '/$locale': typeof LocaleIndexRoute
@@ -834,6 +842,7 @@ export interface FileRoutesById {
   '/api/raiden': typeof ApiRaidenRoute
   '/api/sdmg641': typeof ApiSdmg641Route
   '/api/share-image': typeof ApiShareImageRoute
+  '/api/tenkaibb-rankings': typeof ApiTenkaibbRankingsRoute
   '/api/wanted': typeof ApiWantedRoute
   '/games/$gameId': typeof GamesGameIdRouteWithChildren
   '/$locale/': typeof LocaleIndexRoute
@@ -930,6 +939,7 @@ export interface FileRouteTypes {
     | '/api/raiden'
     | '/api/sdmg641'
     | '/api/share-image'
+    | '/api/tenkaibb-rankings'
     | '/api/wanted'
     | '/games/$gameId'
     | '/$locale/'
@@ -1023,6 +1033,7 @@ export interface FileRouteTypes {
     | '/api/raiden'
     | '/api/sdmg641'
     | '/api/share-image'
+    | '/api/tenkaibb-rankings'
     | '/api/wanted'
     | '/games/$gameId'
     | '/$locale'
@@ -1117,6 +1128,7 @@ export interface FileRouteTypes {
     | '/api/raiden'
     | '/api/sdmg641'
     | '/api/share-image'
+    | '/api/tenkaibb-rankings'
     | '/api/wanted'
     | '/games/$gameId'
     | '/$locale/'
@@ -1185,6 +1197,7 @@ export interface RootRouteChildren {
   ApiRaidenRoute: typeof ApiRaidenRoute
   ApiSdmg641Route: typeof ApiSdmg641Route
   ApiShareImageRoute: typeof ApiShareImageRoute
+  ApiTenkaibbRankingsRoute: typeof ApiTenkaibbRankingsRoute
   ApiWantedRoute: typeof ApiWantedRoute
   GamesGameIdRoute: typeof GamesGameIdRouteWithChildren
   UsernameArticleStatusidRoute: typeof UsernameArticleStatusidRoute
@@ -1725,6 +1738,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiShareImageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/tenkaibb-rankings': {
+      id: '/api/tenkaibb-rankings'
+      path: '/api/tenkaibb-rankings'
+      fullPath: '/api/tenkaibb-rankings'
+      preLoaderRoute: typeof ApiTenkaibbRankingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/wanted': {
       id: '/api/wanted'
       path: '/api/wanted'
@@ -2007,6 +2027,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiRaidenRoute: ApiRaidenRoute,
   ApiSdmg641Route: ApiSdmg641Route,
   ApiShareImageRoute: ApiShareImageRoute,
+  ApiTenkaibbRankingsRoute: ApiTenkaibbRankingsRoute,
   ApiWantedRoute: ApiWantedRoute,
   GamesGameIdRoute: GamesGameIdRouteWithChildren,
   UsernameArticleStatusidRoute: UsernameArticleStatusidRoute,

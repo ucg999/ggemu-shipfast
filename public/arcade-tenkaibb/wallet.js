@@ -21,6 +21,27 @@
     return {memberId:round?.rankMemberId||null,active:ready&&owned&&!initError&&!round?.closed&&!round?.pending&&!!round?.invested,
       score:round?.closed?Math.max(0,round.net):Math.max(0,(value?.credit||0)-(round?.invested||0))};
   };
+  function rememberCashout(round,receipt){
+    const owner=round.rankMemberId;
+    if(!owner||round.testStart||receipt.amount<=0)return;
+    record.bestCashouts??={};
+    if((record.bestCashouts[owner]?.amount||0)<receipt.amount)
+      record.bestCashouts[owner]={expectedMember:owner,sessionId:receipt.id,amount:receipt.amount};
+  }
+  let uploading=null;
+  async function uploadBest(){
+    const best=record.bestCashouts?.[member?.id];
+    if(!best||uploading)return uploading;
+    const key='tenkaibb-ranked:'+best.expectedMember;
+    uploading=(async()=>{
+      if(localStorage.getItem(key)===best.sessionId)return;
+      const response=await fetch('/api/tenkaibb-rankings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(best),signal:AbortSignal.timeout(8000)});
+      if(response.ok)localStorage.setItem(key,best.sessionId);
+    })().catch(()=>{}).finally(()=>{uploading=null;});
+    return uploading;
+  }
+  wallet.syncRank=uploadBest;
+  window.addEventListener('online',uploadBest);
   const format=value=>Number(value).toLocaleString('zh-CN');
   const show=(id,value)=>{const el=document.getElementById(id);if(el&&el.textContent!==value)el.textContent=value;};
   function render(){
@@ -113,7 +134,7 @@
     if(next)await retireMember(next);
     const owner=record.round?.source==='member'&&!record.round.closed?record.round.memberId:null;
     if(owner&&next?.id!==owner)throw Error('请恢复本局原会员账号后继续');
-    member=next;if(member&&record?.round?.offlineMember&&!record.round.closed&&record.round.memberId===member.id)member.coinBalance=window.UcgLocalMemberWallet.available(record.round);accountStatus=member?'':'你还没有账号';render();return member;
+    member=next;void uploadBest();if(member&&record?.round?.offlineMember&&!record.round.closed&&record.round.memberId===member.id)member.coinBalance=window.UcgLocalMemberWallet.available(record.round);accountStatus=member?'':'你还没有账号';render();return member;
   }
   async function post(body){if(['rank','cashout-rank','wins-rank','time','payout'].includes(body.action))return{ok:true,disabled:true};throw Error('天开眼bb推倒胡93仅支持浏览币，请保留页面核对');}
   async function operate(fn){
@@ -163,24 +184,43 @@
       try{await native.wait(()=>delta()>0);}catch(error){if(delta()===0){pending.phase='paid';await persist();}throw error;}
     }
     if(delta()!==1)throw Error('原版投币计数不匹配，请保留页面核对');
+    const localTest = location.origin === 'http://localhost:3000' &&
+      new URLSearchParams(location.search).get('testStart') === '100';
+    if(localTest && !round.invested && round.source === 'browser'){
+      await native.wait(()=>native.read()?.credit>0);
+      round.testStart=true;
+      // Native credit uses four decimal digits, most significant digit first.
+      HEAPU8.set([0,1,0,0], Module.ramPtr + 0x938);
+    }
     round.invested+=10;if(round.source==='member')round.receipts.push(pending.id);
     round.pending=null;await checkpoint();notice.textContent='已投入 10 个'+(round.source==='browser'?'浏览器':'会员')+'游戏币';
   }
   wallet.forfeit=()=>challengeTransfer(0);
-  wallet.challengeCashout=()=>challengeTransfer(Math.min(5000,native.read()?.credit));
-  async function challengeTransfer(amount){
+  wallet.challengeCashout=()=>challengeTransfer(native.read()?.credit);
+  wallet.useRefundCard=()=>challengeTransfer(null,true);
+  async function challengeTransfer(amount,usingCard=false){
     if(!ready||!owned||busy||initError)throw Error('结算忙碌，请稍后重试');
+    if(usingCard&&saveBusy)throw Error('请等待存档完成');
     while(saveBusy)await new Promise(resolve=>setTimeout(resolve,40));
     busy=true;render();
     try{
       const round=record.round;
-      if(!round||round.closed)return;
+      if(!round||round.closed){if(usingCard)throw Error('当前没有进行中的挑战');return;}
+      if(usingCard){
+        if(record.cards?.refunds!==1)throw Error('没有可用的退币卡');
+        if(round.pending&&!round.pending.cardRefund)throw Error('请先完成当前结算');
+        if(!round.pending){
+          const value=native.read();
+          if(!value||!window.tenkaiRoundExit?.canClear()||value.bet||value.credit<=0||window.MahjongSave?.paused||window.MahjongSave?.restoring)throw Error('请在一局结束、下一局押注前使用退币卡');
+          amount=value.credit;
+        }else amount=round.pending.amount;
+      }
       if(round.pending?.kind==='deposit')throw Error('请先完成投币');
       if(!round.pending){
-        if(!Number.isSafeInteger(amount)||amount<0||amount>5000||(amount>0&&amount<500))throw Error('达到500分才可退币');
+        if(!Number.isSafeInteger(amount)||amount<0||(!usingCard&&amount>0&&amount<500))throw Error('达到500分才可退币');
         if(round.source==='member')await account(true);
         if((round.source==='browser'?browserCoins():member.coinBalance)+amount>999999)throw Error('游戏币余额空间不足');
-        round.pending={kind:'refund',id:crypto.randomUUID(),phase:'clearing',amount};await persist();
+        round.pending={kind:'refund',id:crypto.randomUUID(),phase:'clearing',amount,cardRefund:usingCard};await persist();
       }
       const pending=round.pending;
       if(pending.phase==='clearing'){
@@ -197,7 +237,9 @@
       }else if(round.source==='member'){
         const data=await post({action:'cashout',challenge:true,requestId:pending.id,expectedMember:round.memberId,tickets:round.receipts,count:pending.amount});member.coinBalance=data.balance;
       }
+      rememberCashout(round,pending);
       round.closed=true;round.net=pending.amount-round.invested;round.pending=null;record.revivePending=null;record.cards=null;await persist();
+      void uploadBest();
       notice.textContent=amount===0?'挑战积分已清零，继续挑战请重新投10币':'已退回 '+amount+' 游戏币';
     }finally{busy=false;render();}
   }
@@ -218,6 +260,7 @@
           if(value===before)setBrowser(value+pending.amount);
           pending.phase='credited';await persist();
         });
+        rememberCashout(old,pending);
       }else if(pending?.kind==='deposit'&&['prepared','paid'].includes(pending.phase)&&pending.balanceBefore!==undefined){
         await withBrowser(async()=>{
           const value=browserCoins(),before=pending.balanceBefore;

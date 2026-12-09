@@ -6,7 +6,7 @@ const error=(status:number,message:string)=>Response.json({error:message},{statu
 const hex=(bytes:ArrayBuffer)=>Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('')
 async function key(secret:string){return crypto.subtle.importKey('raw',encoder.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign','verify'])}
 function session(request:Request){return request.headers.get('cookie')?.split(';').map(x=>x.trim()).find(x=>x.startsWith(cookieName+'='))?.slice(cookieName.length+1)}
-export async function protectedRom(request:Request,env:RomEnvironment,load:()=>Uint8Array,now=Date.now(),game:'tswxp'|'dahuaxy'|'msaiche'|'jzcf'|'cjddzsp'='tswxp'){
+export async function protectedRom(request:Request,env:RomEnvironment,load:()=>Uint8Array,now=Date.now(),game:'tswxp'|'dahuaxy'|'msaiche'|'jzcf'|'cjddzsp'|'tenkaibb'='tswxp'){
  const url=new URL(request.url)
  if(['/arcade-tswxp/tswxp.zip','/arcade-dahuaxy/dahuaxy.zip','/arcade-msaiche/msaiche.zip','/arcade-jzcf/jzcf.zip'].includes(url.pathname))return error(404,'资源不存在')
  if(!['POST','GET'].includes(request.method))return error(405,'请求方式无效')

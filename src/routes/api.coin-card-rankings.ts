@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { cardBoards, type CardBoardId } from '#/lib/coin-card-rankings'
 import { readCommunityLeaders } from '#/lib/community-rankings.server'
+import { tenkaibbLeaders } from '#/lib/tenkaibb-rankings.server'
 import { jzcfTopTen } from '#/lib/jzcf-rankings.server'
 import { originalGameDb } from '#/lib/member-auth.server'
 import { readPokerNetLeaders } from '#/lib/poker-coin-store'
@@ -9,6 +10,7 @@ import { cachedPublicRanking } from '#/lib/edge-ranking-cache.server'
 import { rankingPlayerNumbers } from '#/lib/ranking-player-numbers.server'
 
 async function leaders(id: CardBoardId): Promise<{ memberId: string; name: string; value: number }[]> {
+  if (id === 'coin-tenkaibb') return tenkaibbLeaders(originalGameDb(), 3)
   if (id === 'coin-jzcf') {
     const rows = await jzcfTopTen(originalGameDb())
     return rows.slice(0, 3).map(r => ({memberId:r.player_id, name:r.nickname, value:Number(r.net)}))

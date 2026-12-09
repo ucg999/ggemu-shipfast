@@ -5,7 +5,8 @@ const paidCoin = document.querySelector('#paid-coin');
 const activeKeys = new Map();
 
 function pulseKey(code, key, single=false) {
-  if(code==='Digit3'&&!single&&window.MahjongChallenge){window.MahjongChallenge.bet(()=>pulseKey(code,key,true));return;}
+  if(code==='Digit3'&&!single)return;
+  if(code==='Digit1'&&!single){void window.MahjongChallenge?.startAtLimit(pulseKey);return;}
   if(window.__arcadeGame.paused)return;
   if(window.tenkaiSessionClosing&&(code==='Digit3'||(code==='Digit1'&&!window.tenkaiNative?.read()?.bet)))return;
   canvas.focus();
@@ -14,10 +15,15 @@ function pulseKey(code, key, single=false) {
   window.__arcadeGame.lastInput=performance.now();
   if (activeKeys.has(code)) clearTimeout(activeKeys.get(code));
   else canvas.dispatchEvent(new KeyboardEvent('keydown', options));
-  activeKeys.set(code, setTimeout(() => {
+  const pressedFrame=window.tenkaiNative?.frameCount;
+  function release(){
+    if((code==='Digit3'||code==='Digit1') && !document.hidden && !window.__arcadeGame.paused && window.tenkaiNative.frameCount-pressedFrame<3){
+      activeKeys.set(code,setTimeout(release,20));return;
+    }
     canvas.dispatchEvent(new KeyboardEvent('keyup', options));
     activeKeys.delete(code);
-  }, 120));
+  }
+  activeKeys.set(code,setTimeout(release,120));
 }
 
 window.__arcadeGame = {
@@ -32,8 +38,7 @@ window.__arcadeGame = {
 const playCodes=new Set([...document.querySelectorAll('[data-code]')].map(el=>el.dataset.code));
 window.addEventListener('keydown',event=>{
   if(!event.isTrusted)return;
-  if(event.code==='Digit3'){event.preventDefault();event.stopImmediatePropagation();if(!event.repeat&&window.tenkaiWallet?.canPlay())pulseKey('Digit3','3');return;}
-  if(event.code==='Digit1'&&window.tenkaiWallet?.canPlay()){window.tenkaiRoundExit?.start();}
+  if(event.code==='Digit3'||event.code==='Digit1'){event.preventDefault();event.stopImmediatePropagation();if(event.code==='Digit1'&&!event.repeat&&window.tenkaiWallet?.canPlay())pulseKey(event.code,'1');return;}
   if(playCodes.has(event.code))window.__arcadeGame.lastInput=performance.now();
   if(event.code==='Digit5'||event.code==='KeyW'||event.code==='Digit4'){
     event.preventDefault();event.stopImmediatePropagation();
@@ -45,7 +50,7 @@ window.addEventListener('keydown',event=>{
   }
 },true);
 
-document.querySelectorAll('[data-code]:not([data-code="Digit3"])').forEach(button => {
+document.querySelectorAll('[data-code]').forEach(button => {
   button.addEventListener('click', () => {
     if (window.__arcadeGame.loaded && window.tenkaiWallet?.canPlay()) pulseKey(button.dataset.code, button.dataset.key);
   });
@@ -59,8 +64,24 @@ function fail(error) {
   console.error(error);
 }
 
+ async function loadRom(){
+  for(let attempt=0;attempt<2;attempt++){
+   const response=await fetch('/api/arcade-rom?game=tenkaibb',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'X-ROM-Game':'tenkaibb'}});
+   if(!response.ok)throw Error('游戏资源授权失败');
+   const ticket=await response.json();if(typeof ticket.url!=='string')throw Error('游戏资源凭证无效');
+   const url=new URL(ticket.url,location.href);if(url.origin!==location.origin||url.pathname!=='/api/arcade-rom'||url.searchParams.get('game')!=='tenkaibb')throw Error('游戏资源凭证来源无效');
+   const result=await fetch(url.pathname+url.search,{credentials:'same-origin',cache:'no-store'});
+   if(result.status===403&&attempt===0)continue;
+   if(!result.ok)throw Error('游戏资源加载失败');
+   const bytes=new Uint8Array(await result.arrayBuffer());if(bytes.length<4||bytes[0]!==80||bytes[1]!==75)throw Error('游戏资源响应无效');return bytes;
+  }
+ }
+
 async function loadGame() {
-  const wasmBinary=await ArcadeCoreCache.compile('./core.bin?v=72557fa3cf1a','72557fa3cf1a22fccc7644e5e658679993c8f4f54c4785129d35596bebc4828d');
+  const [wasmBinary, romBytes] = await Promise.all([
+    ArcadeCoreCache.compile('./core.bin?v=72557fa3cf1a','72557fa3cf1a22fccc7644e5e658679993c8f4f54c4785129d35596bebc4828d'),
+    loadRom(),
+  ]);
   window.Module = { arcadeRenderSize:ArcadePower.renderSize,
     canvas,
     instantiateWasm(imports, receiveInstance) {
@@ -75,10 +96,7 @@ async function loadGame() {
     async onRuntimeInitialized() {
       Module.FS=FS;Module.callMain=callMain;
       try {
-        loading.textContent = '正在下载游戏…';
-        const rom = await fetch('./tenkaibb.zip?v=c1d22f63358a');
-        if (!rom.ok) throw new Error('ROM download failed');
-        Module.FS.writeFile('/tenkaibb.zip', new Uint8Array(await rom.arrayBuffer()));
+        Module.FS.writeFile('/tenkaibb.zip', romBytes);
         Module.FS.mkdirTree('/cfg');Module.FS.writeFile('/cfg/tenkaibb.cfg','<?xml version="1.0"?><mameconfig version="10"><system name="tenkaibb"><input><port tag=":DSW0" type="DIPSWITCH" mask="192" defvalue="64" value="0" /><port tag=":DSW3" type="DIPSWITCH" mask="1" defvalue="0" value="0" /><port tag=":DSW3" type="DIPSWITCH" mask="2" defvalue="0" value="0" /></input></system></mameconfig>');
         const exitCode = Module.callMain([
           'tenkaibb', '-rompath', '/', '-window', '-resolution', ArcadePower.resolution,
@@ -103,7 +121,7 @@ async function loadGame() {
 loadGame().catch(fail);
 
 
-bindArcadeHoldBet(document.querySelector('[data-code="Digit3"]'),()=>pulseKey('Digit3','3'),()=>window.__arcadeGame.loaded&&!window.__arcadeGame.paused&&window.tenkaiWallet?.canPlay());
+
 
 // Fit the original frame after measuring the controls, without stretching it.
 (() => {

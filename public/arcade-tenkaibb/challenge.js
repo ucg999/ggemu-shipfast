@@ -4,9 +4,8 @@
  const failure=document.getElementById('challenge-failure'),offer=document.getElementById('challenge-offer'),status=document.getElementById('challenge-status');
  let multiplier=1,next=500,idle=true,betBusy=false,settling=false,failed=false,restarting=false;
  const effective=()=>Math.min(20,multiplier+(window.tenkaiCards?.snapshot().bonus||0));
- const renderBet=()=>{const label=document.getElementById('challenge-bet-label');if(label)label.textContent=sdmg?'×'+multiplier:effective()+'分';};
+ const renderBet=()=>{const label=document.getElementById('challenge-bet-label');if(label)label.textContent=sdmg?'×'+multiplier:'押'+effective()+'分';};
  const reset=()=>{window.sdmg641Streak?.reset();multiplier=1;next=500;renderBet();};
- const scoreTier=score=>sdmg?(score>=500?Math.floor(Math.min(4500,score)/500)+3:score>=300?3:score>=100?2:1):Math.floor(score/500)+1;
  function blocked(){return !!window.tenkaiCards?.blocked()||!!(window.MahjongSave?.paused||window.MahjongSave?.restoring)||restarting||betBusy||settling||failed||failure.open||offer.open||!!document.getElementById('challenge-rules-dialog')?.open;}
  function canCashout(){return idle&&!failed&&(!config||!native()?.read()?.bet)&&(native()?.read()?.credit||0)>=500;}
  async function settleFailure(){
@@ -23,26 +22,61 @@
    finally{settling=false;}
  }
  window.MahjongChallenge={blocked,canCashout,cashout,
-   refreshBet:renderBet,
+   resetAfterRefund:reset,refreshBet:renderBet,
    snapshot(){return{version:1,multiplier,next,idle};},
-   restore(value){if(value?.version!==1||!Number.isInteger(value.multiplier)||value.multiplier<1||value.multiplier>(sdmg?12:10)||!Number.isInteger(value.next)||value.next<500||value.next>5000||value.next%500||typeof value.idle!=='boolean')throw Error('挑战存档信息不完整');multiplier=value.multiplier;next=value.next;idle=value.idle;renderBet();},
+   restore(value){if(value?.version!==1||!Number.isInteger(value.multiplier)||value.multiplier<1||value.multiplier>(sdmg?12:10)||!Number.isSafeInteger(value.next)||value.next<500||value.next%500||typeof value.idle!=='boolean')throw Error('挑战存档信息不完整');multiplier=1;next=value.next;idle=value.idle;renderBet();},
    active(){idle=false;},
    boundary(value){idle=true;if(blocked()||!(wallet()?.state().invested>0))return;
-     if(sdmg&&scoreTier(value.credit)>multiplier){multiplier=scoreTier(value.credit);renderBet();}
      if(value.credit<next){window.tenkaiCards?.offer(value);return;}
-     document.getElementById('challenge-score').textContent=String(Math.min(5000,value.credit));
-     document.getElementById('challenge-next-multiplier').textContent=String(scoreTier(value.credit));
-     const capped=value.credit>=5000;
-     document.getElementById('challenge-continue').hidden=capped;
-     document.getElementById('challenge-next-rule').hidden=capped;
-     document.getElementById('challenge-offer-title').textContent=capped?'挑战已达5000分封顶':'可以退币了';
-     document.getElementById('challenge-offer-status').textContent=capped?'本次最多退5000游戏币，请退币结算。':'';offer.showModal();
+     document.getElementById('challenge-score').textContent=String(value.credit);
+     document.getElementById('challenge-offer-status').textContent='';offer.showModal();
    },
    fail(skipRevive=false){if(failed||failure.open)return;idle=true;if(!skipRevive&&window.tenkaiCards?.offerRevive())return;window.tenkaiCards?.reset();failed=true;reset();native().clearChallengeScore();failure.showModal();void settleFailure();},
-   bet(pulse){if(blocked()||!idle)return;const selected=()=>{const value=native()?.read();return value?.bet||0;};
-     if(!sdmg&&selected()>=effective())return;
-     betBusy=true;let remaining=sdmg?multiplier:effective()-selected();
-     const step=()=>{if(!idle||failed||failure.open||offer.open||document.hidden||(!sdmg&&selected()>=effective())){betBusy=false;return;}pulse();if(--remaining>0)setTimeout(step,160);else setTimeout(()=>{betBusy=false;},140);};step();
+   async startAtLimit(pulse){
+     if(blocked())return;
+     const machine=native(),initial=machine?.read();
+     if(!initial)return;
+     if(initial.mode!==2){pulse('Digit1','1',true);return;}
+     const target=effective(),feedback=document.getElementById('account-status');
+     if(initial.bet>target||initial.credit+initial.bet<target){
+       feedback.textContent=initial.bet>target?'当前押分已超过上限，未开局':'当前上限为 '+target+' 分，余分不足，未开局';
+       return;
+     }
+     betBusy=true;
+     const valid=()=>!document.hidden&&!window.__arcadeGame.paused&&!window.MahjongSave?.restoring&&!window.tenkaiSessionClosing;
+     try{
+       if(machine.choosingCharacter()){
+         pulse('Digit1','1',true);
+         await machine.wait(()=>!machine.choosingCharacter()||!valid(),5000);
+         if(machine.read()?.mode===8)return;
+       }
+       let value=machine.read();
+       const nativeMinimum=value.credit===1&&value.bet===0&&target===1;
+       while(!nativeMinimum&&value.bet<target){
+         if(!valid()||value.mode!==2)throw Error('开局已中断');
+         const before=value.bet;
+         const deadline=performance.now()+6000;
+         while(valid()&&machine.read()?.mode===2&&machine.read()?.bet===before){
+           if(performance.now()>deadline)throw Error('原机尚未进入押分画面，请稍后按开始');
+           pulse('Digit3','3',true);
+           await machine.wait(()=>!activeKeys.has('Digit3'),1500);
+           const up=machine.frameCount;
+           await machine.wait(()=>machine.frameCount>=up+6,1500);
+         }
+         if(!valid())throw Error('开局已中断');
+         value=machine.read();
+         if(value?.bet!==before+1||value.mode!==2)throw Error('原机押分未确认，未发牌');
+         await machine.wait(()=>!activeKeys.has('Digit3'),1000);
+         const released=machine.frameCount;
+         await machine.wait(()=>machine.frameCount>=released+3,1000);
+       }
+       if(!valid()||(!nativeMinimum&&machine.read()?.bet!==target))throw Error('押分已变化，未发牌');
+       pulse('Digit1','1',true);
+       await machine.wait(()=>machine.read()?.mode===8,6000);
+       if(machine.read()?.bet!==target||machine.read()?.rate!==target)throw Error('原机开局押分与上限不一致');
+       feedback.textContent='本局押 '+target+' 分';
+     }catch(error){feedback.textContent=error.message;}
+     finally{betBusy=false;}
    },
    multiplier:effective,
  };
@@ -71,7 +105,7 @@
      finally{restarting=false;}
    })();
  }
- document.getElementById('challenge-continue').onclick=()=>{if(settling)return;const score=native().read().credit;if(score>=5000)return;multiplier=scoreTier(score);next=(Math.floor(score/500)+1)*500;renderBet();offer.close();window.tenkaiCards?.offer(native().read());};
+ document.getElementById('challenge-continue').onclick=()=>{if(settling)return;const score=native().read().credit;next=(Math.floor(score/500)+1)*500;renderBet();offer.close();window.tenkaiCards?.offer(native().read());};
  const rules=document.getElementById('challenge-rules-dialog');
  if(rules){document.getElementById('challenge-help').onclick=()=>rules.showModal();document.getElementById('challenge-rules-close').onclick=()=>rules.close();}
  document.getElementById('challenge-cashout').onclick=()=>void cashout();

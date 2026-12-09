@@ -7,3 +7,22 @@ function setup(){const nodes=new Map<string,any>();const make=()=>{const node:an
 test('one offer per hundred, skip free, and crossing multiple thresholds consumes each only once',async()=>{const t=setup();t.value.credit=350;t.cards.offer(t.value);assert.equal(t.nodes.get('card-shop').open,true);await t.cards.choose('skip');assert.equal(t.cards.snapshot().next,200);await t.cards.choose('skip');await t.cards.choose('skip');assert.equal(t.cards.snapshot().next,400);assert.equal(t.nodes.get('card-shop').open,false);assert.equal(t.coins(),100);t.cards.offer(t.value);assert.equal(t.nodes.get('card-shop').open,false)})
 test('revive holdings are capped at one and cannot be charged for another copy',async()=>{const t=setup();t.cards.offer(t.value);await t.cards.choose('life');assert.equal(t.coins(),90);t.value.credit=200;t.cards.offer(t.value);assert.equal(t.nodes.get('card-life').disabled,true);await t.cards.choose('life');assert.equal(t.cards.snapshot().revives,1);assert.equal(t.coins(),90);assert.equal(t.cards.snapshot().next,200);await t.cards.choose('skip');assert.equal(t.cards.snapshot().next,300);assert.equal(t.cards.offerRevive(),true);await t.cards.useRevive();assert.equal(t.cards.snapshot().revives,0);t.value.credit=300;t.cards.offer(t.value);await t.cards.choose('life');assert.equal(t.cards.snapshot().revives,1)})
 test('failed purchase leaves reward and coins unchanged; bet bonuses survive restore and stop at twenty',async()=>{const t=setup();t.cards.offer(t.value);t.setFail(true);await t.cards.choose('bet');assert.equal(t.coins(),100);assert.equal(t.cards.snapshot().bonus,0);assert.equal(t.cards.snapshot().next,100);t.setFail(false);await t.cards.choose('bet');const saved=t.cards.snapshot(),next=setup();next.cards.restore(saved);assert.equal(next.cards.snapshot().bonus,1);assert.equal(next.cards.snapshot().next,200);assert.throws(()=>next.cards.restore({...saved,revives:2}));next.cards.restore({...saved,bonus:19});next.value.credit=200;next.cards.offer(next.value);assert.equal(next.nodes.get('card-bet').disabled,true);await next.cards.choose('bet');assert.equal(next.coins(),100)})
+test('退币卡购买、持有上限和旧存档兼容',async()=>{
+  const t=setup()
+  t.cards.offer(t.value)
+  await t.cards.choose('refund')
+  assert.equal(t.coins(),90)
+  assert.equal(t.cards.snapshot().refunds,1)
+  const saved=t.cards.snapshot()
+  t.cards.restore(saved)
+  t.value.credit=200
+  t.cards.offer(t.value)
+  await t.cards.choose('refund')
+  assert.equal(t.cards.snapshot().next,200)
+  assert.equal(t.coins(),90)
+  t.cards.reset()
+  assert.equal(t.cards.snapshot().refunds,0)
+  delete saved.refunds
+  t.cards.restore(saved)
+  assert.equal(t.cards.snapshot().refunds,0)
+})
