@@ -13,7 +13,7 @@ test('every coin-library entry has independent and member time coverage, never w
  for(const game of COIN_ENTERTAINMENT_GAMES){
   if('route' in game){assert.equal(isMemberGameRoute('/zh-CN/'+game.route),true,game.id);assert.equal(getWantedGameSurface('/zh-CN/'+game.route,''),null,game.id);continue}
   const entry=game.id==='coin-kof97boss'?'kof97-boss/assets/playtime.js':game.id==='coin-fruit'?'arcade-msaiche/account-clock.js':'shared/wanted-static-game.js'
-  assert.ok(read(game.path.slice(1)).includes(entry.split('/').at(-1)+'?v=coin-independent1'),game.id)
+  assert.ok(read(game.path.slice(1)).includes(entry.split('/').at(-1)+'?v='),game.id)
   assert.equal(getCoinPlaytimeGameId(game.path),game.id)
   const clocks:Function[]=[],member:Function[]=[]
   vm.runInNewContext(standalone(entry),{location:{pathname:game.path},window:{addEventListener(){}},getCoinPlaytimeGameId,startWantedGameplayClock:(p:Function)=>clocks.push(p),startMemberGameplayClock:(p:Function,_owner:Function,onIdentity:Function)=>{member.push(p);onIdentity?.('member-a')}})

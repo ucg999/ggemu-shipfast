@@ -1,13 +1,12 @@
-import { coinPlaytimeDayKey, type CoinPlaytimeRankings } from './coin-playtime-rankings'
+import { COIN_PLAYTIME_REFRESH_MS, coinPlaytimeDayKey, type CoinPlaytimeRankings } from './coin-playtime-rankings'
 
-const KEY = 'ucg999-coin-playtime-rankings-v1'
-const HOUR = 3_600_000
+const KEY = 'ucg999-coin-playtime-rankings-v2'
 let memory: CoinPlaytimeRankings | null = null
 let pending: Promise<CoinPlaytimeRankings> | null = null
 
 export function readCoinTimeCache() {
   try { memory ??= JSON.parse(sessionStorage.getItem(KEY) || 'null') } catch { /* Storage is optional. */ }
-  return memory && Date.now() - memory.updatedAt < HOUR && Math.floor(memory.updatedAt / HOUR) === Math.floor(Date.now() / HOUR) && memory.todayDate === coinPlaytimeDayKey(Date.now()) ? memory : null
+  return memory && Math.floor(memory.updatedAt / COIN_PLAYTIME_REFRESH_MS) === Math.floor(Date.now() / COIN_PLAYTIME_REFRESH_MS) && memory.todayDate === coinPlaytimeDayKey(Date.now()) ? memory : null
 }
 
 export async function fetchCoinTimeRankings(manual = false) {

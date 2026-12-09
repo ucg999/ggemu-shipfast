@@ -102,7 +102,12 @@ export function ensureRegistrationEmailSchema(db: ReturnType<typeof memberDb>) {
 }
 
 export async function handleRecoveryEmail(request: Request, body: Record<string, unknown>, ensureResetTable: () => Promise<unknown>) {
-  const mail = env as unknown as { RESEND_API_KEY?: string; MEMBER_RECOVERY_FROM?: string }
+  const mail = env as unknown as { RESEND_API_KEY?: string; MEMBER_RECOVERY_FROM?: string; LOCAL_PREVIEW_MAIL_TO?: string }
+  if (mail.LOCAL_PREVIEW_MAIL_TO && (!['email-code-send', 'email-bind-send', 'email-bind-confirm'].includes(String(body.action)) ||
+      normalizeRecoveryEmail(body.email) !== mail.LOCAL_PREVIEW_MAIL_TO ||
+      !['localhost', '127.0.0.1', '[::1]'].includes(new URL(request.url).hostname))) {
+    return jsonError('本地预览仅支持指定收件邮箱的验证码', 403)
+  }
   if (!mail.RESEND_API_KEY || !mail.MEMBER_RECOVERY_FROM) return jsonError('邮箱找回暂未启用，可使用恢复码', 503)
   const action = String(body.action)
   if (!await checkAuthRateLimit(request, action)) return jsonError('操作过于频繁，请稍后再试', 429)
@@ -181,6 +186,10 @@ export async function handleRecoveryEmail(request: Request, body: Record<string,
     return accepted()
   }
 
+  const existing = await db.prepare("SELECT 1 AS linked FROM member_recovery_emails WHERE member_id=? AND trim(email)<>''")
+    .bind(member.id).first()
+  if (existing) return jsonError('此账号已有登录邮箱', 409)
+
   if (action === 'email-bind-confirm') {
     await ensureResetTable()
     const code = String(body.code ?? '').trim()
@@ -191,31 +200,37 @@ export async function handleRecoveryEmail(request: Request, body: Record<string,
     if (!attempt) return jsonError('验证码已过期或尝试次数用完，请重新发送')
     const confirmed = await db.transaction(async tx => {
       await lockEmailBindings(tx)
-      const updated = await tx.prepare(`UPDATE member_recovery_emails SET email=pending_email,
+      const pending = await tx.prepare(`SELECT pending_email FROM member_recovery_emails
+        WHERE member_id=? AND pending_hash=? AND pending_expires>? AND COALESCE(trim(email),'')=''
+        AND lower(trim(pending_email))=COALESCE(CAST(? AS TEXT),lower(trim(pending_email)))`)
+        .bind(member.id, hash, now, body.email == null ? null : normalizeRecoveryEmail(body.email)).first<{pending_email: string}>()
+      if (!pending) return false
+      const address = normalizeRecoveryEmail(pending.pending_email)
+      if (!address) return false
+      if ((await boundMembers(tx, address)).length) throw jsonError('此邮箱已用于其他账号', 409)
+      const updated = await tx.prepare(`UPDATE member_recovery_emails SET email=?,
         pending_email=NULL,pending_hash=NULL,pending_expires=NULL
-        WHERE member_id=? AND pending_hash=? AND pending_expires>? RETURNING member_id`).bind(member.id, hash, now).first()
-      if (updated) {
-        const confirmedEmail = await tx.prepare('SELECT email FROM member_recovery_emails WHERE member_id=?').bind(member.id).first<{email:string}>()
-        if (!confirmedEmail || (await boundMembers(tx,confirmedEmail.email.trim().toLowerCase())).length !== 1)
-          throw jsonError('该邮箱已经绑定其他账号',409)
-      }
+        WHERE member_id=? AND pending_hash=? AND COALESCE(trim(email),'')='' RETURNING member_id`)
+        .bind(address, member.id, hash).first()
       if (updated) await tx.prepare('DELETE FROM member_password_reset_codes WHERE member_id=?').bind(member.id).run()
       return Boolean(updated)
     })
-    return confirmed ? success('找回邮箱已绑定。') : jsonError('邮箱验证码无效或已过期', 400)
+    return confirmed ? success('邮箱已绑定，下次可用邮箱验证码登录这个账号。') : jsonError('邮箱验证码无效或已过期', 400)
   }
 
-  const email = String(body.email ?? '').trim()
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return jsonError('请输入有效邮箱')
+  const email = normalizeRecoveryEmail(body.email)
+  if (!email) return jsonError('请输入有效邮箱')
+  if ((await boundMembers(db, email)).length) return jsonError('此邮箱已用于其他账号', 409)
   const hash = await hashEmailVerificationCode(verificationCode)
   const saved = await db.prepare(`INSERT INTO member_recovery_emails(member_id,pending_email,pending_hash,pending_expires)
     VALUES (?,?,?,?) ON CONFLICT(member_id) DO UPDATE SET pending_email=excluded.pending_email,
     pending_hash=excluded.pending_hash,pending_expires=excluded.pending_expires,pending_attempts=0
-    WHERE member_recovery_emails.pending_expires IS NULL OR member_recovery_emails.pending_expires<=?
+    WHERE COALESCE(trim(member_recovery_emails.email),'')='' AND
+      (member_recovery_emails.pending_expires IS NULL OR member_recovery_emails.pending_expires<=?)
     RETURNING member_id`).bind(member.id, email, hash, now + lifetime, now + lifetime - 60_000).first()
   if (!saved) return jsonError('请在一分钟后再发送验证码', 429)
   try {
-    await send(email, '怀旧游戏厅邮箱绑定', '请在 30 分钟内到账号安全输入验证码：' + verificationCode)
+    await send(email, '怀旧游戏厅登录邮箱验证', '请在 30 分钟内回到登录页面输入验证码：' + verificationCode)
   } catch {
     await db.prepare('UPDATE member_recovery_emails SET pending_email=NULL,pending_hash=NULL,pending_expires=NULL WHERE member_id=? AND pending_hash=?').bind(member.id, hash).run()
     return jsonError('邮件发送暂不可用，请稍后再试', 503)

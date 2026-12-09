@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { PlayerAvatar } from '#/components/player-avatar'
 import { SiteLayout } from '#/components/site-layout'
 import { getWantedGuestKey } from '#/components/wanted-playtime-tracker'
 import { normalizeLocale } from '#/lib/i18n'
@@ -10,8 +11,8 @@ import { getMemberSession, useMemberSession } from '#/lib/member-client'
 import { addCoinBalance, readCoinBalance } from '#/lib/coin-wallet'
 import { wantedRankingDay } from '#/lib/wanted-ranking-refresh'
 
-type Leader = { rank: number; displayName: string; seconds: number; posterNumber?: number }
-type WantedData = { periodKey: string; leaders: Leader[]; onlineLeader?: { displayName: string; seconds: number; coins: number } | null; pendingRewards: Array<{ periodKey: string; rank: number; coins: number }>; rewardDestination?: 'member' | 'browser'; expiredRewards?: Array<{ periodKey: string; rank: number; coins: number }>; lastWeekChampion?: string | null }
+type Leader = { playerNumber?: number; rank: number; displayName: string; seconds: number; posterNumber?: number }
+type WantedData = { periodKey: string; leaders: Leader[]; onlineLeader?: { displayName: string; seconds: number; coins: number } | null; pendingRewards: Array<{ periodKey: string; rank: number; coins: number }>; rewardDestination?: 'member' | 'browser'; expiredRewards?: Array<{ periodKey: string; rank: number; coins: number }>; lastWeekChampionNumber?: number; lastWeekChampion?: string | null }
 
 export const Route = createFileRoute('/$locale/wanted')({
   head: ({ params }) => ({
@@ -148,10 +149,10 @@ function WantedPage() {
         <div className="wanted-chaser-ranks mx-auto mt-1 grid max-w-3xl grid-cols-3 items-center gap-1 px-2 text-center text-[10px] font-semibold text-[#35231d]/75 sm:gap-4 sm:px-4 sm:text-sm">
           {[4, 5, 6].map(rank => {
             const leader = data?.leaders.find(item => item.rank === rank)
-            return <span key={rank}>第{rank}名：{leader ? `${leader.displayName} · ${leader.seconds.toLocaleString()}` : '等待挑战'}</span>
+            return <span key={rank} className="min-w-0">第{rank}名<br />{leader ? <><span className="flex min-w-0 items-center justify-center gap-1"><PlayerAvatar playerNumber={leader.playerNumber} size="1.5rem" /><b className="truncate" title={leader.displayName}>{leader.displayName}</b></span>{leader.seconds.toLocaleString()}</> : '等待挑战'}</span>
           })}
         </div>
-        <p className="wanted-last-champion mx-auto mt-1 px-4 text-center text-sm font-semibold sm:text-base">上周冠军获得者：<span className="text-[#9a281d]">{data?.lastWeekChampion || '暂无记录'}</span></p>
+        <p className="wanted-last-champion mx-auto mt-1 px-4 text-center text-sm font-semibold sm:text-base">上周冠军获得者：<span className="text-[#9a281d]">{data?.lastWeekChampion && <PlayerAvatar playerNumber={data.lastWeekChampionNumber} size="1.5rem" />} {data?.lastWeekChampion || '暂无记录'}</span></p>
       </div>
     </main>
     {Boolean(member && data?.pendingRewards.length) || claimedCoins || expiredRewardCoins ? <div className="fixed inset-0 z-[250] grid place-items-center bg-black/55 p-4">
@@ -174,7 +175,7 @@ function WantedPosterText({ leader, rank, slot }: { leader?: Leader; rank: numbe
   const length = Math.max(1, [...name].length)
   const scale = Math.max(.55, Math.min(1.15, 7 / length))
   return <div className={`wanted-poster-copy wanted-slot-${slot + 1}`}>
-    <strong style={{ transform: `scaleX(${scale})` }}>{name}</strong>
+    <div className="flex items-center justify-center gap-1">{leader && <PlayerAvatar playerNumber={leader.playerNumber} size="clamp(2rem, 3.5vw, 3rem)" />}<strong className="min-w-0 truncate" style={{ width: "auto", margin: 0, transform: `scaleX(${Math.min(1, scale)})` }} title={name}>{name}</strong></div>
     <span>{leader ? leader.seconds.toLocaleString() : '---'}</span>
     <small>NO.{rank} · 🪙{rewards[rank].toLocaleString()}</small>
   </div>

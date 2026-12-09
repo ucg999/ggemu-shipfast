@@ -15,7 +15,7 @@ test('email authentication and first-registration coin invitations use the origi
   process.env.TEST_DB_PATH = filename
   process.env.VPS_ENV = 'test'
   const fixture = new DatabaseSync(filename)
-  for (const file of ['0002_create_members','0009_member_password_recovery','0012_member_player_numbers','0036_member_invitation_registrations','0042_member_invitation_exchanges']) {
+  for (const file of ['0002_create_members','0009_member_password_recovery','0012_member_player_numbers','0036_member_invitation_registrations','0042_member_invitation_exchanges','0051_unique_member_login_email']) {
     fixture.exec(readFileSync(join(root, 'migrations', file+'.sql'), 'utf8'))
   }
   fixture.prepare('INSERT INTO member_number_sequence(id) VALUES(100)').run()
@@ -51,7 +51,7 @@ test('email authentication and first-registration coin invitations use the origi
     const {Route}=await import('../routes/api.member.ts')
     const url='https://auth-fixture.invalid/api/member'
     let client=0
-    const post=(action:string,body:Record<string,unknown>)=>Route.server.handlers.POST({request:new Request(url,{method:'POST',headers:{origin:new URL(url).origin,'cf-connecting-ip':'fixture-'+ ++client},body:JSON.stringify({action,...body})})})
+    const post=(action:string,body:Record<string,unknown>,cookie='')=>Route.server.handlers.POST({request:new Request(url,{method:'POST',headers:{origin:new URL(url).origin,cookie,'cf-connecting-ip':'fixture-'+ ++client},body:JSON.stringify({action,...body})})})
     const email='new@example.invalid'
     assert.equal((await post('email-code-send',{email})).status,200)
     const otp=mailbox.get(email)
@@ -85,5 +85,31 @@ test('email authentication and first-registration coin invitations use the origi
     await post('email-code-send',{email:pendingEmail})
     const fresh=await post('email-code-login',{email:pendingEmail,emailCode:mailbox.get(pendingEmail)})
     assert.equal((await fresh.json()).needsInvitation,true);assert.equal(fresh.headers.get('set-cookie'),null)
+
+    const { hashPassword } = await import('./member-auth.server.ts')
+    const password = 'legacy-pass'
+    const credentials = await hashPassword(password)
+    fixture.prepare('INSERT INTO members(id, username, display_name, player_number, coin_balance, password_hash, password_salt, password_iterations) VALUES(?,?,?,?,?,?,?,?)')
+      .run('legacy-id', 'legacy_user', '老玩家', 777, 234, credentials.hash, credentials.salt, credentials.iterations)
+    const passwordLogin = () => post('login', { username: 'legacy_user', password })
+    const signedIn = await passwordLogin()
+    assert.equal((await signedIn.json()).suggestEmailBinding, true)
+    const cookie = signedIn.headers.get('set-cookie')!.split(';')[0]
+    const address = 'legacy@example.invalid'
+    const binding = { currentPassword: password, email: address }
+    assert.equal((await post('email-bind-send', { ...binding, email: '  '+email.toUpperCase()+'  ' }, cookie)).status, 409)
+    assert.throws(() => fixture.prepare('INSERT INTO member_recovery_emails(member_id,email) VALUES(?,?)')
+      .run('legacy-id',' '+email.toUpperCase()+' '), /UNIQUE/)
+    assert.equal((await post('email-bind-send', binding, cookie)).status, 200)
+    assert.equal((await (await passwordLogin()).json()).suggestEmailBinding, true)
+    assert.equal((await post('email-bind-confirm', { ...binding, code: mailbox.get(address) }, cookie)).status, 200)
+    assert.equal((await post('email-bind-send', { ...binding, email: 'replacement@example.invalid' }, cookie)).status, 409)
+    assert.equal((await (await passwordLogin()).json()).suggestEmailBinding, false)
+    assert.equal((await post('email-code-send', { email: address })).status, 200)
+    const returning = await post('email-code-login', { email: address, emailCode: mailbox.get(address) })
+    assert.equal(returning.status, 200)
+    const { member: original } = await returning.json()
+    assert.equal(original.id, 'legacy-id')
+    assert.equal(original.coinBalance, 234)
   } finally {globalThis.fetch=originalFetch;hooks.deregister();fixture.close()}
 })

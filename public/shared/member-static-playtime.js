@@ -1,5 +1,5 @@
-import { createCoinGamePlaytime, getCoinPlaytimeGameId } from './coin-game-playtime.js?v=tenkaibb-1';
-import { playtimeUploadDue } from './playtime-policy.js?v=daily5-1';
+import { createCoinGamePlaytime, getCoinPlaytimeGameId } from './coin-game-playtime.js?v=ten-minutes';
+import { playtimeUploadDue } from './playtime-policy.js?v=live';
 // Static arcade pages use the same interval journal and server deduplication as the site shell.
 export function startMemberGameplayClock(isPlaying, getOwner, onIdentity) {
  const prefix='ggemu-member-playtime-v1:',lock='ggemu-member-playtime-active-tab',tabId=crypto.randomUUID();
@@ -31,12 +31,9 @@ export function startMemberGameplayClock(isPlaying, getOwner, onIdentity) {
     if(owner()!==id)break;
     const raw=localStorage.getItem(key),row=storage(key);
     if(!row?.intervals?.length||row.memberId!==id||!playtimeUploadDue(row)||(!row.sealed&&Date.now()-row.updatedAt<60000))continue;
-    if(id==='local-owner-00001'){
-     const k='ggemu-local-test-playtime';localStorage.setItem(k,String((Number(localStorage.getItem(k))||0)+row.intervals.reduce((sum,r)=>sum+r.end-r.start,0)));
-    }else{
-     const r=await fetch('/api/member',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'game-playtime',memberId:id,intervals:row.intervals})});
-     if(!r.ok)break;
-    }
+    const r=await fetch('/api/member-playtime',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({memberId:id,intervals:row.intervals})});
+    if(r.status===400)continue;
+    if(!r.ok)break;
     if(localStorage.getItem(key)===raw)localStorage.removeItem(key);
    }
   };
@@ -81,15 +78,15 @@ export function startMemberGameplayClock(isPlaying, getOwner, onIdentity) {
    if(!playing&&active)persist(false);
    if(now-lastSave>=15000){persist(false);lastSave=now;}
    if(intervals.length>=50||intervals.length&&now+offset-intervals[0].start>=280000)seal();
-   if(now-lastFlush>=60000){if(playtimeUploadDue({intervals}))seal();void flush();lastFlush=now;}
+   if(now-lastFlush>=10000){seal();void flush();lastFlush=now;}
   }catch{playing=false;}
   active=playing;
  }
  const finish=()=>{tick();seal();active=false;void flush();try{if(storage(lock)?.tabId===tabId)localStorage.removeItem(lock);}catch{}};
  attachInputs();
  document.addEventListener('load',event=>{if(event.target?.tagName==='IFRAME')attachInputs();},true);
- document.addEventListener('visibilitychange',()=>{if(document.hidden){tick();persist(false);active=false;}else{last=Date.now();lastLookup=-Infinity;identify();}});
- window.addEventListener('pagehide',finish);window.addEventListener('blur',()=>{tick();persist(false);active=false;});window.addEventListener('online',()=>{lastLookup=-Infinity;identify();void flush();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)finish();else{last=Date.now();lastLookup=-Infinity;identify();}});
+ window.addEventListener('pagehide',finish);window.addEventListener('blur',finish);window.addEventListener('online',()=>{lastLookup=-Infinity;identify();void flush();});
  const manual=()=>{tick();seal();lastFlush=Date.now();return flush();};
  window.addEventListener('ucg999-playtime-sync',event=>{const promise=manual();event.detail?.waits?.push(promise);});
  window.addEventListener('storage',event=>{if(event.key==='ucg999-playtime-sync-request')void manual();});

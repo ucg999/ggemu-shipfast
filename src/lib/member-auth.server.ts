@@ -5,7 +5,9 @@ import { pbkdf2Sync } from 'node:crypto'
 import { postgresDatabase } from './postgres-d1.server'
 
 const SESSION_COOKIE = '__Host-ucg999_member'
-const SESSION_MAX_AGE = 60 * 60 * 24 * 30
+const DAY_SECONDS = 24 * 60 * 60
+const SESSION_MAX_AGE = 365 * DAY_SECONDS
+const SESSION_RENEW_INTERVAL = 30 * DAY_SECONDS
 const PASSWORD_ITERATIONS = 100_000
 const WEB_CRYPTO_PBKDF2_LIMIT = 100_000
 type MemberRow = {
@@ -32,6 +34,8 @@ export type MemberView = {
 }
 
 export function memberDb() {
+  const local = localPreviewMemberDb()
+  if (local) return local
   const direct = directMemberDatabaseUrl(env as typeof env & { COIN_GAMES_SUPABASE_DIRECT?: string; MEMBER_SUPABASE_DIRECT?: string })
   if (direct) return postgresDatabase(direct)
   if (env.HYPERDRIVE?.connectionString) return postgresDatabase(env.HYPERDRIVE.connectionString, { hyperdrive: true })
@@ -39,6 +43,10 @@ export function memberDb() {
   const db = env.LEADERBOARD_DB
   if (!db) throw new Error('玩家数据库尚未绑定')
   return db
+}
+
+function localPreviewMemberDb() {
+  return import.meta.env.DEV && (env as typeof env & { LOCAL_PREVIEW_MEMBER_DB?: ReturnType<typeof postgresDatabase> }).LOCAL_PREVIEW_MEMBER_DB
 }
 
 // Original-game rankings stay on Cloudflare D1 so score writes and reads use
@@ -156,15 +164,20 @@ export async function verifyRecoveryCode(member: MemberRow, code: string) {
   return timingSafeEqual(hash, member.recovery_hash)
 }
 
+function sessionTimestamp(secondsFromNow: number) {
+  return new Date(Date.now() + secondsFromNow * 1000).toISOString().replace('T', ' ').replace('Z', '')
+}
+
+function sessionCookie(request: Request, rawToken: string) {
+  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : ''
+  return `${secure ? SESSION_COOKIE : 'ucg999_member'}=${rawToken}; HttpOnly${secure}; SameSite=Lax; Path=/; Max-Age=${SESSION_MAX_AGE}`
+}
+
 export async function createSession(memberId: string, request: Request, db = memberDb()) {
   const rawToken = randomHex(32)
   const tokenHash = await sha256(rawToken)
-  const expiresAt = new Date(Date.now() + SESSION_MAX_AGE * 1000).toISOString().replace('T', ' ').replace('Z', '')
-  await db.prepare('INSERT INTO member_sessions (id, member_id, expires_at) VALUES (?, ?, ?)').bind(tokenHash, memberId, expiresAt).run()
-  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : ''
-  return {
-    cookie: `${secure ? '__Host-ucg999_member' : 'ucg999_member'}=${rawToken}; HttpOnly${secure}; SameSite=Lax; Path=/; Max-Age=${SESSION_MAX_AGE}`,
-  }
+  await db.prepare('INSERT INTO member_sessions (id, member_id, expires_at) VALUES (?, ?, ?)').bind(tokenHash, memberId, sessionTimestamp(SESSION_MAX_AGE)).run()
+  return { cookie: sessionCookie(request, rawToken) }
 }
 
 export async function getMemberIdentityFromRequest(request: Request, sql?: { query: (query: string, values?: unknown[]) => Promise<{ rows: Record<string, any>[] }> }): Promise<Pick<MemberView, 'id' | 'needsNickname'> | null> {
@@ -174,7 +187,7 @@ export async function getMemberIdentityFromRequest(request: Request, sql?: { que
     return member && { id: member.id, needsNickname: member.needsNickname }
   }
   const requestUrl = new URL(request.url)
-  if (import.meta.env.DEV && !env.HYPERDRIVE?.connectionString && !env.SUPABASE_DATABASE_URL && !env.LEADERBOARD_DB) return getMemberFromRequest(request)
+  if (import.meta.env.DEV && !localPreviewMemberDb() && !env.HYPERDRIVE?.connectionString && !env.SUPABASE_DATABASE_URL && !env.LEADERBOARD_DB) return getMemberFromRequest(request)
   const token = readCookie(request.headers.get('cookie'), requestUrl.protocol === 'https:' ? SESSION_COOKIE : 'ucg999_member')
   if (!token) return getLocalDevelopmentOwner(requestUrl)
   // Identity-only game requests do not read or recalculate account coins.
@@ -196,20 +209,30 @@ export function getMemberFromRequest(request: Request): Promise<MemberView | nul
   requestMembers.set(request, result)
   return result
 }
-async function readMemberFromRequest(request: Request) {
+export async function readMemberFromRequest(request: Request, responseHeaders?: Headers) {
   const requestUrl = new URL(request.url)
   // An isolated local preview cannot validate cookies from an earlier dev session.
-  if (import.meta.env.DEV && !env.HYPERDRIVE?.connectionString && !env.SUPABASE_DATABASE_URL && !env.LEADERBOARD_DB
+  if (import.meta.env.DEV && !localPreviewMemberDb() && !env.HYPERDRIVE?.connectionString && !env.SUPABASE_DATABASE_URL && !env.LEADERBOARD_DB
     && ['localhost', '127.0.0.1', '[::1]'].includes(requestUrl.hostname)) return getLocalDevelopmentOwner(requestUrl)
   const token = readCookie(request.headers.get('cookie'), requestUrl.protocol === 'https:' ? SESSION_COOKIE : 'ucg999_member')
   if (!token) return getLocalDevelopmentOwner(requestUrl)
   const tokenHash = await sha256(token)
   const row = await memberDb().prepare(`
-    SELECT m.id, m.username, m.display_name, m.coin_balance, m.player_number
+    SELECT m.id, m.username, m.display_name, m.coin_balance, m.player_number,
+      CASE WHEN s.expires_at < ? THEN 1 ELSE 0 END AS renewal_due
     FROM member_sessions s JOIN members m ON m.id = s.member_id
     WHERE s.id = ? AND s.expires_at > CURRENT_TIMESTAMP
-  `).bind(tokenHash).first<Pick<MemberRow, 'id' | 'username' | 'display_name' | 'coin_balance' | 'player_number'>>()
+  `).bind(sessionTimestamp(SESSION_MAX_AGE - SESSION_RENEW_INTERVAL), tokenHash).first<
+    Pick<MemberRow, 'id' | 'username' | 'display_name' | 'coin_balance' | 'player_number'> & { renewal_due: number }
+  >()
   if (!row) return getLocalDevelopmentOwner(requestUrl)
+  if (responseHeaders && Number(row.renewal_due) === 1) {
+    const renewed = await memberDb().prepare(`
+      UPDATE member_sessions SET expires_at = ? WHERE id = ? AND expires_at > CURRENT_TIMESTAMP
+    `).bind(sessionTimestamp(SESSION_MAX_AGE), tokenHash).run()
+    if (!renewed.meta.changes) return null
+    responseHeaders.set('Set-Cookie', sessionCookie(request, token))
+  }
   return toMemberView(row)
 }
 

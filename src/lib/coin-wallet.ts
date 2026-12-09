@@ -1,5 +1,5 @@
 import { MAX_BROWSER_COIN_BALANCE } from './member-coin-limits.ts'
-import { getCurrentMemberSession, spendMemberCoinsOptimistic } from './member-client.ts'
+import { getCurrentMemberSession, memberServerTime, spendMemberCoinsOptimistic } from './member-client.ts'
 import { getMemberLevel, MEMBER_LEVELS } from './member-level.ts'
 
 export const COIN_BALANCE_STORAGE_KEY = 'game-adventure-coin-balance'
@@ -34,7 +34,7 @@ export const COIN_RANKS: ReadonlyArray<CoinRank> = [
 ]
 
 const DAILY_GAME_MULTIPLIER_STORAGE_KEY = 'game-adventure-daily-game-multipliers'
-const DAILY_CHECK_IN_STORAGE_KEY = 'game-adventure-daily-challenge'
+const DAILY_CHECK_IN_STORAGE_KEY = 'ucg999-account-checkin-v1:'
 const PENDING_RANDOM_GAME_MULTIPLIER_KEY = 'game-adventure-pending-random-game-multiplier'
 const GAME_PLAY_STARTED_STORAGE_PREFIX = 'game-adventure-play-started:'
 
@@ -136,15 +136,9 @@ export function calculateCappedCoinReward(
 }
 
 export function getDailyCheckInMultiplier() {
-  if (typeof window === 'undefined') return 1
-  try {
-    const stored = window.localStorage.getItem(DAILY_CHECK_IN_STORAGE_KEY)
-    const parsed = stored ? JSON.parse(stored) as { lastCompletedDate?: string; streak?: number } : null
-    if (parsed?.lastCompletedDate !== getLocalDateKey(new Date())) return 1
-    return Math.max(1, Math.floor(Number(parsed?.streak)) || 1)
-  } catch {
-    return 1
-  }
+ if(typeof window==='undefined')return 1
+ const id=getCurrentMemberSession()?.id;if(!id)return 1
+ try{const state=JSON.parse(window.localStorage.getItem(DAILY_CHECK_IN_STORAGE_KEY+id)||'null');const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(memberServerTime());return state?.memberId===id&&state.day===day&&state.completed?Math.max(1,Math.floor(Number(state.streak))||1):1}catch{return 1}
 }
 
 export function pickRandomGameCoinMultiplier() {

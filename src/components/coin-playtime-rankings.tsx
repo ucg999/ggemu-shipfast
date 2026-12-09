@@ -1,3 +1,4 @@
+import { PlayerAvatar } from '#/components/player-avatar'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { COIN_PLAYTIME_REFRESH_MS, COIN_PLAYTIME_REWARD_START_DAY, coinPlaytimeDayKey, type CoinPlaytimeRankings } from '#/lib/coin-playtime-rankings'
 import { fetchCoinTimeRankings, readCoinTimeCache } from '#/lib/coin-playtime-rankings-client'
@@ -55,8 +56,10 @@ export function useCoinTimeRankings(open: boolean) {
     if (!desktop && !open) return
     const update = (fresh = false) => { if (document.visibilityState === 'visible') void refresh(fresh) }
     update()
-    const timer = window.setInterval(() => update(true), COIN_PLAYTIME_REFRESH_MS)
-    return () => { clearInterval(timer) }
+    const resume = () => update()
+    const timer = window.setInterval(resume, COIN_PLAYTIME_REFRESH_MS)
+    document.addEventListener('visibilitychange', resume)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', resume) }
   }, [desktop, open, refresh])
   return { data, loading, error, refresh }
 }
@@ -75,7 +78,6 @@ function RankNumber({ rank }: { rank: number }) {
 type Props = ReturnType<typeof useCoinTimeRankings>
 
 export function CoinTodayRanking({ data, loading, error, refresh }: Props) {
-  const beforeRewards = (data?.todayDate ?? coinPlaytimeDayKey(Date.now())) < COIN_PLAYTIME_REWARD_START_DAY
   return <aside className="min-w-0 rounded-2xl border border-base-content/10 bg-base-100 p-4 shadow-sm" aria-label="今日游戏时间前十名">
     <div className="mb-1 flex items-center justify-between gap-2">
       <h2 className="text-base font-bold">今日游玩榜</h2>
@@ -85,7 +87,7 @@ export function CoinTodayRanking({ data, loading, error, refresh }: Props) {
     <ol className="space-y-4">
       {data?.todayEntries.slice(0, 10).map(row => <li key={row.playerNumber} className="flex items-center gap-2.5">
         {row.rank === 1 ? <span className="grid h-7 w-7 shrink-0 place-items-center text-xl" role="img" aria-label="第一名皇冠">👑</span> : <RankNumber rank={row.rank} />}
-        <div className="min-w-0 flex-1">
+        <PlayerAvatar playerNumber={row.playerNumber} /><div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium" title={row.displayName}>{row.displayName}</p>
           <p className="mt-0.5 text-[11px] tabular-nums text-base-content/50">{duration(row.playtimeMs)}</p>
           {row.rank === 1 && <p className="mt-1 text-xs font-bold text-amber-600">奖励 1000 游戏币</p>}
@@ -95,8 +97,7 @@ export function CoinTodayRanking({ data, loading, error, refresh }: Props) {
     {!data && !error && <p className="py-5 text-center text-xs text-base-content/55" role="status">正在读取排行…</p>}
     {data && !data.todayEntries.length && <p className="py-5 text-center text-xs text-base-content/55">今天还没有游玩记录</p>}
     {error && <p className="mt-3 text-xs text-error" role="status">{error}{data ? '，当前显示上次结果。' : ''}</p>}
-    <p className="mt-5 border-t border-base-content/10 pt-3 text-[11px] leading-5 text-base-content/55">{beforeRewards && <>12月4日开始计奖，今天不计奖<br /></>}每小时更新，可手动刷新同步<br />每日冠军次日 05:30 发放奖励<br />未在线下次打开补传；已结算日不重排</p>
-    {data?.previousChampion && <p className="mt-2 text-[11px] leading-5 text-base-content/55">👑 {data.previousChampion.dayKey.slice(5)} 冠军：{data.previousChampion.displayName}<br />{data.previousChampion.paid ? '1000 游戏币已到账' : '1000 游戏币待到账'}</p>}
+    {data?.previousChampion && <p className="mt-2 text-[11px] leading-5 text-base-content/55">👑 {data.previousChampion.dayKey.slice(5)} 冠军：<PlayerAvatar playerNumber={data.previousChampion.playerNumber} size="1.5rem" /> {data.previousChampion.displayName}<br />{data.previousChampion.paid ? '1000 游戏币已到账' : '1000 游戏币待到账'}</p>}
   </aside>
 }
 
@@ -133,7 +134,7 @@ export function CoinTotalRankingDialog({ open, onClose, data, loading, error, re
   return <dialog ref={dialog} onClose={onClose} onClick={event => { if (event.target === event.currentTarget) onClose() }} className="m-auto max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-2xl overflow-hidden rounded-2xl border border-base-content/15 bg-base-100 p-0 text-base-content shadow-2xl backdrop:bg-black/55" aria-labelledby="coin-time-ranking-title">
     <div className="flex max-h-[85dvh] flex-col">
       <header className="flex shrink-0 items-start justify-between gap-3 border-b border-base-content/10 p-5">
-        <div className="min-w-0"><h2 id="coin-time-ranking-title" className="text-xl font-black">累计游玩时间榜</h2><p className="mt-1 text-xs text-base-content/55">前 100 名 · 赚游戏币游戏独立累计</p><p className="mt-2 break-words text-xs leading-5 text-amber-600">👑 每日游戏冠军奖币1000游戏币（{data?.todayEntries[0]?.displayName ?? (data ? '暂无' : '读取中')}）</p><p className="mt-1 text-[11px] leading-5 text-base-content/55">{beforeRewards ? '12月4日开始计奖，今天不计奖' : '奖励自动发到会员游戏币余额'}</p></div>
+        <div className="min-w-0"><h2 id="coin-time-ranking-title" className="text-xl font-black">累计游玩时间榜</h2><p className="mt-1 text-xs text-base-content/55">前 100 名 · 赚游戏币游戏独立累计</p><p className="mt-2 break-words text-xs leading-5 text-amber-600">👑 每日游戏冠军奖币1000游戏币（{data?.todayEntries[0] && <PlayerAvatar playerNumber={data.todayEntries[0].playerNumber} size="1.5rem" />} {data?.todayEntries[0]?.displayName ?? (data ? '暂无' : '读取中')}）</p><p className="mt-1 text-[11px] leading-5 text-base-content/55">{beforeRewards ? '12月4日开始计奖，今天不计奖' : '奖励自动发到会员游戏币余额'}</p></div>
         <button type="button" onClick={onClose} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-base-200 text-lg hover:bg-base-300" aria-label="关闭排行榜">×</button>
       </header>
       <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-3 text-xs text-base-content/55">
@@ -144,7 +145,7 @@ export function CoinTotalRankingDialog({ open, onClose, data, loading, error, re
         <div className="mb-4 lg:hidden"><CoinTodayRanking {...{ data, loading, error, refresh }} /></div>
         <table className="w-full table-fixed text-left text-sm">
           <thead className="sticky top-0 bg-base-100 text-xs text-base-content/50"><tr><th className="w-12 py-3 font-normal">名次</th><th className="py-3 font-normal">玩家</th><th className="w-28 py-3 text-right font-normal sm:w-36">累计游戏时间</th></tr></thead>
-          <tbody>{data?.entries.slice(0, 100).map(row => <tr key={row.playerNumber} className="border-t border-base-content/10"><td className="py-3"><RankNumber rank={row.rank} /></td><td className="min-w-0 py-3 pr-2"><p className="truncate font-medium" title={row.displayName}>{row.displayName}</p><p className="mt-0.5 text-[11px] text-base-content/45">玩家 {String(row.playerNumber).padStart(5, '0')}</p></td><td className="py-3 text-right text-xs font-semibold tabular-nums sm:text-sm">{duration(row.playtimeMs)}</td></tr>)}</tbody>
+          <tbody>{data?.entries.slice(0, 100).map(row => <tr key={row.playerNumber} className="border-t border-base-content/10"><td className="py-3"><RankNumber rank={row.rank} /></td><td className="min-w-0 py-3 pr-2"><div className="flex min-w-0 items-center gap-1"><PlayerAvatar playerNumber={row.playerNumber} /><p className="truncate font-medium" title={row.displayName}>{row.displayName}</p></div><p className="mt-0.5 text-[11px] text-base-content/45">玩家 {String(row.playerNumber).padStart(5, '0')}</p></td><td className="py-3 text-right text-xs font-semibold tabular-nums sm:text-sm">{duration(row.playtimeMs)}</td></tr>)}</tbody>
         </table>
         {!data && !error && <p role="status" className="py-10 text-center text-sm text-base-content/55">正在读取排行…</p>}
         {data && !data.entries.length && <p className="py-10 text-center text-sm text-base-content/55">还没有累计游玩记录</p>}

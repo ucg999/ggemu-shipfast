@@ -4,5 +4,5 @@ export function wantedRankingDay(now = Date.now()) {
 }
 
 export function wantedRankingCacheKey(periodKey: string, now = Date.now()) {
-  return `wanted-public-game-only-daily-v1-${periodKey}-${wantedRankingDay(now)}`
+  return `wanted-public-game-only-daily-v2-${periodKey}-${wantedRankingDay(now)}`
 }

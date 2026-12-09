@@ -1,0 +1,3 @@
+export const AVATAR_SIZE = 128
+export const AVATAR_UPLOAD_BYTES = AVATAR_SIZE * AVATAR_SIZE * 4
+export const AVATAR_FILE_LIMIT = 8 * 1024 * 1024

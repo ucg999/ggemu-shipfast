@@ -65,8 +65,8 @@ export function MemberEmailLogin({ locale, onDone, onLegacy }: {
         {busy ? (english ? 'Please wait…' : '请稍候…') : ticket ? (english ? 'Register and sign in' : '注册并登录') : (english ? 'Continue' : '继续')}
       </button>
     </form>
-    <button className="mt-2 min-h-10 text-sm text-black/65 hover:underline" type="button" disabled={busy} onClick={onLegacy}>
-      {english ? 'Old account without a linked email?' : '旧账号未绑定邮箱？用密码登录'}
+    <button className="mt-3 min-h-11 w-full rounded-full border border-black/20 text-sm font-medium hover:bg-black/5" type="button" disabled={busy} onClick={onLegacy}>
+      {english ? 'Sign in with username and password' : '旧账号登录（用户名和密码）'}
     </button>
   </>
 }

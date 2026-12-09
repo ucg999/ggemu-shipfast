@@ -149,6 +149,7 @@ async function setup(game: Game, server: ReturnType<typeof backend>, options: {
       return { ok: true, json: async () => result }
     },
   }
+  context.window.BrowserOnlyCoins={response:async()=>({ok:true,json:async()=>({member:options.signedIn===false?null:{...member,coinBalance:server.balance()}})})}
   vm.runInNewContext(fs.readFileSync(new URL(`../../public/${game.directory}/wallet.js`, import.meta.url), 'utf8'), context)
   await drain()
   return {
@@ -168,6 +169,9 @@ async function setup(game: Game, server: ReturnType<typeof backend>, options: {
 for (const game of games) {
   const check = (name: string, run: (t: TestContext) => Promise<void>) => test(`${game.directory}: ${name}`, run)
 
+  check('browser-only rejects empty browser funds despite a funded member account',async t=>{
+    const server=backend(t),page=await setup(game,server,{browser:0,source:'member'});await page.select(10);assert.equal(page.api.state().credit,0);assert.equal(server.balance(),5000);assert.equal(page.calls.length,0);assert.match(page.node('notice').textContent,/不足|浏览/)
+  })
   check('entry, bet changes and timer ticks never reserve browser or member coins', async t => {
     const server = backend(t), page = await setup(game, server)
     assert.equal(page.api.state().ready, true)

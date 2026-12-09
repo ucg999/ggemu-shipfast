@@ -40,24 +40,20 @@ async function flush(memberId: string) {
     for (const key of keys) {
       const raw = localStorage.getItem(key)
       if (!raw) continue
-      const data = JSON.parse(raw) as Journal
+      let data: Journal
+      try { data = JSON.parse(raw) as Journal } catch { continue }
       if (!playtimeUploadDue(data)) continue
       if (!data.sealed && Date.now() - data.updatedAt < 60_000) continue
       if (data.memberId !== memberId || getCurrentMemberSession()?.id !== memberId) break
-      if (memberId === 'local-owner-00001') {
-        const totalKey = 'ggemu-local-test-playtime'
-        const total = Number(localStorage.getItem(totalKey) || 0) + data.intervals.reduce((sum, r) => sum + r.end - r.start, 0)
-        localStorage.setItem(totalKey, String(total)); syncMemberPlaytime(memberId, total)
-      } else {
-        const response = await fetch('/api/member', {
-          method: 'POST', credentials: 'same-origin', keepalive: true,
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'game-playtime', ...data }),
-        })
-        if (!response.ok) break
-        const result = await response.json() as { playtimeMs: number }
-        syncMemberPlaytime(memberId, result.playtimeMs)
-      }
+      const response = await fetch('/api/member-playtime', {
+        method: 'POST', credentials: 'same-origin', keepalive: true, signal: AbortSignal.timeout(10_000),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ memberId, intervals: data.intervals }),
+      })
+      if (response.status === 400) continue
+      if (!response.ok) break
+      const result = await response.json() as { playtimeMs: number }
+      syncMemberPlaytime(memberId, result.playtimeMs)
       // A sealed journal is immutable until it is acknowledged.
       if (localStorage.getItem(key) === raw) localStorage.removeItem(key)
     }
@@ -71,16 +67,17 @@ export function MemberPlaytimeTracker() {
   useEffect(() => {
     const refresh = () => {
       if (document.hidden) return
-      void getMemberSession().then(({ member }) => {
-        if (member?.id === 'local-owner-00001') syncMemberPlaytime(member.id, Number(localStorage.getItem('ggemu-local-test-playtime') || 0))
-      }).catch(() => {})
+      void getMemberSession().catch(() => {})
     }
     refresh()
+    const reconnect = () => { const id = getCurrentMemberSession()?.id; if (id) void flush(id) }
+    window.addEventListener('online', reconnect)
     const manualRefresh = (event: Event) => { (event as CustomEvent).detail?.waits?.push(Promise.resolve().then(async () => { const id = getCurrentMemberSession()?.id; if (id) await flush(id); refresh() })) }
     window.addEventListener('ucg999-playtime-sync', manualRefresh)
     return () => {
       window.removeEventListener('ucg999-playtime-sync', manualRefresh)
-          }
+      window.removeEventListener('online', reconnect)
+    }
   }, [])
   const member = useMemberSession()
   const path = useRouterState({ select: state => state.location.pathname })
@@ -89,7 +86,6 @@ export function MemberPlaytimeTracker() {
   useEffect(() => {
     if (!member) return
     const memberId = member.id
-    if (memberId === 'local-owner-00001') syncMemberPlaytime(memberId, Number(localStorage.getItem('ggemu-local-test-playtime') || 0))
     void flush(memberId)
     if (!eligible) return
     const coinGameId = getCoinRouteGameId(path)
@@ -187,17 +183,17 @@ export function MemberPlaytimeTracker() {
         intervals = mergePlayIntervals([...intervals, { start: end - (now - last), end }])
 
       }
+      if (!active && previousActive) seal()
       previousActive = active; last = now
       if (now - lastSaved >= 15_000) { persist(); lastSaved = now }
       if (intervals.length >= 50 || intervals.length && memberServerTime() - intervals[0].start >= 280_000) seal(false)
-      if (now - lastFlush >= 60_000) { if (playtimeUploadDue({intervals})) seal(false); void flush(memberId); lastFlush = now }
+      if (now - lastFlush >= 10_000) { seal(false); void flush(memberId); lastFlush = now }
     }
     function externalGameFocused() { return document.activeElement instanceof HTMLIFrameElement }
     const hide = () => { tick(); seal(); previousActive = false }
-    const blur = () => { coinTime?.activity.reset(); previousActive = false; last = Date.now() }
-    const visibility = () => { if (document.hidden) { tick(); persist(); previousActive = false } else { last = Date.now() } }
+    const blur = () => { coinTime?.activity.reset(); previousActive = false; seal(); last = Date.now() }
+    const visibility = () => { if (document.hidden) hide(); else last = Date.now() }
     const manual = (event: Event) => { tick(); seal(false); lastFlush = Date.now(); (event as CustomEvent).detail?.waits?.push(flush(memberId)) }
-    const reconnect = () => void flush(memberId)
     attach(document)
     const timer = window.setInterval(tick, 2000)
     const storageSync = (event: StorageEvent) => { if (event.key === 'ucg999-playtime-sync-request') manual(new CustomEvent('ucg999-playtime-sync')) }
@@ -205,14 +201,13 @@ export function MemberPlaytimeTracker() {
     window.addEventListener('ucg999-playtime-sync', manual)
     window.addEventListener('pagehide', hide)
     window.addEventListener('blur', blur)
-    window.addEventListener('online', reconnect)
     document.addEventListener('visibilitychange', visibility)
     return () => {
       tick(); seal(); clearInterval(timer)
       disposed = true; coinTime?.stop()
       window.removeEventListener('storage', storageSync)
       window.removeEventListener('ucg999-playtime-sync', manual)
-      window.removeEventListener('pagehide', hide); window.removeEventListener('online', reconnect)
+      window.removeEventListener('pagehide', hide)
       window.removeEventListener('blur', blur)
       document.removeEventListener('visibilitychange', visibility)
       documents.forEach(doc => inputEvents.forEach(name => doc.removeEventListener(name, interact, true)))

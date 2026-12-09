@@ -11,6 +11,7 @@ import {
   deleteSession,
   findMemberByUsername,
   getMemberFromRequest,
+  readMemberFromRequest,
   hashPassword,
   jsonError,
   memberDb,
@@ -63,7 +64,8 @@ export const Route = createFileRoute('/api/member')({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const member = await getMemberFromRequest(request)
+        const headers = new Headers({ 'Cache-Control': 'private, no-store' })
+        const member = await readMemberFromRequest(request, headers)
         let details: Awaited<ReturnType<typeof getMemberAccountStatus>> | undefined
         if (member && member.id !== 'local-owner-00001') {
           try {
@@ -83,7 +85,7 @@ export const Route = createFileRoute('/api/member')({
           serverNow: Date.now(),
           nextTransferAt,
           remainingToday: transferAvailable && nextTransferAt <= Date.now() ? MAX_BROWSER_COIN_TRANSFER : 0,
-        }, { headers: { 'Cache-Control': 'private, no-store' } })
+        }, { headers })
       },
       POST: async ({ request }) => {
         try {
@@ -254,7 +256,16 @@ export const Route = createFileRoute('/api/member')({
             await memberDb().prepare('UPDATE members SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?').bind(row.id).run()
           }
           const session = await createSession(row.id, request)
-          return Response.json({ member: { ...toMemberView(row), ...await getMemberAccountDetails(row.id) }, serverNow: Date.now() }, { headers: { 'Set-Cookie': session.cookie } })
+          let suggestEmailBinding = false
+          try {
+            const db = memberDb()
+            await ensureRegistrationEmailSchema(db)
+            const linked = await db.prepare("SELECT 1 AS linked FROM member_recovery_emails WHERE member_id=? AND TRIM(email)<>''").bind(row.id).first()
+            suggestEmailBinding = !linked
+          } catch {
+            // Password sign-in remains available if email storage is unavailable.
+          }
+          return Response.json({ member: { ...toMemberView(row), ...await getMemberAccountDetails(row.id) }, suggestEmailBinding, serverNow: Date.now() }, { headers: { 'Set-Cookie': session.cookie } })
         } catch (error) {
           if (error instanceof Response) return error
           return jsonError(error instanceof Error ? error.message : '玩家服务暂时不可用', 500)

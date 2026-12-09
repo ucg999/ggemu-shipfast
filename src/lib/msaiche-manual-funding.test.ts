@@ -137,6 +137,9 @@ async function setup(t: TestContext, server: ReturnType<typeof backend>, options
   // Accelerate native polling/payout waits, never the actual wallet logic.
   const realTimeout = win.setTimeout.bind(win)
   win.setTimeout = (fn: Function, ms: number) => realTimeout(fn, Math.min(ms, 1))
+  ;(win as any).UcgMemberAccess={check:async()=>options.signedIn===false?null:{...member,coinBalance:server.balance()}}
+  win.eval(fs.readFileSync(new URL('../../public/shared/browser-only-coins.js',import.meta.url),'utf8'))
+  win.document.dispatchEvent(new win.Event('DOMContentLoaded'))
   win.eval(localSource)
   win.eval(walletSource)
   await drain()
@@ -163,7 +166,7 @@ test('msaiche entry, native frames, coin-pool clicks and account events never de
   await page.click('coin-pool', 1); await page.click('coin-pool', 2)
   page.node('coin-pool').dispatchEvent(new page.win.MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2 }))
   for (let i = 0; i < 50; i++) await page.frame()
-  assert.equal(page.accountReads(), 1)
+  assert.equal(page.accountReads(), 0)
   await page.event('ucg-member-access-changed')
   assert.equal(page.node('funding-dialog').open, true)
   assert.equal(page.balance(), 5000); assert.equal(server.balance(), 5000)
@@ -277,7 +280,7 @@ test('msaiche losing all native credit never invokes another browser or member d
     for (let i = 0; i < 40; i++) await page.frame()
     await page.event('ucg-member-access-changed')
     assert.equal(page.native.msaicheCredit, 0); assert.equal(page.balance(), browser ? 90 : 0)
-    assert.equal(server.balance(), browser ? 100 : 90); assert.equal(page.calls.filter(call => call.action === 'deposit').length, browser ? 0 : 1)
+    assert.equal(server.balance(),100); assert.equal(page.calls.filter(call => call.action === 'deposit').length,0)
   }
 })
 

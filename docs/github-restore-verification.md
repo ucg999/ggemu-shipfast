@@ -10,3 +10,5 @@
 - 主目录 E:/game/ggemu-shipfast 的本地未发布改动保留。
 
 本记录是部署前检查，实际 GitHub/Cloudflare 构建结果需以构建日志和线上流量验证为准。
+
+实际结果：GitHub提交79fc142触发构建3fa7c0ce成功，Worker 14d8f911-ed73-45ec-827f-b5f8fb2ab73c以100%流量上线V1.3.22。17绑定、两Cron和13项天开眼静态资源SHA校验通过。首页仍429/Error1027（原额度限制），未完成首页视觉验收。完整证据E:/game/tmp/github-sync-final-verification.json。

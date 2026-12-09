@@ -16,13 +16,14 @@ dev-server.*.log
 build-*.log
 *-typecheck.log
 preview.*.log
-
-# Local work and credentials
-/tmp/
 /.dev.vars
-.env.*
-!.env.example
+
+# GitHub build restoration: keep local artifacts out of commits.
+/tmp/
 *.sqlite
 *.sqlite-*
+.env.*
+!.env.example
 
+# VPS runtime data
 /data/

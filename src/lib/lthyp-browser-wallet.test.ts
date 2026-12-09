@@ -79,3 +79,5 @@ test('large member selection uses available account balance without consuming a 
  const loss=await setup({browser:10});await loss.wallet.deposit();loss.native.credit=0;await loss.wallet.cashout();assert.equal(loss.settlements[0][2],-1);
  const forced=await setup({browser:5,record:{source:'browser',rankMember:'member-a',invested:10,tickets:[],pending:null,payout:null,refund:null}});assert.equal(forced.settlements.length,0);
  });
+
+test('browser-only refuses new member funding when browser coins are empty',async()=>{const t=await setup({browser:0,member:true});await assert.rejects(t.wallet.deposit(),/不足/);assert.equal(t.native.credit,0);assert.equal(t.member(),5);assert.equal(t.deposits(),0)});

@@ -24,6 +24,9 @@ function cloudflareWorkersClientShim(localPreview = false): Plugin {
     },
     load(id: string) {
       if (id === moduleId) {
+        if (localPreview && this.environment?.name === 'ssr') {
+          return "export { env } from '/scripts/local-preview-member-env.mjs'"
+        }
         return 'export const env = {}'
       }
     },
