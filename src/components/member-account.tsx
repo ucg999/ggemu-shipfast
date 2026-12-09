@@ -44,6 +44,8 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
   const [remainingToday, setRemainingToday] = useState(MAX_BROWSER_COIN_TRANSFER)
   const [nextTransferAt, setNextTransferAt] = useState(0)
   const copy = getMemberCopy(locale)
+  const panelTitle = member ? copy.account : mode === 'reset-password' ? copy.resetPassword : mode === 'register' ? copy.register : copy.login
+  const fieldClass = 'mt-1 h-11 w-full rounded-xl border border-black/20 px-3 outline-none focus:border-black'
   const showNicknameForm = Boolean(nicknameSetup || member?.needsNickname || member?.nicknameConflict)
 
   useEffect(() => {
@@ -90,8 +92,7 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
 
   useEffect(() => {
     const openLogin = () => {
-      setMode('login')
-      setError('')
+      selectAuthMode('login')
       setIsOpen(true)
     }
     const openEmailReset = () => {
@@ -133,6 +134,16 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
     setNicknameSetup(true)
     setIsOpen(true)
   }, [member?.id, member?.needsNickname, member?.nicknameConflict])
+
+  function selectAuthMode(next: typeof mode) {
+    setMode(next)
+    setShowResetFields(false)
+    setPassword('')
+    setRecoveryCode('')
+    setEmailCode('')
+    setError('')
+    setNotice('')
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -257,7 +268,7 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
       <button
         aria-label={member ? `${copy.member}: ${member.displayName}` : copy.login}
         className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-black/25 text-sm text-current transition hover:border-black lg:h-9 lg:w-auto lg:grid-flow-col lg:gap-1.5 lg:px-3"
-        onClick={() => { setSecurityOpen(false); setIsOpen(true) }}
+        onClick={() => { setSecurityOpen(false); if (!member) selectAuthMode('login'); setIsOpen(true) }}
         title={member ? member.displayName || copy.setNickname : copy.login}
         type="button"
       >
@@ -267,15 +278,15 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
 
       {isOpen ? (
         <div className="fixed inset-0 z-[180] grid place-items-center bg-black/55 p-4" onClick={() => { if (!member?.needsNickname) setIsOpen(false) }} role="presentation">
-          <section aria-modal="true" className="max-h-[calc(100vh-2rem)] w-full max-w-sm overflow-y-auto rounded-3xl bg-white p-6 text-black shadow-2xl" onClick={(event) => event.stopPropagation()} role="dialog">
+          <section aria-label={panelTitle} aria-modal="true" className="max-h-[calc(100vh-2rem)] w-full max-w-sm overflow-y-auto rounded-3xl bg-white p-6 text-black shadow-2xl" onClick={(event) => event.stopPropagation()} role="dialog">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-2xl font-semibold">{member ? copy.account : mode === 'login' ? copy.login : copy.register}</h2>
-                <p className="mt-1 text-sm text-black/55">{copy.description}</p>
+                <h2 className="text-2xl font-semibold">{panelTitle}</h2>
+                {member && <p className="mt-1 text-sm text-black/55">{copy.description}</p>}
               </div>
               {!member?.needsNickname ? <button aria-label={copy.close} className="grid h-8 w-8 place-items-center rounded-full hover:bg-black/5" onClick={() => setIsOpen(false)} type="button">✕</button> : null}
             </div>
-              <CoinEarningGuide locale={locale} />
+            {member && <CoinEarningGuide locale={locale} />}
 
             {member ? (
               <div className="mt-6">
@@ -353,34 +364,77 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
               </div>
             ) : (
               <>
-                <div className="mt-5 grid grid-cols-3 rounded-full bg-black/5 p-1">
-                  <button className={`h-9 rounded-full text-sm ${mode === 'login' ? 'bg-black text-white' : ''}`} onClick={() => { setMode('login'); setError('') }} type="button">{copy.login}</button>
-                  <button className={`h-9 rounded-full text-sm ${mode === 'register' ? 'bg-black text-white' : ''}`} onClick={() => { setMode('register'); setError('') }} type="button">{copy.register}</button>
-                  <button className={`h-9 rounded-full text-xs ${mode === 'reset-password' ? 'bg-black text-white' : ''}`} onClick={() => { setMode('reset-password'); setShowResetFields(false); setError(''); setNotice('') }} type="button">{copy.forgot}</button>
-                </div>
-                <form className="mt-5 space-y-3" onSubmit={event => { if (mode === 'reset-password' && !showResetFields) { event.preventDefault(); return }; void handleSubmit(event) }}>
-                  <label className="block text-sm font-medium">{copy.username}<input autoComplete="username" className="mt-1 h-11 w-full rounded-xl border border-black/20 px-3 outline-none focus:border-black" maxLength={20} minLength={mode === 'register' ? 6 : 1} onChange={(event) => setUsername(event.target.value)} pattern={mode === 'register' ? '[A-Za-z0-9_]{6,20}' : undefined} required value={username} /></label>
-                  {mode === 'reset-password' && !showResetFields ? <div className="space-y-2">
-                    <button type="button" className="h-11 w-full rounded-full bg-amber-400 font-semibold text-black disabled:opacity-50" disabled={busy || !username.trim()} onClick={() => void handleRecoveryEmail('email-reset-send')}>发送重置邮件</button>
-                    <button type="button" className="block w-full py-1 text-sm underline" onClick={() => setShowResetFields(true)}>我已有重置码或恢复码</button>
-                  </div> : null}
-                  {mode === 'register' ? <div className="space-y-2">
-                    <label className="block text-sm">找回邮箱<input required type="email" autoComplete="email" maxLength={254} className="mt-1 h-11 w-full rounded-xl border border-black/20 px-3" value={recoveryEmail} onChange={event => setRecoveryEmail(event.target.value)} /></label>
+                <form className="mt-5 space-y-3" onSubmit={event => {
+                  if (mode === 'reset-password' && !showResetFields) {
+                    event.preventDefault()
+                    void handleRecoveryEmail('email-reset-send')
+                    return
+                  }
+                  void handleSubmit(event)
+                }}>
+                  <label className="block text-sm font-medium">
+                    {copy.username}
+                    <input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false}
+                      className={fieldClass} required maxLength={20} minLength={mode === 'register' ? 6 : 1}
+                      pattern={mode === 'register' ? '[A-Za-z0-9_]{6,20}' : undefined}
+                      placeholder={mode === 'register' ? copy.usernameHint : undefined}
+                      value={username} onChange={event => setUsername(event.target.value)} />
+                  </label>
+                  {mode === 'reset-password' && showResetFields && <label className="block text-sm font-medium">
+                    {copy.recoveryCode}
+                    <input name="recoveryCode" className={fieldClass} required value={recoveryCode} onChange={event => setRecoveryCode(event.target.value)} />
+                  </label>}
+                  {(mode !== 'reset-password' || showResetFields) && <div>
+                    <label className="block text-sm font-medium">
+                      {mode === 'reset-password' ? copy.newPassword : copy.password}
+                      <PasswordInput name="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                        className={fieldClass + ' pr-10'} minLength={8} maxLength={mode === 'login' ? 72 : 12}
+                        placeholder={mode === 'register' ? copy.passwordHint : undefined} required value={password} onChange={setPassword} />
+                    </label>
+                  </div>}
+                  {mode === 'register' && <>
+                    <label className="block text-sm font-medium">
+                      {copy.invitationCode}
+                      <input name="invitationCode" autoComplete="off" className={fieldClass} maxLength={15}
+                        placeholder="UCG-XXXXX-XXXXX" required value={invitationCode}
+                        onChange={event => setInvitationCode(event.target.value.toUpperCase())} />
+                      <span className="mt-1 block text-xs font-normal text-black/60">{copy.invitationHint}</span>
+                    </label>
+                    <label className="block text-sm font-medium">
+                      {copy.email}
+                      <input name="email" type="email" autoComplete="email" className={fieldClass} maxLength={254} required
+                        value={recoveryEmail} onChange={event => setRecoveryEmail(event.target.value)} />
+                    </label>
                     <div className="flex items-end gap-2">
-                      <label className="min-w-0 flex-1 text-sm">邮箱验证码<input required autoComplete="one-time-code" minLength={6} inputMode="numeric" pattern="[0-9]{6}" maxLength={6} className="mt-1 h-11 w-full rounded-xl border border-black/20 px-3" value={emailCode} onChange={event => setEmailCode(event.target.value.replace(/\D/g, '').slice(0, 6))} /></label>
-                      <button type="button" className="h-11 shrink-0 rounded-xl border border-black/20 px-3 text-sm disabled:opacity-40" disabled={busy || !/^[A-Za-z0-9_]{6,20}$/.test(username.trim()) || !recoveryEmail} onClick={() => void handleRecoveryEmail('registration-email-send')}>发送验证码</button>
+                      <label className="min-w-0 flex-1 text-sm font-medium">
+                        {copy.emailCode}
+                        <input name="emailCode" autoComplete="one-time-code" className={fieldClass} inputMode="numeric"
+                          pattern="[0-9]{6}" maxLength={6} required value={emailCode}
+                          onChange={event => setEmailCode(event.target.value.replace(/\D/g, '').slice(0, 6))} />
+                      </label>
+                      <button type="button" className="h-11 shrink-0 rounded-xl border border-black/20 px-3 text-sm disabled:opacity-40"
+                        disabled={busy || !/^[A-Za-z0-9_]{6,20}$/.test(username.trim()) || !recoveryEmail}
+                        onClick={() => void handleRecoveryEmail('registration-email-send')}>{copy.sendCode}</button>
                     </div>
-                  </div> : null}
-                  {mode === 'register' ? <p className="-mt-1 text-xs text-black/50">{copy.usernameHint}</p> : null}
-                  {mode !== 'reset-password' || showResetFields ? <label className="block text-sm font-medium">{mode === 'reset-password' ? copy.newPassword : copy.password}<PasswordInput autoComplete={mode === 'register' || mode === 'reset-password' ? 'new-password' : 'current-password'} className="mt-1 h-11 w-full rounded-xl border border-black/20 px-3 pr-10 outline-none focus:border-black" maxLength={mode === 'login' ? 72 : 12} minLength={8} onChange={setPassword} required value={password} /></label> : null}
-                  {mode === 'reset-password' && showResetFields ? <label className="block text-sm font-medium">{copy.recoveryCode}<input className="mt-1 h-11 w-full rounded-xl border border-black/20 px-3 uppercase outline-none focus:border-black" onChange={event => setRecoveryCode(event.target.value)} required value={recoveryCode} /></label> : null}
-                  {mode === 'register' ? <label className="block text-sm font-medium">{copy.invitationCode}<input autoComplete="off" className="mt-1 h-11 w-full rounded-xl border border-black/20 px-3 font-mono uppercase tracking-wider outline-none focus:border-black" maxLength={15} onChange={event => setInvitationCode(event.target.value.toUpperCase())} placeholder="UCG-XXXXX-XXXXX" required value={invitationCode} /></label> : null}
-                  {mode === 'register' ? <p className="text-xs text-black/60">{copy.invitationHint}</p> : null}
-                  {error ? <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
-                  {notice ? <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm">{notice}</p> : null}
-                  {mode !== 'reset-password' || showResetFields ? <button className="h-11 w-full rounded-full bg-amber-400 font-semibold text-black hover:bg-amber-300 disabled:opacity-50" disabled={busy} type="submit">{busy ? copy.wait : mode === 'login' ? copy.login : mode === 'register' ? copy.create : copy.resetPassword}</button> : null}
-                  {issuedRecoveryCode ? <RecoveryCodeNotice code={issuedRecoveryCode} copy={copy} onDone={() => { setIssuedRecoveryCode(''); setIsOpen(false) }} /> : null}
+                  </>}
+                  {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+                  {notice && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm">{notice}</p>}
+                  <button className="h-11 w-full rounded-full bg-amber-400 font-semibold text-black hover:bg-amber-300 disabled:opacity-50"
+                    disabled={busy} type="submit">{busy ? copy.wait : mode === 'reset-password' && !showResetFields ? copy.resetEmail : panelTitle}</button>
+                  {issuedRecoveryCode && <RecoveryCodeNotice code={issuedRecoveryCode} copy={copy} onDone={() => { setIssuedRecoveryCode(''); setIsOpen(false) }} />}
                 </form>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 text-sm">
+                  {mode !== 'login' && <button className="min-h-10 text-black/65 hover:underline" disabled={busy} type="button"
+                    onClick={() => selectAuthMode('login')}>{copy.backToLogin}</button>}
+                  {mode === 'login' && <>
+                    <button className="min-h-10 font-medium hover:underline" disabled={busy} type="button"
+                      onClick={() => selectAuthMode('register')}>{copy.create}</button>
+                    <button className="min-h-10 text-black/65 hover:underline" disabled={busy} type="button"
+                      onClick={() => selectAuthMode('reset-password')}>{copy.forgot}</button>
+                  </>}
+                  {mode === 'reset-password' && !showResetFields && <button className="min-h-10 text-black/65 hover:underline" disabled={busy}
+                    type="button" onClick={() => { setShowResetFields(true); setError(''); setNotice('') }}>{copy.haveCode}</button>}
+                </div>
               </>
             )}
           </section>
@@ -544,10 +598,12 @@ function PasswordInput({ className, onChange, ...props }: {
 
 function getMemberCopy(locale: Locale) {
   if (locale === 'en') return {
-    account: 'Member account', availableTomorrow: 'Saved successfully. These coins will become available tomorrow (Beijing time).', browserCoins: 'Browser coins', browserInsufficient: 'Not enough browser coins', changeNickname: 'Change nickname', changePassword: 'Change password', close: 'Close', create: 'Create account', currentPassword: 'Current password', dailyLimit: 'Please wait 12 hours between transfers. Each transfer is limited to {count} coins', nextTransfer: 'Next transfer (Beijing time)', description: 'Player accounts are only used to save coins and access some special games. Most games can be played without registering.', failed: 'Something went wrong', forgot: 'Forgot', invalidAmount: 'Enter a valid coin amount', invitationCode: 'Invitation code', invitationHint: 'Invitation codes are issued manually. Contact the site owner to get one.', login: 'Sign in', loginAccount: 'Login username', logout: 'Sign out', member: 'Member', memberCoins: 'Member coins', newPassword: 'New password (8–12 characters)', newRecoveryCode: 'New recovery code', nickname: 'Display nickname', nicknameHint: 'Chinese, English letters and numbers only; up to 12 characters total and no more than 6 Chinese characters. It can be changed once every 30 days.', nicknameRequired: 'Nickname required', password: 'Password', recoveryCode: 'Recovery code', recoveryWarning: 'Save this code now. It is shown only once and can be used to reset your password.', register: 'Register', remainingToday: 'Once every 12 hours, up to {limit} coins per transfer · available tomorrow', resetPassword: 'Reset password', saveNickname: 'Save', security: 'Account security', separateHint: 'A leaderboard nickname will be generated automatically and can be changed later. Your browser coins stay on this device.', setNickname: 'Set your nickname', signedInAs: 'Signed in as', transfer: 'Save', transferAmount: 'Coin amount', username: 'Username', usernameHint: 'Use 6–20 letters, numbers, or underscores. This is your login name.', wait: 'Please wait…',
+    email: 'Email', emailCode: 'Email code', sendCode: 'Send code', passwordHint: '8–12 characters', backToLogin: 'Back to sign in', resetEmail: 'Send reset email', haveCode: 'Use a recovery code',
+    account: 'Member account', availableTomorrow: 'Saved successfully. These coins will become available tomorrow (Beijing time).', browserCoins: 'Browser coins', browserInsufficient: 'Not enough browser coins', changeNickname: 'Change nickname', changePassword: 'Change password', close: 'Close', create: 'Create account', currentPassword: 'Current password', dailyLimit: 'Please wait 12 hours between transfers. Each transfer is limited to {count} coins', nextTransfer: 'Next transfer (Beijing time)', description: 'Player accounts are only used to save coins and access some special games. Most games can be played without registering.', failed: 'Something went wrong', forgot: 'Forgot password?', invalidAmount: 'Enter a valid coin amount', invitationCode: 'Invitation code', invitationHint: 'Invitation codes are issued manually. Contact the site owner to get one.', login: 'Sign in', loginAccount: 'Login username', logout: 'Sign out', member: 'Member', memberCoins: 'Member coins', newPassword: 'New password (8–12 characters)', newRecoveryCode: 'New recovery code', nickname: 'Display nickname', nicknameHint: 'Chinese, English letters and numbers only; up to 12 characters total and no more than 6 Chinese characters. It can be changed once every 30 days.', nicknameRequired: 'Nickname required', password: 'Password', recoveryCode: 'Recovery code', recoveryWarning: 'Save this code now. It is shown only once and can be used to reset your password.', register: 'Register', remainingToday: 'Once every 12 hours, up to {limit} coins per transfer · available tomorrow', resetPassword: 'Reset password', saveNickname: 'Save', security: 'Account security', separateHint: 'A leaderboard nickname will be generated automatically and can be changed later. Your browser coins stay on this device.', setNickname: 'Set your nickname', signedInAs: 'Signed in as', transfer: 'Save', transferAmount: 'Coin amount', username: 'Username', usernameHint: '6–20 letters, numbers or underscores', wait: 'Please wait…',
   }
   return {
-    account: '玩家账号', availableTomorrow: '已存入待到账，按北京时间次日统一更新为可用玩家游戏币。', browserCoins: '浏览器游戏币', browserInsufficient: '浏览器游戏币不足', changeNickname: '修改昵称', changePassword: '修改密码', close: '关闭', create: '创建玩家账号', currentPassword: '当前密码', dailyLimit: '每12小时可转入一次，每次最多 {count} 个游戏币', nextTransfer: '下次可转入（北京时间）', description: '玩家账号只存放游戏币和玩一些特殊游戏，不用注册也可以玩大部分游戏。', failed: '操作失败，请稍后重试', forgot: '忘记密码', invalidAmount: '请输入正确的游戏币数量', invitationCode: '邀请码', invitationHint: '邀请码由站长人工发放，请联系站长获取后填写。', login: '登录', loginAccount: '登录账号', logout: '退出登录', member: '玩家', memberCoins: '玩家游戏币', newPassword: '新密码（8–12位）', newRecoveryCode: '生成恢复码', nickname: '展示昵称', nicknameHint: '只能使用中文、英文字母和数字；总长1–12个字符，其中中文最多6个字；修改后需等待30天才能再次修改。', nicknameRequired: '请先设置昵称', password: '密码', recoveryCode: '恢复码或一次性重置码', recoveryWarning: '请立即保存恢复码。它只显示一次，可用于自助重置密码。', register: '注册', remainingToday: '每12小时可转入一次，每次最多 {limit} 币 · 次日到账', resetPassword: '重置密码', saveNickname: '保存', security: '账号安全', separateHint: '系统会自动生成排行榜昵称，注册后可自行修改；浏览器游戏币仍保留在当前设备。', setNickname: '设置昵称', signedInAs: '当前玩家', transfer: '转入玩家账号', transferAmount: '转入数量', username: '用户名', usernameHint: '只允许字母、数字和下划线，长度为6–20位；这是以后登录使用的账号。', wait: '请稍候…',
+    email: '找回邮箱', emailCode: '邮箱验证码', sendCode: '发送验证码', passwordHint: '8–12 位', backToLogin: '返回登录', resetEmail: '发送重置邮件', haveCode: '使用恢复码或重置码',
+    account: '玩家账号', availableTomorrow: '已存入待到账，按北京时间次日统一更新为可用玩家游戏币。', browserCoins: '浏览器游戏币', browserInsufficient: '浏览器游戏币不足', changeNickname: '修改昵称', changePassword: '修改密码', close: '关闭', create: '创建玩家账号', currentPassword: '当前密码', dailyLimit: '每12小时可转入一次，每次最多 {count} 个游戏币', nextTransfer: '下次可转入（北京时间）', description: '玩家账号只存放游戏币和玩一些特殊游戏，不用注册也可以玩大部分游戏。', failed: '操作失败，请稍后重试', forgot: '忘记密码', invalidAmount: '请输入正确的游戏币数量', invitationCode: '邀请码', invitationHint: '邀请码可向站长索取。', login: '登录', loginAccount: '登录账号', logout: '退出登录', member: '玩家', memberCoins: '玩家游戏币', newPassword: '新密码（8–12位）', newRecoveryCode: '生成恢复码', nickname: '展示昵称', nicknameHint: '只能使用中文、英文字母和数字；总长1–12个字符，其中中文最多6个字；修改后需等待30天才能再次修改。', nicknameRequired: '请先设置昵称', password: '密码', recoveryCode: '恢复码或一次性重置码', recoveryWarning: '请立即保存恢复码。它只显示一次，可用于自助重置密码。', register: '注册', remainingToday: '每12小时可转入一次，每次最多 {limit} 币 · 次日到账', resetPassword: '重置密码', saveNickname: '保存', security: '账号安全', separateHint: '系统会自动生成排行榜昵称，注册后可自行修改；浏览器游戏币仍保留在当前设备。', setNickname: '设置昵称', signedInAs: '当前玩家', transfer: '转入玩家账号', transferAmount: '转入数量', username: '用户名', usernameHint: '6–20 位字母、数字或下划线', wait: '请稍候…',
   }
 }
 
