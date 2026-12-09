@@ -126,27 +126,10 @@ export async function submitMemberCredentials(action: 'login' | 'register' | 're
   })
   const data = await response.json() as { error?: string; member?: MemberSession; recoveryCode?: string; needsNickname?: boolean; serverNow?: number }
   if (!response.ok || !data.member) throw new Error(data.error || '操作失败')
-  return acceptLogin(data.member,data)
-}
-
-function acceptLogin(member: MemberSession, data: {serverNow?: number; recoveryCode?: string; needsNickname?: boolean}) {
   if (Number.isFinite(data.serverNow)) serverClockOffsetMs = data.serverNow! - Date.now()
-  publishMember(member)
+  publishMember(data.member)
   try { localStorage.setItem('ucg-member-access-revision', JSON.stringify({ loggedIn: true, at: Date.now() })) } catch { /* Login does not depend on browser storage. */ }
-  return { member, recoveryCode: data.recoveryCode, needsNickname: data.needsNickname ?? false }
-}
-
-export async function submitEmailLogin(email: string, emailCode: string, invitationCode: string) {
-  const response = await fetch('/api/member', {
-    method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'email-code-login', email, emailCode, invitationCode }),
-  })
-  const data = await response.json()
-  if (!response.ok) throw Error(data.error || '登录失败，请重试')
-  if (data.needsInvitation && typeof data.exchangeTicket === 'string') return { ticket: data.exchangeTicket as string }
-  if (!data.member) throw Error('登录未完成，请重试')
-  acceptLogin(data.member,data)
-  return { member: data.member as MemberSession }
+  return { member: data.member, recoveryCode: data.recoveryCode, needsNickname: data.needsNickname ?? false }
 }
 
 export async function updateMemberNickname(nickname: string) {

@@ -156,11 +156,11 @@ export async function verifyRecoveryCode(member: MemberRow, code: string) {
   return timingSafeEqual(hash, member.recovery_hash)
 }
 
-export async function createSession(memberId: string, request: Request, db = memberDb()) {
+export async function createSession(memberId: string, request: Request) {
   const rawToken = randomHex(32)
   const tokenHash = await sha256(rawToken)
   const expiresAt = new Date(Date.now() + SESSION_MAX_AGE * 1000).toISOString().replace('T', ' ').replace('Z', '')
-  await db.prepare('INSERT INTO member_sessions (id, member_id, expires_at) VALUES (?, ?, ?)').bind(tokenHash, memberId, expiresAt).run()
+  await memberDb().prepare('INSERT INTO member_sessions (id, member_id, expires_at) VALUES (?, ?, ?)').bind(tokenHash, memberId, expiresAt).run()
   const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : ''
   return {
     cookie: `${secure ? '__Host-ucg999_member' : 'ucg999_member'}=${rawToken}; HttpOnly${secure}; SameSite=Lax; Path=/; Max-Age=${SESSION_MAX_AGE}`,

@@ -63,7 +63,6 @@ const HOME_LATEST_GAME_LIMIT = 12
 const HOME_VIDEO_POOL_LIMIT = 64
 
 type HomeSearch = {
-  login?: 1
   category?: string
   platform?: string
   sort?: GameSearchSort
@@ -73,7 +72,6 @@ type HomeSearch = {
 
 function validateHomeSearch(search: Record<string, unknown>): HomeSearch {
   return {
-    ...(String(search.login) === '1' ? { login: 1 as const } : {}),
     category: normalizeFilterValue(search.category),
     platform: normalizeFilterValue(search.platform),
     sort: normalizeHomeSort(search.sort),
