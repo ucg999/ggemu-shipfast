@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { Locale } from '#/lib/ggemu'
-import { COIN_BALANCE_EVENT, readCoinBalance, spendBrowserCoinBalance } from '#/lib/coin-wallet'
+import { COIN_BALANCE_EVENT, readCoinBalance, spendBrowserCoinBalance, withBrowserCoinLock } from '#/lib/coin-wallet'
 import { INVITATION_EXCHANGE_PRICE } from '#/lib/member-invitation-exchange'
 import { INVITATION_RECEIPT_KEY, payInvitationReceipt, readInvitationReceipt, saveInvitationReceipt } from '#/lib/member-invitation-payment'
 import type { InvitationReceipt } from '#/lib/member-invitation-payment'
@@ -16,10 +16,10 @@ function subscribeBalance(callback: () => void) {
   }
 }
 
-async function requestExchange(action: 'reserve-invitation' | 'activate-invitation', requestId: string) {
+async function requestExchange(action: 'reserve-invitation' | 'activate-invitation', requestId: string, email: string, ticket: string) {
   const response = await fetch('/api/member', {
     method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, requestId }),
+    body: JSON.stringify({ action, requestId, email, ticket }),
   })
   const data = await response.json() as ExchangeResponse
   if (!response.ok) {
@@ -32,7 +32,7 @@ async function requestExchange(action: 'reserve-invitation' | 'activate-invitati
   return data
 }
 
-export function InvitationCodeExchange({ locale, onCode }: { locale: Locale; onCode: (code: string) => void }) {
+export function InvitationCodeExchange({ locale, email, ticket, onCode }: { locale: Locale; email: string; ticket: string; onCode: (code: string) => void }) {
   const english = locale === 'en'
   const balance = useSyncExternalStore(subscribeBalance, readCoinBalance, () => 0)
   const [busy, setBusy] = useState(false)
@@ -68,15 +68,16 @@ export function InvitationCodeExchange({ locale, onCode }: { locale: Locale; onC
           saveInvitationReceipt(localStorage, receipt)
         }
         setPending(true)
-        const reserved = await requestExchange('reserve-invitation', receipt.requestId)
+        const reserved = await requestExchange('reserve-invitation', receipt.requestId, email, ticket)
         if (reserved.used) {
           localStorage.removeItem(INVITATION_RECEIPT_KEY)
           setPending(false)
           setCode('')
           throw new Error('上次兑换的邀请码已使用，可以再次兑换')
         }
-        receipt = payInvitationReceipt(localStorage, receipt, readCoinBalance, spendBrowserCoinBalance)
-        const activated = await requestExchange('activate-invitation', receipt.requestId)
+        const reservedReceipt = receipt
+        receipt = await withBrowserCoinLock(() => payInvitationReceipt(localStorage, reservedReceipt, readCoinBalance, spendBrowserCoinBalance))
+        const activated = await requestExchange('activate-invitation', receipt.requestId, email, ticket)
         if (!activated.active || activated.used) throw new Error('邀请码状态发生变化，请联系站长核对')
         saveInvitationReceipt(localStorage, { ...receipt, code: activated.code })
         return activated.code

@@ -1,3 +1,4 @@
+import { MemberEmailLogin } from './member-email-login'
 import { transferMemberCoinsToBrowser, MEMBER_WITHDRAWAL_KEY } from '#/lib/member-browser-transfer'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -21,16 +22,16 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
   const sessionMember = useMemberSession()
   const [registrationPreview, setRegistrationPreview] = useState(false)
   const member = registrationPreview ? null : sessionMember
+  const [legacyLogin, setLegacyLogin] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
   const [securityOpen, setSecurityOpen] = useState(false)
-  const [mode, setMode] = useState<'login' | 'register' | 'reset-password'>('login')
+  const [mode, setMode] = useState<'login' | 'reset-password'>('login')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [recoveryCode, setRecoveryCode] = useState('')
   const [showResetFields, setShowResetFields] = useState(false)
   const [recoveryEmail, setRecoveryEmail] = useState('')
   const [emailCode, setEmailCode] = useState('')
-  const [invitationCode, setInvitationCode] = useState('')
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [issuedRecoveryCode, setIssuedRecoveryCode] = useState('')
@@ -44,7 +45,7 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
   const [remainingToday, setRemainingToday] = useState(MAX_BROWSER_COIN_TRANSFER)
   const [nextTransferAt, setNextTransferAt] = useState(0)
   const copy = getMemberCopy(locale)
-  const panelTitle = member ? copy.account : mode === 'reset-password' ? copy.resetPassword : mode === 'register' ? copy.register : copy.login
+  const panelTitle = member ? copy.account : mode === 'reset-password' ? copy.resetPassword : !legacyLogin ? (locale === 'en' ? 'Sign in with email' : '邮箱登录') : copy.login
   const fieldClass = 'mt-1 h-11 w-full rounded-xl border border-black/20 px-3 outline-none focus:border-black'
   const showNicknameForm = Boolean(nicknameSetup || member?.needsNickname || member?.nicknameConflict)
 
@@ -52,7 +53,7 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
     if (['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
       && window.location.hash === '#register-preview') {
       setRegistrationPreview(true)
-      setMode('register')
+      setMode('login')
       setIsOpen(true)
     }
   }, [])
@@ -136,6 +137,7 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
   }, [member?.id, member?.needsNickname, member?.nicknameConflict])
 
   function selectAuthMode(next: typeof mode) {
+    setLegacyLogin(false)
     setMode(next)
     setShowResetFields(false)
     setPassword('')
@@ -150,12 +152,12 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
     setBusy(true)
     setError('')
     try {
-      const session = await submitMemberCredentials(mode, username, password, recoveryCode, invitationCode, recoveryEmail, emailCode)
+      const session = await submitMemberCredentials(mode, username, password, recoveryCode)
       const account = await getMemberSession()
       setRemainingToday(account.remainingToday)
       setNextTransferAt(account.nextTransferAt)
+      setRegistrationPreview(false)
       setPassword('')
-      setInvitationCode('')
       const needsNickname = session.needsNickname || Boolean(account.member?.nicknameConflict)
       setNicknameSetup(needsNickname)
       if (session.recoveryCode) setIssuedRecoveryCode(session.recoveryCode)
@@ -182,12 +184,12 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
     }
   }
 
-  async function handleRecoveryEmail(action: 'registration-email-send' | 'email-reset-send' | 'email-bind-send' | 'email-bind-confirm') {
+  async function handleRecoveryEmail(action: 'email-reset-send' | 'email-bind-send' | 'email-bind-confirm') {
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      const fields = action === 'registration-email-send' ? { username, email: recoveryEmail } : action === 'email-reset-send' ? { username } : { currentPassword, email: recoveryEmail, code: emailCode }
+      const fields = action === 'email-reset-send' ? { username } : { currentPassword, email: recoveryEmail, code: emailCode }
       const response = await fetch('/api/member', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
@@ -362,6 +364,9 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
                 {issuedRecoveryCode ? <RecoveryCodeNotice code={issuedRecoveryCode} copy={copy} onDone={() => setIssuedRecoveryCode('')} /> : null}
                 <button className="mt-4 h-11 w-full rounded-full border border-black/25 font-medium hover:bg-black/5" disabled={busy} onClick={handleLogout} type="button">{copy.logout}</button>
               </div>
+            ) : mode !== 'reset-password' && !legacyLogin ? (
+              <MemberEmailLogin locale={locale} onDone={() => { setRegistrationPreview(false); setIsOpen(false) }}
+                onLegacy={() => { selectAuthMode('login'); setLegacyLogin(true) }} />
             ) : (
               <>
                 <form className="mt-5 space-y-3" onSubmit={event => {
@@ -375,9 +380,7 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
                   <label className="block text-sm font-medium">
                     {copy.username}
                     <input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false}
-                      className={fieldClass} required maxLength={20} minLength={mode === 'register' ? 6 : 1}
-                      pattern={mode === 'register' ? '[A-Za-z0-9_]{6,20}' : undefined}
-                      placeholder={mode === 'register' ? copy.usernameHint : undefined}
+                      className={fieldClass} required maxLength={20}
                       value={username} onChange={event => setUsername(event.target.value)} />
                   </label>
                   {mode === 'reset-password' && showResetFields && <label className="block text-sm font-medium">
@@ -389,34 +392,9 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
                       {mode === 'reset-password' ? copy.newPassword : copy.password}
                       <PasswordInput name="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                         className={fieldClass + ' pr-10'} minLength={8} maxLength={mode === 'login' ? 72 : 12}
-                        placeholder={mode === 'register' ? copy.passwordHint : undefined} required value={password} onChange={setPassword} />
+                        required value={password} onChange={setPassword} />
                     </label>
                   </div>}
-                  {mode === 'register' && <>
-                    <label className="block text-sm font-medium">
-                      {copy.invitationCode}
-                      <input name="invitationCode" autoComplete="off" className={fieldClass} maxLength={15}
-                        placeholder="UCG-XXXXX-XXXXX" required value={invitationCode}
-                        onChange={event => setInvitationCode(event.target.value.toUpperCase())} />
-                      <span className="mt-1 block text-xs font-normal text-black/60">{copy.invitationHint}</span>
-                    </label>
-                    <label className="block text-sm font-medium">
-                      {copy.email}
-                      <input name="email" type="email" autoComplete="email" className={fieldClass} maxLength={254} required
-                        value={recoveryEmail} onChange={event => setRecoveryEmail(event.target.value)} />
-                    </label>
-                    <div className="flex items-end gap-2">
-                      <label className="min-w-0 flex-1 text-sm font-medium">
-                        {copy.emailCode}
-                        <input name="emailCode" autoComplete="one-time-code" className={fieldClass} inputMode="numeric"
-                          pattern="[0-9]{6}" maxLength={6} required value={emailCode}
-                          onChange={event => setEmailCode(event.target.value.replace(/\D/g, '').slice(0, 6))} />
-                      </label>
-                      <button type="button" className="h-11 shrink-0 rounded-xl border border-black/20 px-3 text-sm disabled:opacity-40"
-                        disabled={busy || !/^[A-Za-z0-9_]{6,20}$/.test(username.trim()) || !recoveryEmail}
-                        onClick={() => void handleRecoveryEmail('registration-email-send')}>{copy.sendCode}</button>
-                    </div>
-                  </>}
                   {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
                   {notice && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm">{notice}</p>}
                   <button className="h-11 w-full rounded-full bg-amber-400 font-semibold text-black hover:bg-amber-300 disabled:opacity-50"
@@ -428,7 +406,7 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
                     onClick={() => selectAuthMode('login')}>{copy.backToLogin}</button>}
                   {mode === 'login' && <>
                     <button className="min-h-10 font-medium hover:underline" disabled={busy} type="button"
-                      onClick={() => selectAuthMode('register')}>{copy.create}</button>
+                      onClick={() => selectAuthMode('login')}>{locale === 'en' ? 'Email sign-in' : '邮箱验证码登录'}</button>
                     <button className="min-h-10 text-black/65 hover:underline" disabled={busy} type="button"
                       onClick={() => selectAuthMode('reset-password')}>{copy.forgot}</button>
                   </>}
