@@ -44,3 +44,5 @@ test('WLCC guest coin enters locally without requesting a member coin receipt',a
  assert.equal(t.entries.get('game-adventure-coin-balance'),'2');assert.equal(t.pulses(),1);assert.equal(t.server.accepted.size,0);
  await t.tick(1000);assert.equal(t.pulses(),1);assert.equal(t.server.accepted.size,0);
 });
+
+test('browser-only never reserves member tickets on empty browser',async()=>{const t=setup(0,{memberBalance:1500});await t.start();await t.tick(10000);await t.window.requestRaidenCoin();assert.equal(t.server.balance,1500);assert.equal(t.pulses(),0);assert.equal(t.reserveCalls(),0)});

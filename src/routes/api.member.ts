@@ -1,5 +1,5 @@
 import { withdrawMemberCoins } from '#/lib/member-browser-withdrawal.server'
-import { ensureRegistrationEmailSchema, hashEmailVerificationCode, handleRecoveryEmail, normalizeRecoveryEmail } from '#/lib/member-recovery-email.server'
+import { authorizeInvitationReservation, boundMembers, lockEmailBindings, verifyEmailLogin, ensureRegistrationEmailSchema, hashEmailVerificationCode, handleRecoveryEmail, normalizeRecoveryEmail } from '#/lib/member-recovery-email.server'
 import { BROWSER_COIN_TRANSFER_INTERVAL_MS, MAX_BROWSER_COIN_TRANSFER, MAX_MEMBER_COIN_BALANCE } from '../lib/member-coin-limits.ts'
 import { createFileRoute } from '@tanstack/react-router'
 
@@ -11,6 +11,7 @@ import {
   deleteSession,
   findMemberByUsername,
   getMemberFromRequest,
+  readMemberFromRequest,
   hashPassword,
   jsonError,
   memberDb,
@@ -29,7 +30,7 @@ import { ensureInvitationRegistry, invitationRegistrationStatement } from '#/lib
 import { MEMBER_INVITATION_CODE_HASHES } from '#/lib/member-invitation-codes.server'
 import { recordMemberPlaytime } from '#/lib/member-playtime.server'
 import { getMemberIdentityFromRequest } from '#/lib/member-auth.server'
-import { activateInvitationExchange, findInvitationExchange, INVITATION_EXCHANGE_PRICE, isInvitationReserved } from '#/lib/member-invitation-exchange'
+import { reserveInvitationExchange, activateInvitationExchange, findInvitationExchange, INVITATION_EXCHANGE_PRICE, isInvitationReserved } from '#/lib/member-invitation-exchange'
 import { nicknameConflict, availableMemberNickname, isMemberUsernameTaken, memberNameWriteLock, memberNicknameChangeStatements } from '#/lib/member-names'
 
 async function getMemberAccountStatus(memberId: string) {
@@ -63,7 +64,8 @@ export const Route = createFileRoute('/api/member')({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const member = await getMemberFromRequest(request)
+        const headers = new Headers({ 'Cache-Control': 'private, no-store' })
+        const member = await readMemberFromRequest(request, headers)
         let details: Awaited<ReturnType<typeof getMemberAccountStatus>> | undefined
         if (member && member.id !== 'local-owner-00001') {
           try {
@@ -83,13 +85,13 @@ export const Route = createFileRoute('/api/member')({
           serverNow: Date.now(),
           nextTransferAt,
           remainingToday: transferAvailable && nextTransferAt <= Date.now() ? MAX_BROWSER_COIN_TRANSFER : 0,
-        }, { headers: { 'Cache-Control': 'private, no-store' } })
+        }, { headers })
       },
       POST: async ({ request }) => {
         try {
           assertSameOrigin(request)
           const body = await request.json() as Record<string, unknown>
-          if (['email-reset-send', 'email-bind-send', 'email-bind-confirm', 'registration-email-send'].includes(String(body.action))) {
+          if (['email-code-send', 'email-reset-send', 'email-bind-send', 'email-bind-confirm', 'registration-email-send'].includes(String(body.action))) {
             return await handleRecoveryEmail(request, body, ensurePasswordResetTable)
           }
           if (body.action === 'game-playtime') {
@@ -109,10 +111,28 @@ export const Route = createFileRoute('/api/member')({
             const requestHash = await sha256(body.requestId)
             const db = memberDb()
             let exchange = await findInvitationExchange(db, requestHash)
-            if (!exchange) return jsonError('邀请码已改为人工发放，请联系站长获取', 403)
+            if (!exchange && body.action === 'reserve-invitation' && db.transaction) {
+              await ensureRegistrationEmailSchema(db)
+              exchange = await db.transaction(async tx => {
+                await lockEmailBindings(tx)
+                const existing = await findInvitationExchange(tx, requestHash)
+                if (existing) return existing
+                if (!await authorizeInvitationReservation(tx, body.email, body.ticket)) throw jsonError('请先验证注册邮箱，或继续上次兑换',403)
+                return reserveInvitationExchange(tx, requestHash)
+              })
+            }
+            if (!exchange) return jsonError('兑换记录不存在',404)
             if (body.action === 'activate-invitation') exchange = await activateInvitationExchange(db, requestHash)
             if (!exchange) return jsonError('兑换记录不存在', 404)
             return Response.json({ code: exchange.invitation_code, active: exchange.status === 'active', used: Boolean(Number(exchange.used)), price: INVITATION_EXCHANGE_PRICE }, { headers: { 'Cache-Control': 'private, no-store' } })
+          }
+          const emailSignup = body.action === 'email-code-login' ? await verifyEmailLogin(request,body) : undefined
+          if (emailSignup instanceof Response) return emailSignup
+          if (emailSignup) {
+            // The internal username keeps existing member data and game APIs compatible.
+            body.action = 'register'
+            body.username = 'u_' + crypto.randomUUID().replaceAll('-', '').slice(0,18)
+            body.password = crypto.randomUUID().replaceAll('-', '').slice(0,12)
           }
           const action = body.action === 'register' ? 'register' : body.action === 'reset-password' ? 'reset-password' : 'login'
           if (!await checkAuthRateLimit(request, action)) return jsonError('尝试次数过多，请稍后再试', 429)
@@ -128,7 +148,7 @@ export const Route = createFileRoute('/api/member')({
             const email = normalizeRecoveryEmail(body.email)
             const emailCode = String(body.emailCode ?? '').trim().toUpperCase()
             if (!email || !/^\d{6}$/.test(emailCode)) return jsonError('请先验证注册邮箱')
-            const emailCodeHash = await hashEmailVerificationCode(emailCode)
+            const emailCodeHash = emailSignup?.hash ?? await hashEmailVerificationCode(emailCode)
             await ensureRegistrationEmailSchema(db)
             const normalizedInvitationCode = typeof body.invitationCode === 'string' ? body.invitationCode.trim().toUpperCase() : ''
             const invitationHash = await sha256(normalizedInvitationCode)
@@ -140,7 +160,7 @@ export const Route = createFileRoute('/api/member')({
               return jsonError('这个群邀请码已经使用过，请向群主索取新的邀请码', 409)
             }
             if (await isMemberUsernameTaken(db, credentials.normalizedUsername)) return jsonError('这个用户名已被使用', 409)
-            const attempt = await db.prepare(`UPDATE member_registration_emails SET attempts=attempts+1
+            const attempt = emailSignup || await db.prepare(`UPDATE member_registration_emails SET attempts=attempts+1
               WHERE email=? AND username=? AND expires_at>? AND attempts<5 RETURNING email`)
               .bind(email, credentials.normalizedUsername, Date.now()).first()
             if (!attempt) return jsonError('验证码已过期或尝试次数用完，请重新发送')
@@ -154,9 +174,10 @@ export const Route = createFileRoute('/api/member')({
             let displayName: string
             try {
               displayName = await db.transaction(async tx => {
-                await tx.prepare('SELECT pg_advisory_xact_lock(22291217)').run()
+                await lockEmailBindings(tx)
+                if ((await boundMembers(tx,email)).length) throw jsonError('邮箱已绑定，请直接用邮箱验证码登录',409)
                 const verified = await tx.prepare('DELETE FROM member_registration_emails WHERE email=? AND username=? AND code_hash=? AND expires_at>? RETURNING email')
-                  .bind(email, credentials.normalizedUsername, emailCodeHash, Date.now()).first()
+                  .bind(emailSignup?.key ?? email, emailSignup?.marker ?? credentials.normalizedUsername, emailCodeHash, Date.now()).first()
                 if (!verified) throw jsonError('邮箱验证码无效或已过期', 400)
                 await tx.prepare('INSERT INTO member_auth_limits (key, attempts, window_started_at) VALUES (?, 1, ?)').bind(invitationKey, Date.now()).run()
                 const newMember = await tx.prepare(`
@@ -235,7 +256,16 @@ export const Route = createFileRoute('/api/member')({
             await memberDb().prepare('UPDATE members SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?').bind(row.id).run()
           }
           const session = await createSession(row.id, request)
-          return Response.json({ member: { ...toMemberView(row), ...await getMemberAccountDetails(row.id) }, serverNow: Date.now() }, { headers: { 'Set-Cookie': session.cookie } })
+          let suggestEmailBinding = false
+          try {
+            const db = memberDb()
+            await ensureRegistrationEmailSchema(db)
+            const linked = await db.prepare("SELECT 1 AS linked FROM member_recovery_emails WHERE member_id=? AND TRIM(email)<>''").bind(row.id).first()
+            suggestEmailBinding = !linked
+          } catch {
+            // Password sign-in remains available if email storage is unavailable.
+          }
+          return Response.json({ member: { ...toMemberView(row), ...await getMemberAccountDetails(row.id) }, suggestEmailBinding, serverNow: Date.now() }, { headers: { 'Set-Cookie': session.cookie } })
         } catch (error) {
           if (error instanceof Response) return error
           return jsonError(error instanceof Error ? error.message : '玩家服务暂时不可用', 500)

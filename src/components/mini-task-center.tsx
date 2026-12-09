@@ -1,13 +1,16 @@
+import {useAccountCheckin} from '#/lib/use-account-checkin'
+import {ACCOUNT_CHECKIN_EVENT} from '#/lib/account-checkin-client'
 import { useEffect, useRef, useState } from 'react'
 import { useGlobalCoinBalance } from './home/coin-rewards'
 import { MEMBER_LOGIN_REQUEST_EVENT, useMemberSession } from '#/lib/member-client'
-import { MINI_TASK_EVENT, claimMiniReward, nextMiniStreak, miniCheckinReward, hasMiniReward, miniTaskEligible, miniTaskDay, readMiniTasks, recoverMiniTasks } from '#/lib/mini-game-tasks'
+import { MINI_TASK_EVENT, claimMiniReward, miniCheckinReward, hasMiniReward, miniTaskEligible, miniTaskDay, readMiniTasks, recoverMiniTasks } from '#/lib/mini-game-tasks'
 import type { MiniReward, MiniTaskState } from '#/lib/mini-game-tasks'
 import './mini-task-center.css'
 
 export function MiniTaskCenter() {
   const dialog = useRef<HTMLDialogElement>(null)
   const member = useMemberSession()
+  const accountCheckin = useAccountCheckin()
   const { balance } = useGlobalCoinBalance()
   const [state, setState] = useState<MiniTaskState | null>(null)
   const [message, setMessage] = useState('')
@@ -16,6 +19,7 @@ export function MiniTaskCenter() {
     const refresh = () => { try { setState(readMiniTasks()) } catch (error) { setMessage(String(error instanceof Error ? error.message : error)) } }
     refresh()
     window.addEventListener(MINI_TASK_EVENT, refresh)
+    window.addEventListener(ACCOUNT_CHECKIN_EVENT, refresh)
     window.addEventListener('storage', refresh)
     document.addEventListener('visibilitychange', refresh)
     let midnightTimer: number
@@ -24,11 +28,11 @@ export function MiniTaskCenter() {
       midnightTimer = window.setTimeout(() => { refresh(); scheduleMidnight() }, Math.max(100, next - Date.now() + 50))
     }
     scheduleMidnight()
-    return () => { window.removeEventListener(MINI_TASK_EVENT, refresh); window.removeEventListener('storage', refresh); document.removeEventListener('visibilitychange', refresh); window.clearTimeout(midnightTimer) }
+    return () => { window.removeEventListener(MINI_TASK_EVENT, refresh);window.removeEventListener(ACCOUNT_CHECKIN_EVENT, refresh); window.removeEventListener('storage', refresh); document.removeEventListener('visibilitychange', refresh); window.clearTimeout(midnightTimer) }
   }, [])
   async function open() {
     setMessage('')
-    try { setState(await recoverMiniTasks()) } catch (error) { setMessage(error instanceof Error ? error.message : '任务暂时无法读取') }
+    try { await recoverMiniTasks();setState(readMiniTasks()) } catch (error) { setMessage(error instanceof Error ? error.message : '任务暂时无法读取') }
     dialog.current?.showModal()
   }
   async function claim(key: MiniReward) {
@@ -38,7 +42,7 @@ export function MiniTaskCenter() {
     catch (error) { setMessage(error instanceof Error ? error.message : '领取失败，请重试') }
     finally { setBusy(false) }
   }
-  const streak = state ? nextMiniStreak(state) : 1
+  const streak = accountCheckin.state.completed ? accountCheckin.state.streak : accountCheckin.state.nextStreak
   const activeDay = (Math.max(1, streak) - 1) % 7
   const weekStart = Math.floor((Math.max(1, streak) - 1) / 7) * 7
   const claimable = !!state && balance < 999999 && hasMiniReward(state, !!member)
@@ -61,11 +65,11 @@ export function MiniTaskCenter() {
       <header><h2 id="mini-task-title">任务中心</h2><span className="mini-task-balance">🪙 {balance.toLocaleString()}</span><button type="button" aria-label="关闭任务中心" onClick={() => dialog.current?.close()}>×</button></header>
       <div className="mini-task-columns">
         <section className="mini-task-checkin" aria-label="登录与签到">
-          <div className="mini-task-total"><div><strong>今日已获得</strong><span>{state?.earned ?? 0} / 2000</span></div><progress max="2000" value={state?.earned ?? 0} aria-label="今日任务奖励进度" /></div>
+          <div className="mini-task-total"><div><strong>今日任务奖励</strong><span>{state?.earned ?? 0} / 2000</span></div><progress max="2000" value={state?.earned ?? 0} aria-label="今日任务奖励进度" /></div>
           <div className="mini-task-row mini-login-task"><span className="mini-task-icon">📅</span><div><h3>每日登录</h3><p>+5 游戏币</p></div><button disabled={busy || !!state?.claims.login} onClick={() => member ? void claim('login') : window.dispatchEvent(new Event(MEMBER_LOGIN_REQUEST_EVENT))}>{state?.claims.login ? '今日已领取 ✓' : member ? '领取' : '去登录'}{member && !state?.claims.login && <span className="mini-task-dot" aria-hidden="true" />}</button></div>
-          <div className="mini-task-section-title"><h3>每日签到</h3><span>连续 {state?.streak ?? 0} 天</span></div>
-          <div className="mini-seven-days">{Array.from({ length: 7 }, (_, index) => { const day = weekStart + index + 1, reward = miniCheckinReward(day); return <button type="button" key={day} aria-label={`第${day}天签到，${reward}游戏币`} aria-current={index === activeDay ? 'step' : undefined} disabled={busy || index !== activeDay || !!state?.claims.signin} onClick={() => void claim('signin')}><strong>第{day}天</strong><span aria-hidden="true">{index === 6 ? '🎁' : '🪙'}</span><small>{index === activeDay && state?.claims.signin ? '已签到 ✓' : `+${reward}`}</small>{index === activeDay && !state?.claims.signin && <span className="mini-task-dot" aria-hidden="true" />}</button> })}</div>
-          <p className="mini-task-hint">前 6 天每天增加 10 币，第 7 天起每天 100 币。中断后从第 1 天开始。</p>
+          {member && <><div className="mini-task-section-title"><h3>每日签到</h3><span>连续 {accountCheckin.state.streak} 天</span></div>
+          <div className="mini-seven-days">{Array.from({ length: 7 }, (_, index) => { const day = weekStart + index + 1, reward = miniCheckinReward(day); return <button type="button" key={day} aria-label={`第${day}天签到，${reward}游戏币`} aria-current={index === activeDay ? 'step' : undefined} disabled={busy || index !== activeDay || (accountCheckin.state.completed && !accountCheckin.pending)} onClick={() => void claim('signin')}><strong>第{day}天</strong><span aria-hidden="true">{index === 6 ? '🎁' : '🪙'}</span><small>{index === activeDay && accountCheckin.pending ? '补领奖励' : index === activeDay && accountCheckin.state.completed ? '已签到 ✓' : `+${reward}`}</small>{index === activeDay && !accountCheckin.state.completed && <span className="mini-task-dot" aria-hidden="true" />}</button> })}</div>
+          <p className="mini-task-hint">连续签到天数×10币，不封顶；中断后从第1天开始。同一账号所有设备每天共用一次签到，奖励发到签到的当前浏览器。</p></>}
         </section>
         <section className="mini-daily-tasks" aria-label="每日任务与奖励"><div className="mini-task-section-title"><h3>每日任务与奖励</h3></div>
           <div className="mini-task-row"><span className="mini-task-icon" aria-hidden="true">🎲</span><div><h3>玩主页随机游戏 30 分钟</h3><p>{randomMinutes}/30 分钟 · +100 币/次</p><p>今日已领 {randomCount}/5 次</p></div><button disabled={busy || randomCount >= 5} onClick={() => !member ? window.dispatchEvent(new Event(MEMBER_LOGIN_REQUEST_EVENT)) : randomReady ? void claim('random') : window.location.assign('/zh-CN?miniTask=random')}>{randomCount >= 5 ? '今日已领满' : !member ? '登录领奖' : randomReady ? '领取奖励' : '去完成'}{randomReady && <span className="mini-task-dot" aria-hidden="true" />}</button></div>
@@ -76,3 +80,4 @@ export function MiniTaskCenter() {
     </dialog>
   </>
 }
+

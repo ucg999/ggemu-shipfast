@@ -12,12 +12,14 @@ export type MemberSession = {
   playerNumber: number
   needsNickname: boolean
   nicknameConflict?: boolean
+  avatarRevision?: string
   playtimeMs?: number
 }
 
 let currentMember: MemberSession | null = null
 type MemberSessionResult = { member: MemberSession | null; remainingToday: number; nextTransferAt: number }
 let memberSessionRequest: Promise<MemberSessionResult> | null = null
+let sessionRevision = 0
 let memberSessionSnapshot: { expiresAt: number; value: MemberSessionResult } | undefined
 const memberListeners = new Set<() => void>()
 let serverClockOffsetMs = 0
@@ -27,6 +29,7 @@ function publishMember(member: MemberSession | null) {
   memberSessionSnapshot = undefined
   if (member && currentMember?.id === member.id) member = {
     ...member,
+    avatarRevision: member.avatarRevision ?? currentMember.avatarRevision,
     nicknameConflict: member.nicknameConflict ?? (currentMember.displayName === member.displayName && currentMember.nicknameConflict),
     playtimeMs: Math.max(member.playtimeMs ?? 0, currentMember.playtimeMs ?? 0),
   }
@@ -39,8 +42,8 @@ function publishMember(member: MemberSession | null) {
 }
 
 export function syncMemberPlaytime(memberId: string, playtimeMs: number) {
-  if (currentMember?.id === memberId && Number.isSafeInteger(playtimeMs) && playtimeMs >= 0) {
-    publishMember({ ...currentMember, playtimeMs: Math.max(currentMember.playtimeMs ?? 0, playtimeMs) })
+  if (currentMember?.id === memberId && Number.isSafeInteger(playtimeMs) && playtimeMs > (currentMember.playtimeMs ?? 0)) {
+    publishMember({ ...currentMember, playtimeMs })
   }
 }
 
@@ -58,6 +61,10 @@ export function useMemberSession(enabled = true) {
 
 export function getCurrentMemberSession() {
   return currentMember
+}
+
+export function notifyMemberAvatarChanged(memberId: string) {
+  if (currentMember?.id === memberId) publishMember({ ...currentMember, avatarRevision: crypto.randomUUID() })
 }
 
 export function syncMemberCoinBalance(memberId: string, balance: number) {
@@ -78,11 +85,10 @@ export function useRequiredMemberAccess(enabled = true) {
     void getMemberSession({ reuseRecent: true }).then(({ member: sessionMember }) => {
       if (cancelled) return
       setChecked(true)
-      if (!sessionMember || sessionMember.needsNickname) window.setTimeout(requestMemberLogin, 100)
+      if (!sessionMember || sessionMember.needsNickname) requestMemberLogin()
     }).catch(() => {
       if (cancelled) return
       setChecked(true)
-      window.setTimeout(requestMemberLogin, 100)
     })
     return () => { cancelled = true }
   }, [enabled])
@@ -94,14 +100,16 @@ export function requestMemberLogin() {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(MEMBER_LOGIN_REQUEST_EVENT))
 }
 
-export async function getMemberSession({ reuseRecent = true, force = false } = {}) {
+export async function getMemberSession({ reuseRecent = true, force = false } = {}): Promise<MemberSessionResult> {
   if (memberSessionRequest) return memberSessionRequest
   if (!force && reuseRecent && memberSessionSnapshot && Date.now() < memberSessionSnapshot.expiresAt) return memberSessionSnapshot.value
 
+  const revision = sessionRevision
   memberSessionRequest = (async () => {
     const response = await fetch(force ? '/api/member?refresh=1' : '/api/member', { credentials: 'same-origin' })
     if (!response.ok) throw new Error(`member_session_request_failed:${response.status}`)
     const data = await response.json() as { member: MemberSession | null; remainingToday?: number; nextTransferAt?: number; serverNow?: number }
+    if (revision !== sessionRevision) return getMemberSession()
     if (Number.isFinite(data.serverNow)) serverClockOffsetMs = data.serverNow! - Date.now()
     // Only a successful response is authoritative. A network/database error must
     // never turn a signed-in player into a guest in the browser.
@@ -111,7 +119,7 @@ export async function getMemberSession({ reuseRecent = true, force = false } = {
     memberSessionSnapshot = { expiresAt: updatedAt + 3_600_000, value }
     return value
   })().finally(() => {
-    memberSessionRequest = null
+    if (revision === sessionRevision) memberSessionRequest = null
   })
 
   return memberSessionRequest
@@ -124,12 +132,31 @@ export async function submitMemberCredentials(action: 'login' | 'register' | 're
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action, username, password, recoveryCode, invitationCode, ...(action === 'register' ? { email, emailCode } : {}) }),
   })
-  const data = await response.json() as { error?: string; member?: MemberSession; recoveryCode?: string; needsNickname?: boolean; serverNow?: number }
+  const data = await response.json() as { error?: string; member?: MemberSession; recoveryCode?: string; needsNickname?: boolean; serverNow?: number; suggestEmailBinding?: boolean }
   if (!response.ok || !data.member) throw new Error(data.error || '操作失败')
+  return { ...acceptLogin(data.member,data), suggestEmailBinding: data.suggestEmailBinding === true }
+}
+
+function acceptLogin(member: MemberSession, data: {serverNow?: number; recoveryCode?: string; needsNickname?: boolean}) {
+  sessionRevision++
+  memberSessionRequest = null
   if (Number.isFinite(data.serverNow)) serverClockOffsetMs = data.serverNow! - Date.now()
-  publishMember(data.member)
+  publishMember(member)
   try { localStorage.setItem('ucg-member-access-revision', JSON.stringify({ loggedIn: true, at: Date.now() })) } catch { /* Login does not depend on browser storage. */ }
-  return { member: data.member, recoveryCode: data.recoveryCode, needsNickname: data.needsNickname ?? false }
+  return { member, recoveryCode: data.recoveryCode, needsNickname: data.needsNickname ?? false }
+}
+
+export async function submitEmailLogin(email: string, emailCode: string, invitationCode: string) {
+  const response = await fetch('/api/member', {
+    method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'email-code-login', email, emailCode, invitationCode }),
+  })
+  const data = await response.json()
+  if (!response.ok) throw Error(data.error || '登录失败，请重试')
+  if (data.needsInvitation && typeof data.exchangeTicket === 'string') return { ticket: data.exchangeTicket as string }
+  if (!data.member) throw Error('登录未完成，请重试')
+  acceptLogin(data.member,data)
+  return { member: data.member as MemberSession }
 }
 
 export async function updateMemberNickname(nickname: string) {
@@ -154,7 +181,10 @@ export async function updateMemberPassword(action: 'change-password' | 'new-reco
 }
 
 export async function logoutMember() {
-  await fetch('/api/member', { method: 'DELETE', credentials: 'same-origin' })
+  const response = await fetch('/api/member', { method: 'DELETE', credentials: 'same-origin' })
+  if (!response.ok) throw Error('退出登录失败，请重试')
+  sessionRevision++
+  memberSessionRequest = null
   publishMember(null)
   try { localStorage.setItem('ucg-member-access-revision', JSON.stringify({ loggedIn: false, at: Date.now() })) } catch { /* Logout still completes. */ }
   window.dispatchEvent(new Event('ucg-member-logout'))

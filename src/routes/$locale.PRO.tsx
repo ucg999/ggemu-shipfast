@@ -1,3 +1,4 @@
+import {useAccountCheckin} from '#/lib/use-account-checkin'
 import { CoinGameVisitHeart, recordCoinGameClick } from '#/components/coin-game-visits'
 import { getCoinEntertainmentHref } from '#/lib/coin-entertainment-games'
 import { getLibraryImage } from '#/lib/library-image'
@@ -34,7 +35,6 @@ import libraryUpdates from '#/lib/library-updates.json'
 import { prefersThemeMode, setThemeModePreference } from '#/lib/theme-mode-preference'
 import { rememberGameDetailReturnPath } from '#/lib/game-detail-return'
 
-const DAILY_CHALLENGE_STORAGE_KEY = 'game-adventure-daily-challenge'
 const PLATFORM_COIN_DROP_CHANCE = 0.12
 const PLATFORM_COIN_DROP_COOLDOWN_MS = 15_000
 const PLATFORM_COIN_DAILY_JACKPOT_KEY = 'ucg999-pro-platform-coin-jackpot'
@@ -221,7 +221,8 @@ function ThemeMode() {
   const coinRewards = useHomeCoinRewards(2, !embedded)
   const memberSession = useMemberSession(!embedded)
   const gameLikeCounts = useGameLikeCounts(!embedded)
-  const [dailyCheckIn, setDailyCheckIn] = useState({ completed: false, streak: 0 })
+  const accountCheckin = useAccountCheckin()
+  const dailyCheckIn = accountCheckin.state
   const [fullscreen, setFullscreen] = useState(false)
   const [preferredMode, setPreferredMode] = useState(false)
   const [notice, setNotice] = useState('')
@@ -295,25 +296,7 @@ function ThemeMode() {
     return () => window.clearTimeout(timer)
   }, [criticalImagesReady, selected])
 
-  useEffect(() => {
-    setDailyCheckIn(readProDailyCheckIn())
-  }, [])
-
-  function checkIn() {
-    const current = readProDailyCheckIn()
-    if (current.completed) return
-    const now = new Date()
-    const yesterday = new Date(now)
-    yesterday.setDate(now.getDate() - 1)
-    const streak = current.lastDate === getLocalDateKey(yesterday) ? current.streak + 1 : 1
-    try {
-      window.localStorage.setItem(DAILY_CHALLENGE_STORAGE_KEY, JSON.stringify({ lastCompletedDate: getLocalDateKey(now), streak }))
-    } catch {
-      // Keep the current visit usable when browser storage is unavailable.
-    }
-    setDailyCheckIn({ completed: true, streak })
-    coinRewards.addCoins(streak * 10)
-  }
+  const checkIn = () => void accountCheckin.checkIn()
 
   useEffect(() => {
     if (embedded) return
@@ -767,7 +750,7 @@ function ThemeMode() {
           </div>
           <span className="kt-footer-help"><strong>{english ? 'Game community QQ group: 62119057' : '游戏交流Q群：62119057'}</strong><small>{english ? 'For the active WeChat group, scan the QR code on the home page and request an invite.' : '喜欢V群的（比较活跃）：扫主页的码-需要手拉'}</small></span>
           <div className="kt-footer-actions">
-            <button className="kt-check-in" disabled={dailyCheckIn.completed} onClick={checkIn} type="button">{dailyCheckIn.completed ? (english ? 'Checked in' : '已签到') : (english ? 'Check in' : '签到')}</button>
+            {accountCheckin.member && <button className="kt-check-in" disabled={(dailyCheckIn.completed && !accountCheckin.pending) || accountCheckin.busy} onClick={checkIn} type="button">{accountCheckin.pending ? (english ? 'Recover reward' : '补领签到奖励') : dailyCheckIn.completed ? (english ? 'Checked in' : '已签到') : (english ? 'Check in' : '签到')}</button>}
             <Link to="/$locale/live" params={{ locale: lang }} hash="PRO" className="kt-watch"><span aria-hidden="true" className="live-watch-eye"><span className="live-watch-pupil" /></span><span>{getThemeFooterCopy(lang).watching}</span></Link>
             <details className="kt-language"><summary>{lang === 'en' ? '英' : '中'} ▴</summary><div>
               {(['zh-CN', 'en'] as const).map(locale => <Link key={locale} to="/$locale/PRO" params={{ locale }} search={{ platform: undefined }}>{locale === 'zh-CN' ? '中' : '英'}</Link>)}
@@ -794,23 +777,6 @@ function getLocalDateKey(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
-}
-
-function readProDailyCheckIn() {
-  const fallback = { completed: false, lastDate: '', streak: 0 }
-  if (typeof window === 'undefined') return fallback
-  try {
-    const stored = window.localStorage.getItem(DAILY_CHALLENGE_STORAGE_KEY)
-    const parsed = stored ? JSON.parse(stored) as { lastCompletedDate?: string; streak?: number } : null
-    const lastDate = parsed?.lastCompletedDate || ''
-    return {
-      completed: lastDate === getLocalDateKey(new Date()),
-      lastDate,
-      streak: Math.max(0, Number(parsed?.streak) || 0),
-    }
-  } catch {
-    return fallback
-  }
 }
 
 function getSwitchPlatformNotice(lang: ReturnType<typeof normalizeLocale>) {

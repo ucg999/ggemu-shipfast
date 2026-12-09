@@ -1,3 +1,4 @@
+import {useAccountCheckin} from '#/lib/use-account-checkin'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { markMiniRandomGame } from '#/lib/mini-game-tasks'
 import { useCoinInterfaceLock } from '#/lib/use-coin-interface-lock'
@@ -21,7 +22,6 @@ import { getGameCardDisplayName } from '#/lib/game-display-name'
 
 const SITE_VISIT_COIN_SESSION_KEY = 'game-adventure-site-visit-coin-awarded'
 const DESKTOP_SIDEBAR_STATE_KEY = 'retro-games-desktop-sidebar-state'
-const DAILY_CHECK_IN_STORAGE_KEY = 'game-adventure-daily-challenge'
 const SITE_VERSION = `V${packageVersion}`
 
 export function SiteLayout({
@@ -65,7 +65,8 @@ export function SiteLayout({
   const canSwitchTheme = siteThemes.length > 1
   const sidebarSearchParams = new URLSearchParams(location.searchStr)
   const globalCoins = useGlobalCoinBalance()
-  const [dailyCheckIn, setDailyCheckIn] = useState({ completed: false, lastDate: '', streak: 0 })
+  const accountCheckin = useAccountCheckin()
+  const dailyCheckIn = accountCheckin.state
   const [randomPopupGame, setRandomPopupGame] = useState<PublicGame | null>(null)
   const [randomPopupMultiplier, setRandomPopupMultiplier] = useState(2)
   const [isRandomGameLoading, setIsRandomGameLoading] = useState(false)
@@ -91,6 +92,14 @@ export function SiteLayout({
     } finally {
       setIsRandomGameLoading(false)
     }
+  }
+
+  function openSharePanel() {
+    setIsMobileSidebarOpen(false)
+    setShareRewardMessage('')
+    setShareReadyToConfirm(false)
+    setShareTarget('')
+    setIsShareOpen(true)
   }
 
   async function claimShareReward() {
@@ -198,26 +207,7 @@ export function SiteLayout({
     })()
   }, [])
 
-  useEffect(() => {
-    const current = readDailyCheckIn()
-    setDailyCheckIn(current)
-  }, [])
-
-  function handleDailyCheckIn() {
-    const current = readDailyCheckIn()
-    if (current.completed) return
-    const now = new Date()
-    const yesterday = new Date(now)
-    yesterday.setDate(now.getDate() - 1)
-    const streak = current.lastDate === getSiteDateKey(yesterday) ? current.streak + 1 : 1
-    try {
-      window.localStorage.setItem(DAILY_CHECK_IN_STORAGE_KEY, JSON.stringify({ lastCompletedDate: getSiteDateKey(now), streak }))
-    } catch {
-      // Keep check-in usable for the current visit if storage is unavailable.
-    }
-    addCoinBalance(streak * 10)
-    setDailyCheckIn({ completed: true, lastDate: getSiteDateKey(now), streak })
-  }
+  const handleDailyCheckIn = () => void accountCheckin.checkIn()
 
   useEffect(() => {
     const storedTheme = normalizeSiteTheme(
@@ -361,7 +351,7 @@ export function SiteLayout({
       `/${nextLocale}`,
     )
 
-    window.location.assign(nextPath)
+    window.location.assign(nextPath + window.location.search + window.location.hash)
   }
 
   function handlePaidResourceClick(
@@ -464,10 +454,6 @@ export function SiteLayout({
                 </span>
               </span>
             </Link>
-            <div className="relative ml-2 flex shrink-0 items-center sm:ml-4 lg:hidden">
-              <MemberAccountButton locale={locale} />
-              {brandAddon ? <div className="absolute left-full top-1/2 -translate-y-1/2">{brandAddon}</div> : null}
-            </div>
           </div>
 
           <Link className="justify-self-center whitespace-nowrap text-center text-lg font-bold sm:text-2xl lg:hidden" params={{ locale }} to="/$locale">
@@ -530,13 +516,8 @@ export function SiteLayout({
             {isHomePage ? (
               <button
                 aria-label={locale === 'en' ? 'Share website' : '分享网站'}
-                className="btn btn-circle h-6 min-h-6 w-6 min-w-6 shrink-0 rounded-full border border-rose-200 bg-rose-100 p-0 text-[10px] font-normal text-black shadow-sm hover:border-rose-300 hover:bg-rose-200 lg:h-9 lg:min-h-9 lg:w-9 lg:min-w-9"
-                onClick={() => {
-                  setShareRewardMessage('')
-                  setShareReadyToConfirm(false)
-                  setShareTarget('')
-                  setIsShareOpen(true)
-                }}
+                className="btn btn-circle hidden h-9 min-h-9 w-9 min-w-9 shrink-0 rounded-full border border-rose-200 bg-rose-100 p-0 font-normal text-black shadow-sm hover:border-rose-300 hover:bg-rose-200 lg:inline-flex"
+                onClick={openSharePanel}
                 title={locale === 'en' ? 'Share and receive 100 coins' : '分享可领取100游戏币'}
                 type="button"
               >
@@ -546,47 +527,8 @@ export function SiteLayout({
             ) : null}
             {headerActions}
 
-            {isHomePage && canSwitchTheme ? (
-              <>
-                <div
-                  aria-label={t.theme}
-                  role="group"
-                  className="join flex h-6 shrink-0 items-stretch overflow-hidden rounded-full border border-rose-200 bg-rose-100 text-black lg:hidden"
-                >
-                  <button
-                    aria-label={t.lightTheme}
-                    title={t.lightTheme}
-                    aria-pressed={theme === 'light'}
-                    className={`grid h-full w-5 lg:w-8 place-items-center border-r border-rose-200 text-[10px] lg:text-sm ${
-                      theme === 'light'
-                        ? 'bg-rose-200 text-black shadow-sm'
-                        : 'bg-transparent opacity-60'
-                    }`}
-                    onClick={() => handleThemeChange('light')}
-                    type="button"
-                  >
-                    <i className="ri-sun-line" />
-                  </button>
-                  <button
-                    aria-label={t.darkTheme}
-                    title={t.darkTheme}
-                    aria-pressed={theme === 'dark'}
-                    className={`grid h-full w-5 lg:w-8 place-items-center text-[10px] lg:text-sm ${
-                      theme === 'dark'
-                        ? 'bg-rose-200 text-black shadow-sm'
-                        : 'bg-transparent opacity-60'
-                    }`}
-                    onClick={() => handleThemeChange('dark')}
-                    type="button"
-                  >
-                    <i className="ri-moon-line" />
-                  </button>
-                </div>
-              </>
-            ) : null}
-
             <details
-              className={`dropdown dropdown-end ${isHomePage ? '' : 'hidden lg:block'}`}
+              className="dropdown dropdown-end hidden lg:block"
               onToggle={(event) => setIsLocaleMenuOpen(event.currentTarget.open)}
               open={isLocaleMenuOpen}
               ref={localeMenuRef}
@@ -614,29 +556,28 @@ export function SiteLayout({
                 </li>
               </ul>
             </details>
-            <button
+            {accountCheckin.member && <button
               className="hidden h-9 shrink-0 items-center gap-1 rounded-full border border-black/35 px-2.5 text-sm font-semibold text-black transition hover:border-black hover:bg-black/5 disabled:cursor-default disabled:opacity-55 lg:flex"
-              disabled={dailyCheckIn.completed}
+              disabled={(dailyCheckIn.completed && !accountCheckin.pending) || accountCheckin.busy}
               onClick={handleDailyCheckIn}
-              title={dailyCheckIn.completed ? (locale === 'zh-TW' ? '今日已簽到' : '今日已签到') : `+${getNextCheckInMultiplier(dailyCheckIn) * 10}`}
+              title={accountCheckin.pending ? '领取未完成的签到奖励' : dailyCheckIn.completed ? (locale === 'zh-TW' ? '今日已簽到' : '今日已签到') : `+${dailyCheckIn.reward}`}
               type="button"
             >
               <i className="ri-calendar-check-line" aria-hidden="true" />
-              <span className="hidden 2xl:inline">{dailyCheckIn.completed
+              <span className="hidden 2xl:inline">{accountCheckin.pending ? '补领签到奖励' : dailyCheckIn.completed
                 ? locale === 'zh-TW' ? '已簽到' : locale === 'en' ? 'Checked in' : locale === 'ja' ? 'チェック済み' : '已签到'
                 : locale === 'zh-TW' ? '簽到' : locale === 'en' ? 'Check in' : locale === 'ja' ? 'チェックイン' : '签到'}</span>
-              <strong>×{dailyCheckIn.completed ? Math.max(1, dailyCheckIn.streak) : getNextCheckInMultiplier(dailyCheckIn)}</strong>
-            </button>
-            <div className="ml-0.5 hidden shrink-0 items-center gap-0 border-l border-black/15 pl-2 lg:flex">
+              <strong>×{dailyCheckIn.completed ? Math.max(1, dailyCheckIn.streak) : dailyCheckIn.nextStreak}</strong>
+            </button>}
+            <div className="flex shrink-0 items-center lg:ml-0.5 lg:border-l lg:border-black/15 lg:pl-2">
               <MemberAccountButton locale={locale} />
-              <HomeCoinBag
-                balance={globalCoins.balance}
-                lang={locale}
-                onOpen={globalCoins.showBalance}
-              />
+              <div className="hidden items-center lg:flex">
+                <HomeCoinBag balance={globalCoins.balance} lang={locale} onOpen={globalCoins.showBalance} />
+              </div>
             </div>
           </div>
         </div>
+        {brandAddon && <div className="flex justify-start px-2 lg:hidden">{brandAddon}</div>}
       </header>
 
       {isShareOpen ? (
@@ -738,8 +679,36 @@ export function SiteLayout({
             className={`fixed bottom-0 left-0 top-[61px] z-40 w-[min(82vw,280px)] overflow-y-auto border-r border-base-300 bg-base-100 px-3 py-5 shadow-2xl transition-all duration-200 lg:hidden ${
               isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
             } ${isDesktopSidebarCollapsed ? 'lg:px-2 lg:[&_.sidebar-label]:hidden lg:[&_.sidebar-badge]:hidden lg:[&_.sidebar-submenu]:hidden lg:[&_nav_.menu>li>a]:justify-center lg:[&_nav_.menu>li>details>summary]:justify-center lg:[&_nav_.menu>li>details>summary]:after:hidden' : ''}`}
+            inert={!isMobileSidebarOpen}
             onClickCapture={handleCollapsedSidebarClick}
           >
+            <div className="mb-3 flex items-center justify-between gap-0.5 whitespace-nowrap border-b border-base-300 pb-3">
+              {canSwitchTheme && <div role="group" aria-label={t.theme} className="flex items-center rounded-xl bg-base-200 p-0.5">
+                {(['light', 'dark'] as const).map(mode => (
+                  <button key={mode} type="button" aria-pressed={theme === mode}
+                    aria-label={mode === 'light' ? t.lightTheme : t.darkTheme}
+                    title={mode === 'light' ? t.lightTheme : t.darkTheme}
+                    className="grid h-10 w-9 place-items-center rounded-lg text-base aria-pressed:bg-base-100 aria-pressed:shadow-sm"
+                    onClick={() => handleThemeChange(mode)}>
+                    <i aria-hidden="true" className={mode === 'light' ? 'ri-sun-line' : 'ri-moon-line'} />
+                  </button>
+                ))}
+              </div>}
+              <div role="group" aria-label={locale === 'en' ? 'Language' : '语言'} className="flex items-center rounded-xl bg-base-200 p-0.5">
+                {(['zh-CN', 'en'] as const).map(language => (
+                  <button key={language} type="button" lang={language} aria-pressed={locale === language}
+                    className="min-h-10 rounded-lg px-1 text-sm aria-pressed:bg-base-100 aria-pressed:font-semibold aria-pressed:shadow-sm"
+                    onClick={() => handleLocaleChange(language)}>
+                    {language === 'en' ? 'English' : '中文'}
+                  </button>
+                ))}
+              </div>
+              <button type="button" aria-label={locale === 'en' ? 'Share website' : '分享网站'}
+                className="flex min-h-11 items-center gap-1 rounded-xl px-0.5 text-sm font-medium hover:bg-base-200"
+                onClick={openSharePanel}>
+                <i aria-hidden="true" className="ri-share-forward-line" />{locale === 'en' ? 'Share' : '分享'}
+              </button>
+            </div>
             <nav aria-label={t.mainNavigation}>
               <ul className="menu gap-1 p-0 text-sm [&_.sidebar-submenu_a]:text-xs [&_.sidebar-submenu_a]:font-normal [&_.sidebar-submenu_summary]:text-xs [&_.sidebar-submenu_summary]:font-normal [&_.sidebar-submenu_button]:text-xs [&_.sidebar-submenu_button]:font-normal">
                 <li>
@@ -1391,39 +1360,6 @@ function getResourceCoinCopy(locale: Locale) {
     return { insufficient: 'コイン残高が不足しています。ゲームを遊んだり、ほかの人のプレイを見たりすると獲得できます。' }
   }
   return { insufficient: 'Not enough coins. Find coins around the site, play games, or watch others play to earn more.' }
-}
-
-function getSiteDateKey(date: Date) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-function readDailyCheckIn() {
-  const fallback = { completed: false, lastDate: '', streak: 0 }
-  if (typeof window === 'undefined') return fallback
-  try {
-    const stored = window.localStorage.getItem(DAILY_CHECK_IN_STORAGE_KEY)
-    const parsed = stored ? JSON.parse(stored) as { lastCompletedDate?: string; streak?: number } : null
-    const lastDate = parsed?.lastCompletedDate || ''
-    return {
-      completed: lastDate === getSiteDateKey(new Date()),
-      lastDate,
-      streak: Math.max(0, Number(parsed?.streak) || 0),
-    }
-  } catch {
-    return fallback
-  }
-}
-
-function getNextCheckInMultiplier(progress: { completed: boolean; lastDate: string; streak: number }) {
-  if (progress.completed) return Math.max(1, progress.streak)
-  const yesterday = new Date()
-  yesterday.setDate(yesterday.getDate() - 1)
-  return progress.lastDate === getSiteDateKey(yesterday)
-    ? Math.max(1, progress.streak + 1)
-    : 1
 }
 
 function saveDesktopSidebarState(collapsed: boolean) {

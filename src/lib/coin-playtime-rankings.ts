@@ -26,7 +26,7 @@ export type CoinPlaytimeRankings = {
   previousChampion: CoinPlaytimeChampion | null
 }
 
-export const COIN_PLAYTIME_REFRESH_MS = 3_600_000
+export const COIN_PLAYTIME_REFRESH_MS = 600_000
 export const COIN_PLAYTIME_REWARD_START_DAY = '2026-12-04'
 
 export function coinPlaytimeDayKey(now: number) {

@@ -124,5 +124,5 @@ test('public leaderboards cap at 100 and 10, order ties by public ID, and exclud
   assert.deepEqual(Object.keys(result.entries[0]).sort(), ['displayName', 'playerNumber', 'playtimeMs', 'rank'])
   assert.equal(result.scope, 'coin-games')
   assert.equal(result.todayDate, '2026-12-03')
-  assert.equal(result.refreshAfterMs, 3600000)
+  assert.equal(result.refreshAfterMs, 600000)
 })

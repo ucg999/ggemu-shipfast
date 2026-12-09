@@ -82,11 +82,11 @@ test('all 22 catalog games have an independent scope and are excluded from wante
   assert.equal(getWantedGameSurface('/gba', '?cartridge=kirby'), 'gba')
 })
 
-test('coin clock uploads hourly while account clock remains daily with bounded checkpoints', async () => {
+test('coin clock uploads every ten minutes while account checkpoints sync during play', async () => {
   const h = harness(); h.loadMember(); await settle()
-  for (let i = 0; i < 1799; i++) { h.input(); await h.advance() }
+  for (let i = 0; i < 299; i++) { h.input(); await h.advance() }
   assert.equal(h.coinPosts().length, 0)
-  assert.equal(h.requests.filter(r => r.url === '/api/member').length, 0)
+  assert.ok(h.requests.some(r => r.url === '/api/member-playtime'))
   h.input(); await h.advance()
   assert.ok(h.coinPosts().length > 1)
   assert.equal(h.coinPosts()[0].body.gameId, 'coin-sdmg2p')
@@ -94,8 +94,8 @@ test('coin clock uploads hourly while account clock remains daily with bounded c
   assert.ok(h.coinPosts().every(r => r.body.intervals.reduce((n: number, interval: any) => n + interval.end - interval.start, 0) <= 300_000))
   assert.equal(h.requests.filter(r => r.url === '/api/wanted').length, 0)
   h.window.emit('pagehide'); h.window.emit('ucg999-coin-playtime-sync'); await settle()
-  assert.equal(h.coinPosts().flatMap(r => r.body.intervals).reduce((n: number, r: any) => n + r.end - r.start, 0), 3_598_000)
-  assert.equal(h.requests.filter(r => r.url === '/api/member').length, 0)
+  assert.equal(h.coinPosts().flatMap(r => r.body.intervals).reduce((n: number, r: any) => n + r.end - r.start, 0), 598_000)
+  assert.ok(h.requests.some(r => r.url === '/api/member-playtime'))
 })
 
 test('guests do not rank; logged-in idle, background and paused game pages count presence', async () => {
@@ -259,11 +259,12 @@ test('coin wanted clocks are disabled even if an older entrypoint calls them', (
 test('manual refresh sends coin journals only, hiding and repeated refresh add no extra time', async () => {
   const h = harness(); h.loadMember(); await settle(); h.input(); await h.advance(30)
   h.document.hidden = true; h.document.emit('visibilitychange'); await settle()
-  assert.equal(h.requests.length, 0)
+  const accountWrites = h.requests.filter(row => row.url === '/api/member-playtime').length
+  assert.ok(accountWrites > 0)
   const waits: Promise<unknown>[] = []
   h.window.emit('ucg999-coin-playtime-sync', { detail: { waits } }); await Promise.all(waits)
   assert.equal(h.coinPosts().length, 1)
-  assert.equal(h.requests.filter(row => row.url !== '/api/coin-playtime-rankings').length, 0)
+  assert.equal(h.requests.filter(row => row.url === '/api/member-playtime').length, accountWrites)
   h.window.emit('storage', { key: 'ucg999-coin-playtime-sync-request' }); await settle()
   assert.equal(h.coinPosts().length, 1)
 })

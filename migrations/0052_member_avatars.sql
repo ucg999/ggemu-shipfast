@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS member_avatars (
+  member_id TEXT PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
+  png_base64 TEXT NOT NULL
+);

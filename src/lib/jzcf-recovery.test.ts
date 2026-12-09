@@ -8,7 +8,7 @@ import { browserFixture, browserShared, journalKey, flushTurns, deferred } from 
 function homepage(f: ReturnType<typeof browserFixture>, load = async (_url: string) => f.journal) {
   f.context.syncMemberCoinBalance = () => {}
   f.context.loadJournal = load
-  const source = readFileSync(new URL('./jzcf-recovery.ts', import.meta.url), 'utf8').replace(/^import .*\r?\n/gm, '').replace('export function', 'function').replace('await import(/* @vite-ignore */ moduleUrl)', 'await loadJournal(moduleUrl)') + '\nflushJzcfReturn'
+  const source = readFileSync(new URL('./jzcf-recovery.ts', import.meta.url), 'utf8').replace(/^import .*\r?\n/gm, '').replace('export function', 'function').replace('await import(/* @vite-ignore */ new URL(moduleUrl, window.location.href).href)', 'await loadJournal(moduleUrl)') + '\nflushJzcfReturn'
   return vm.runInContext(stripTypeScriptTypes(source), f.context) as () => Promise<void>
 }
 

@@ -1,9 +1,11 @@
-# 网站发布约定（2026-12-09）
-
-日常查看使用主目录的本地开发环境 http://localhost:3000/zh-CN。用户明确确认上线后，先将确认的改动提交并推送至 GitHub main，再由正式服务器拉取对应提交并构建。所有部署均以 GitHub 上的提交为来源；测试站只在用户明确要求时部署。
-
-邮箱登录候选版已从正式站撤回，正式站恢复 V1.3.26，待用户在本地查看。
-
+- 日常查看使用主目录的本地开发环境 http://localhost:3000/zh-CN。用户明确确认上线后，先将确认的改动提交并推送至 GitHub main，再由正式服务器拉取对应提交并构建。所有部署均以 GitHub 上的提交为来源；测试站只在用户明确要求时部署。
+# 当前正式部署规则（2026-12-09起，覆盖下文历史Cloudflare部署记录）
+- 2026-12-09 邮箱登录候选版已撤回，正式站恢复 V1.3.26（3202e58）。邮箱验证码登录及首次注册 100 浏览币兑换邀请码在本地查看。
+- 正式网站 https://ucg999.com 已迁至RackNerd 192.255.217.190，www跳转根域名；GitHub ucg999/ggemu-shipfast 的main继续保存正式源码。当前正式版本V1.3.26，package/package-lock同步；测试站test.ucg999.com仍独立。
+- 旧Cloudflare Worker已解绑正式域名、清空Cron、停用GitHub自动构建，原版本和17绑定保留用于回退。Cloudflare现在负责DNS/CDN/边缘防护及Full(strict)加密。不能默认执行Wrangler部署；wrangler.jsonc中routes/crons为空。
+- VPS目前采用人工发布，GitHub推送不会自动部署。更新需按原版本规则递增，推main后在服务器拉取、锁定依赖构建build:vps及scripts/vps/build-jobs.mjs，完成检查再重启ggemu-production.service。不要混入主目录尚未确认上线的改动。详细流程docs/github-deployment.md及scripts/vps/production-migration.md。
+- 原会员、密码、余额和会话继续使用原Supabase；受限服务账号ggemu_vps，密码不在Git。原D1游戏/排行榜已迁到/var/lib/ggemu-production/leaderboard.sqlite，此文件现在是当前数据来源；严禁用旧D1/测试库覆盖。回退必须冻结并处理新增SQLite数据，不能只改DNS。
+- 正式用户ggemuprod、源码/srv/ggemu-production/app、环境/etc/ggemu-production.env、端口127.0.0.1:3302；测试用户ggemutest/3301及独立SQLite保持。禁止在正式环境执行测试seed/migrate。维护北京时间04:00、日榜奖励05:30、每日备份03:30，systemd timers负责；备份/var/backups/ggemu-production保留7天。Certbot webroot自动续期并带Nginx reload hook。
 - 2026-12-08 天开眼挑战5000新封面及累计三局/100分选卡/原机配乐动画正式上线V1.3.21；Worker bb45da18-ff07-4aa2-93a9-483c36264165已100%。从最后线上1320快照叠加当前主目录指定天开眼文件及封面，源/静态实际11项差异，未带入尚未发布的账号统一签到（该功能仍本地）。使用用户天开眼-挑战5000.png转换900x1200 WebP/347128字节，卡名仍天开眼。保留原25字节配牌profile、两ROM、原核心；每新100分两卡各10币，不买免费，复活最多1张；三局原事件标志、60Hz演出/音乐及保存兼容同步上线。16项回归及正式构建通过；线上74资源SHA256全部一致，隔离原机第三局押1/原役满事件/PCM/保存刷新事件字节与余额、局数一致/恢复继续有声且不重计通过，无用户资金操作。17绑定、推荐码及两cron保留，2633历史编译资源保留。Cloudflare首页与麻将库SSR目前返回429/Error1027（页面明确套餐额度已达），所以线上卡片与页脚视觉核验未完成；游戏静态页及新封面200。证据tmp/tenkaibb-release-1321/verification.json及日志。主目录及部署包package/package-lock成功保留1.3.21。
 
 - 2026-12-08 天开眼本地还原原机役满配乐/动画：原双ROM25字节切换未置原机6A8A/6A8B事件标志；modes.prepare仅在mode2待开局的特殊局设置原事件标志/清除A8F/A91，普通局清除两标志，活动牌局/恢复不重复初始化。保留两ROM与25字节差异，原机自行播放配乐和动画，无网页替代演出；仅本游戏frameskip0、DSW3演示/游戏声音明确启用，押1及三局周期不改。实际第3局原机役满50点+?事件、音频PCM非零验证，16项定向测试和正式构建通过；保存刷新事件12字节/分数/押分/余额/局数逐项一致，恢复继续有声且局数仍3。证据tmp/tenkaibb-presentation/verification.json、audio.json、event-save.json、regression.log、build.log；主版本1.3.20不变，未部署。
@@ -59,6 +61,7 @@
 - 2026-12-06 超级大满贯无限版与黄金牌本地改挑战规则：失败弹窗可继续/退出，原机余分、连续满贯和倍率清零，失败结算消耗本局票据；重新挑战仍投10币。500分起按1分=1游戏币退回原投币来源，每500分提示继续/退币，继续后押注脉冲按2/3/4…倍执行，键盘与触屏共用。会员退币事务/幂等/票据核销与浏览器结算恢复已接，未触碰真实会员资金。13项针对性测试（原生失败轨迹回放、倍率/弹窗、事务）与构建通过，本地HTTP 200；真实连续牌局倍率效果和移动端仍待试玩确认。版本1.3.8不变，未部署。详情docs/mahjong-challenge-20261206.md。
 
 - 2026-12-05 sdmg2641c本地新增连续大满贯（局）：仅已投币、本页实际开始的原生手牌，RAM阶段0x18e=2进入、4/5且0x32e赢分>0记一次；回开局阶段1连续6帧且本手未胡则退出库。比倍输赢不加局、不导致已胡手误退出；页面重进清零，10币不退规则保持。原生RAM胜负轨迹回放/重复采样/连续胜后输/开局安全测试通过（tmp/sdmg2641c-work/streak-check.cjs），原始trace保留，未部署、不升版本。
+- 2026-12-09 V1.3.25上线站长访问统计实时更新；V1.3.26上线首页主机模式随机视频，按平台缓存24小时，无可播放视频时轮播本平台游戏封面。正式首页GBA实播及自动换片已验收。GitHub main与VPS均为65d847f，账号统一签到仍为本地草稿。
 
 - 2026-12-05 修正sdmg2641c比倍实际键位：比大小=C、大=K（左6–9）、小=M（右1–4），替换无效的通用ShiftRight/Enter/Backspace；保留原A-N选择手牌。独立原机同一WIN6存档实测C后K翻出8筒、WIN增至12，C后M失败回开局；未操作会员币。证据tmp/sdmg2641c-work/mapped-1.png、mapped-2.png及mapped.lua。仅本地，未部署。
 
@@ -662,3 +665,36 @@ Worker 3d0dba2f-7543-4083-8bd9-1e44b96b2638已100%部署V1.2.90，package/packag
 - 2026-12-08 V1.3.18已部署：仅psp-like-button合并服务器基数、本地已确认及待同步点赞，新home-console-mode即使服务器尚无记录也显示本地次数；pageshow/focus/storage/队列事件只重新读取本地计数，不增加服务器请求，原小时缓存与批量同步保持。跨实例/重进/同步后计数检查和小时数据回归、正式构建通过；49线上资源SHA一致，保留2470历史编译文件、服务绑定不变。Worker 3f12ba62-6f25-43a7-9f68-6bfb58fd1b9a 100%，package/lock1.3.18。资料tmp/console-count-release-1318，源码tmp/console-count-production-1318；未操作生产点赞/资金。
 
 - 2026-12-08 V1.3.19已部署：普通街机麻将游戏页关闭wellbeingEnabled，取消连续/每日时限及强制休息，旧本地限制不再阻止iframe加载；停止对应限制计时器及身份读取，其他游戏规则不变。以V1.3.18发布快照仅叠加play路由，语法/正式构建通过，47线上资源SHA一致，保留2517历史编译资源、服务绑定不变。Worker fb692bbb-9fa7-432c-b649-1484421f252e 100%，package/lock1.3.19；证据tmp/mahjong-unlimited-release-1319，源码tmp/mahjong-unlimited-production-1319。未操作生产资金。
+
+
+## 2026-12-08 恢复 GitHub 自动部署（V1.3.22）
+GitHub ucg999/ggemu-shipfast 的 main 已同步正式 V1.3.21 基线并修复可复现 npm 构建；依赖固定线上实际版本，保留历史哈希资产和 public/.assetsignore。Cloudflare 已连接 main，构建 npm run build，部署 npx wrangler deploy --config dist/server/wrangler.json；现有 game build token，非生产预览关闭。提交79fc142eb2b6557f2efccaafda348ccbbe28b145触发构建3fa7c0ce-7cf6-417a-bf67-b8b35ba3a49b成功，Worker 14d8f911-ed73-45ec-827f-b5f8fb2ab73c 100%上线V1.3.22，主目录package/lock同步1.3.22。17绑定/原变量/两Cron保留，13天开眼静态资源SHA线上一致；首页仍因原Cloudflare额度1027返回429，未声称首页视觉通过。干净npm ci、两次正式构建及24项定向测试通过；基线全量1243项915通过/328失败已记录，不宣称全量通过。主目录main已通过非破坏mixed reset对齐origin/main，操作前无暂存改动，5801原有src/scripts/public文件SHA完全保留；未发布账号统一签到及其他本地功能仍未提交上线。旧本地HEAD保留backup/local-main-before-github-20261208，线上1321源码分支restore/github-production-1321保留。后续从主目录当前main选择性提交已确认上线文件，禁止全量git add混入未发布功能；正式部署走GitHub自动构建，不再默认本地Wrangler直传。说明docs/github-deployment.md，证据E:/game/tmp/github-sync-final-verification.json、github-sync-local-preserved.json及github-sync-*.log。
+
+## 2026-12-08 异常来源边缘防护与分享奖励500修复（V1.3.23）
+
+### 边缘防护
+已在Cloudflare启用自定义规则8da11b4e27b84ee6969c5fa71f2bb248，仅针对12-08确认的高频来源A及searchGames固定RPC路径、/api/image执行managed_challenge。免费数字限速额度1/1已被Wanted API anti-abuse使用，未新增数字限速、未替换旧限速、未扩大至其他来源；原12-04定向质询仍在。不能把托管质询描述为按次数限速，也未测得实施后流量降幅。证据E:/game/tmp/edge-protection-20261208.json。
+
+### 分享奖励
+只读Supabase查询确认表存在，created_at_ms毫秒过滤返回22003/out of range for type integer，member_auth_limits相同毫秒过滤正常。修复三个时间字段向BIGINT的事务内自动扩宽（已扩宽则跳过），保留已有数据/索引及RLS；新库初始化SQL使用BIGINT。普通无分享owner且未登录的claim提前200/awarded0，无分享数据库操作；非法create/visit先拒绝；过期清理失败不阻断有效分享，异步分支在try/catch内等待。未改变奖励额度、领取和账本规则。
+
+15项相关测试/正式构建通过，经GitHub提交44d4c11c6e6b6450ba6760d4a474e3022266e156触发构建b44e2317-6fa2-4a78-b01e-732bbadc0478成功，Worker9aaf1b0c-bb07-4c7e-a67c-f9068cab74be以100%流量上线V1.3.23。主package/lock和main已同步；17绑定/原变量/两Cron及13天开眼静态资源SHA保留。原有5801个src/scripts/public文件中仅本次分享route与初始化SQL改变，其他本地未发布功能保持。
+
+重要验收边界：生产匿名claim仍被Cloudflare429/Error1027当日额度阻断，未进入业务代码；两种短时远程开发验证均连接超时并已停止。因此实际生产BIGINT迁移尚未执行/回读验证，待正常分享请求进入后自动执行，不能声称真实发币或生产完整验收通过。没有操作用户资金。证据E:/game/tmp/share-expiry-filter.json、share-reward-tests.log、share-reward-final-verification.json、share-reward-live-check.json、share-release-local-preserved.json。
+
+## 2026-12-09 RackNerd 独立测试站已部署
+用户要求将现有游戏网站部署为测试站，已完成 https://test.ucg999.com ，A记录DNS only指向192.255.217.190；正式ucg999.com仍走GitHub main/Cloudflare，不切生产流量或数据。测试以main V1.3.23/44d4c11为基线，独立分支deploy/vps-test，运行代码3d29978、运维说明ab012a8，测试发布不改正式版本号。独立工作树E:/game/tmp/vps-test-20261208；主目录原未发布修改保留，未混入测试站。
+Node24原生SQLite D1兼容事务适配、独立schema/账号vpstest/测试币、无生产DB/邮件密钥；服务ggemu-test以ggemutest运行，源码/srv/ggemu-test/app，数据库/var/lib/ggemu-test/test.sqlite，环境/etc/ggemu-test.env，只监听127.0.0.1:3301，由Nginx反代。HTTPS证书有效至2027-03-08，certbot.timer与应用开机自启已启用；根路径跳/zh-CN，robots禁止收录、响应noindex、旧ROMZIP与隐藏文件保护保留。SQLite并发/原子回滚/嵌套batch/幂等加列等11项验证通过，VPS构建通过；实际浏览器首页及封面正常，外部HTTPS首页/主机/麻将/游戏静态资源/登录后会话/愿望列表/匿名和登录分享claim均200，私有ZIP404/.env403；分享claim无奖励时返回0，不声称实际奖励发放。未逐款长时间试玩，真实邮件与Worker计划任务未接入。
+凭据只在E:/game/tmp/vps-test-credentials.private.json（不进Git），SSH私钥路径C:/Users/Administrator/.ssh/racknerd_test_20261208（不写内容）。证据tmp/vps-adapter-tests.log、vps-live-checks.json、vps-final-checks.json；运维说明在测试分支scripts/vps/README.md。后续仅推测试分支不会自动部署VPS，按README拉取/构建/迁移/重启，禁止误推main触发正式发布。
+## 2026-12-09 正式迁往VPS已开始，尚未切流
+用户明确要求开始接正式站，并授权新增服务器专用长期数据库连接账号。已建独立工作树E:/game/tmp/vps-production-20261209、分支deploy/vps-production（基于测试分支，主目录未发布修改不带入）。主正式版本仍1.3.23，域名/Cloudflare旧部署未改。
+用户已登录Supabase原项目ukfgocyopzgnlhmsdlzq；SQL只读核对132会员、55张public表、owner postgres。旧数据库密码不可从连接页或Hyperdrive API读回。首次新角色GRANT postgres被托管权限拒绝，事务未成功；已改为创建ggemu_vps角色，禁止创建角色/数据库/超级用户/BYPASSRLS/复制，限制12连接，授予public schema USAGE/CREATE、55张网站表SELECT/INSERT/UPDATE/DELETE、序列USAGE/SELECT/UPDATE，并逐表添加仅ggemu_vps角色适用的ggemu_vps_backend全行读写策略；不改变anon等其他角色策略。角色无密码创建，随后启用LOGIN，但无密码仍不能密码登录。最后Chrome停在ggemu_vps专用Reset password弹窗，尚未输入或提交新密码，需要用户完成；本机空文件E:/game/tmp/vps-database-password.private.txt用于用户保存密码，不可打印/入Git。原postgres密码与用户数据未改。
+生产适配需支持受限角色：现有自动ALTER等必须拆分为一次性管理员迁移和运行时安全校验，不能直接让原程序用ggemu_vps后宣称已通。scripts/vps/production-config.mjs校验模块4项测试通过，但尚未接入运行env；production.env.example与production-migration.md为准备资料，真实凭据、邮件、D1迁移、Cron/TLS/域名切换均待完成。D1当前OAuth缺少d1范围，API7403，不能用空测试库替代。Resend密钥也尚未取得。
+本轮验收发现测试站/api/coin-playtime-rankings缺coin_game_playtime_settlements等表；已在测试分支44195f4补共享COIN_PLAYTIME_SCHEMA初始化（只建表不执行奖励），五项事务/迁移回归通过。VPS原生SQLite在线备份到/root/ggemu-test-before-playtime-schema-20261209.sqlite、600权限；拉取并迁移后该接口200返回空榜。测试库保留、正式数据未操作。正式版本未升号，正式迁移仍在进行。
+## 2026-12-09 V1.3.24 正式站迁往RackNerd完成
+GitHub main及本机主目录同步33d6fefc0d9d604e296d9072c011ad11a76edfe5。正式域名/root与www已由Cloudflare代理A指向VPS；旧Worker9aaf1b0c-bb07-4c7e-a67c-f9068cab74be版本及17绑定保留，但域名0、Cron0、自动构建停用。Full(strict)已在控制台保存回读。HTTPS证书至2027-03-08，已改webroot/http-01并通过Certbot续期模拟，续期后自动检查并reload Nginx。
+132个原会员继续使用原Supabase；用户实际登录并确认昵称/余额正常。新ggemu_vps账号仅网站表CRUD/序列及专属RLS策略，非超级用户/无BYPASSRLS/不能建角色或数据库，移除public CREATE。管理员备份并将homepage_share_links三个毫秒字段扩宽BIGINT，53项表结构只读核对均通过；没有人工发币/投退币测试。邮件独立Sending access/notify.ucg999.com密钥由用户创建，旧密钥保留；无收件人校验422，未测试发信。
+旧入口及定时任务冻结后导出最终D1：50业务表、209306行，与原D1逐表数量一致，完整性/外键检查通过。源SQL SHA256 11e00b61c784328d2b01498475b4a35df4d6222d88454193741d9d26b257983d；当前SQLite已启用正式写入，旧D1不再继续写入。user-facing排行榜刷新频率保持原规则，未改成实时。
+原生SQLite事务适配、失败回滚/嵌套批次/SELECT及RETURNING行保留/幂等初始化、生产配置拒绝测试库等14项回归通过；真实PostgreSQL单条/批次/显式事务三种只读探针通过（Supabase池会忽略启动参数，故改事务级只读）。服务器客户端/SSR及维护任务构建通过；正式首页显示V1.3.24，主机/麻将/排行/愿望/游戏资源HTTP200，旧私有ROM ZIP404，www308正确，无原Error1027。48份本次客户端编译资源按线上SHA保留入Git，并检查无新增真实密钥混入。
+正式及测试服务均active/enabled，04:00维护/05:30奖励/03:30备份timers及certbot.timer启用；首次SQLite和Supabase备份成功，受限目录保留7天。主目录原29份受保护tracked改动SHA保持，.gitignore仅增/data/，原AGENTS全文保留并增本记录；回退分支backup/main-before-vps-20261209。未将账号统一签到等本地功能发布。
+证据E:/game/tmp/vps-production-final-tests.log、vps-main-sync-verification.json、vps-final-data-verification.json、vps-production-live-checks.json、vps-production-routing-after.json，运维说明见新GitHub部署文档。旧“尚未切流/等待密码/D1无权限”等状态被本条完成记录覆盖。- 收尾验收补记：线上48份本次客户端资源全部HTTP200且SHA256与服务器/仓库一致（tmp/vps-retained-assets-live-check.json）。首次每日备份已复制到E:/game/backups/ggemu-production/2026-12-09，SQLite gzip及Supabase pgdump均按清单SHA256完整校验通过；之后自动每日备份仍在VPS同机保留7天，本机这份是本次迁移的独立副本。初次DNS证书验证的两条_acme-challenge TXT保留，不参与后续HTTP/webroot自动续期。

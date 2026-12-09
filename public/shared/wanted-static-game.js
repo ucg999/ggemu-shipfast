@@ -1,8 +1,8 @@
 const wantedClockUrl='./wanted-game-playtime.js?v=requests1';
-const memberClockUrl='./member-static-playtime.js?v=tenkaibb-1';
+const memberClockUrl='./member-static-playtime.js?v=live-1';
 const { startWantedGameplayClock }=await import(/* @vite-ignore */ wantedClockUrl);
 const { startMemberGameplayClock }=await import(/* @vite-ignore */ memberClockUrl);
-const { getCoinPlaytimeGameId }=await import('./coin-game-playtime.js?v=tenkaibb-1');
+const { getCoinPlaytimeGameId }=await import('./coin-game-playtime.js?v=ten-minutes');
 
 const pathname = location.pathname;
 const arcade = () => window.__arcadeGame;

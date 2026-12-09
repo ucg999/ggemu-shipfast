@@ -69,3 +69,5 @@ test('fresh native instance forfeits inserted credit but returns uninserted pend
   const s=await setup({browser:7,member:false});s.nodes['coin-amount'].value='10';await s.wallet.deposit();assert.equal(s.browser(),0);assert.equal(s.native.credit,7);
   const recovered=await setup({browser:0,record:{source:'browser',owner:null,tickets:[],invested:10,pending:{paid:true,amount:10,delivered:3},refund:null,payout:null}});assert.equal(recovered.browser(),7);
  });
+
+test('browser-only refuses new member funding when browser coins are empty',async()=>{const t=await setup({browser:0,member:true});await assert.rejects(t.wallet.deposit(),/不足/);assert.equal(t.native.credit,0);assert.equal(t.member(),5);assert.equal(t.deposits(),0)});

@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 
+import { PlayerAvatar } from '#/components/player-avatar'
 import { SiteLayout } from '#/components/site-layout'
 import { formatPlaytime, getMemberLevel } from '#/lib/member-level'
 import { normalizeLocale } from '#/lib/i18n'
@@ -76,5 +77,27 @@ function CoinRankingsPage() {
 }
 
 function RankingPanel({ entries, loading, english, subtitle, title }: { entries: Array<RankingEntry>; loading: boolean; english: boolean; subtitle?: string; title: string }) {
-  return <section className="overflow-hidden rounded-3xl border border-black/10 bg-white shadow-sm"><header className="border-b border-black/10 px-5 py-4"><h2 className="text-xl font-semibold">{title}</h2>{subtitle ? <p className="mt-1 text-xs text-black/45">{subtitle}</p> : null}</header><ol className="divide-y divide-black/5">{entries.map(entry => <li className="grid grid-cols-[42px_1fr_auto] items-center gap-3 px-5 py-4" key={entry.playerNumber}><b className={entry.rank <= 3 ? 'text-amber-500' : 'text-black/35'}>#{entry.rank}</b><div className="min-w-0"><strong className="block truncate">{entry.displayName}</strong><span className="font-mono text-xs text-black/45">ID：{String(entry.playerNumber).padStart(5, '0')}</span></div><span className="font-mono text-lg font-bold">{'coins' in entry ? entry.coins.toLocaleString() : <><span className="block text-right">{english ? getMemberLevel(entry.playtimeMs).id : getMemberLevel(entry.playtimeMs).name}</span><span className="block text-right text-xs font-normal">{formatPlaytime(entry.playtimeMs, english)}</span></>}</span></li>)}{loading ? <li className="px-5 py-12 text-center text-sm text-black/40">加载中…</li> : !entries.length ? <li className="px-5 py-12 text-center text-sm text-black/40">暂无排行数据</li> : null}</ol></section>
+  return <section className="overflow-hidden rounded-3xl border border-black/10 bg-white shadow-sm">
+    <header className="border-b border-black/10 px-5 py-4">
+      <h2 className="text-xl font-semibold">{title}</h2>
+      {subtitle && <p className="mt-1 text-xs text-black/45">{subtitle}</p>}
+    </header>
+    <ol className="divide-y divide-black/5">
+      {entries.map(entry => <li key={entry.playerNumber} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 py-4 sm:grid-cols-[42px_minmax(0,1fr)_auto] sm:gap-3 sm:px-5">
+        <b className={entry.rank <= 3 ? 'text-amber-500' : 'text-black/35'}>#{entry.rank}</b>
+        <div className="flex min-w-0 items-center gap-2">
+          <PlayerAvatar playerNumber={entry.playerNumber} size="3rem" />
+          <div className="min-w-0">
+            <strong className="block truncate" title={entry.displayName}>{entry.displayName}</strong>
+            <span className="font-mono text-xs text-black/45">ID：{String(entry.playerNumber).padStart(5, '0')}</span>
+          </div>
+        </div>
+        <span className="font-mono text-lg font-bold">{'coins' in entry ? entry.coins.toLocaleString() : <>
+          <span className="block text-right">{english ? getMemberLevel(entry.playtimeMs).id : getMemberLevel(entry.playtimeMs).name}</span>
+          <span className="block text-right text-xs font-normal">{formatPlaytime(entry.playtimeMs, english)}</span>
+        </>}</span>
+      </li>)}
+      {loading ? <li className="px-5 py-12 text-center text-sm text-black/40">加载中…</li> : !entries.length && <li className="px-5 py-12 text-center text-sm text-black/40">暂无排行数据</li>}
+    </ol>
+  </section>
 }

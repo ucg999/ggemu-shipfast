@@ -1,7 +1,7 @@
-// Coin leaderboards have an independent hourly policy; account levels stay daily.
+// Upload outstanding batches at the next ten-minute ranking boundary.
 export function coinPlaytimeUploadDue(row, now = Date.now()) {
   return Array.isArray(row?.intervals) && row.intervals.length > 0
-    && row.intervals[0].start < Math.floor(now / 3_600_000) * 3_600_000;
+    && row.intervals[0].start < Math.floor(now / 600_000) * 600_000;
 }
 // Only newly observed gameplay enters this journal; lifetime/wanted journals stay separate.
 const PATHS = {

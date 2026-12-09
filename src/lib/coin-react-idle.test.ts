@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import vm from 'node:vm'
 import { randomUUID } from 'node:crypto'
 import ts from 'typescript'
+import { playtimeUploadDue } from '../../public/shared/playtime-policy.js'
 import * as memberLevel from './member-level.ts'
 
 type Interval = { start: number; end: number }
@@ -14,7 +15,7 @@ const settle = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(
 async function harness(path: string, options: { wanted?: boolean; playing?: boolean } = {}) {
   let now = 1_796_255_940_000, focused = true, pads: any[] = [], timerId = 0
   const member = { id: 'member-a' }, data: Record<string, any> = {}
-  const intervals: Interval[] = [], requests: any[] = [], loadedGames: string[] = []
+  const requests: any[] = [], loadedGames: string[] = []
   const effects: Array<() => void> = []
   const timers = new Map<number, Function>()
   Object.defineProperties(data, {
@@ -46,7 +47,7 @@ async function harness(path: string, options: { wanted?: boolean; playing?: bool
     },
   }
   const context = vm.createContext({
-    window, document, localStorage: data, crypto: { randomUUID },
+    window, document, localStorage: data, crypto: { randomUUID }, AbortSignal,
     Date: class extends Date { static now() { return now } },
     navigator: { getGamepads: () => pads },
     HTMLIFrameElement: class {},
@@ -72,6 +73,7 @@ async function harness(path: string, options: { wanted?: boolean; playing?: bool
   }
   const shared = evaluate(new URL('../../public/shared/coin-game-playtime.js', import.meta.url))
   const tracker = evaluate(new URL('../components/member-playtime-tracker.tsx', import.meta.url), {
+    '../../public/shared/playtime-policy.js': {playtimeUploadDue:(row:any)=>playtimeUploadDue(row,now)},
     react: {
       useEffect(effect: Function) { const cleanup = effect(); if (cleanup) effects.push(cleanup) },
       useSyncExternalStore: (_subscribe: Function, snapshot: Function) => snapshot(),
@@ -90,7 +92,7 @@ async function harness(path: string, options: { wanted?: boolean; playing?: bool
         loadedGames.push(gameId)
         return {
           activity: shared.createCoinPlaytimeActivity(),
-          record(interval: Interval) { intervals.push({ ...interval }) }, flush: async () => {}, stop() {},
+          flush: async () => {}, stop() {},
         }
       },
     },
@@ -109,7 +111,7 @@ async function harness(path: string, options: { wanted?: boolean; playing?: bool
   tracker.MemberPlaytimeTracker()
   await settle()
   return {
-    document, window, intervals, requests, loadedGames, setPlaying,
+    document, window, get intervals(): Interval[] { return requests.flatMap(row => row.body.intervals) }, requests, loadedGames, setPlaying,
     now: () => now,
     input(type = 'pointerdown', extra: any = {}) { document.emit(type, { isTrusted: true, ...extra }) },
     setPads(value: any[]) { pads = value },
@@ -117,10 +119,11 @@ async function harness(path: string, options: { wanted?: boolean; playing?: bool
     async advance(count = 1) {
       for (let i = 0; i < count; i++) { now += 2000; for (const callback of [...timers.values()]) callback(); await settle() }
     },
-    duration: () => intervals.reduce((sum, interval) => sum + interval.end - interval.start, 0),
-    async accountDuration() {
-      window.emit('ucg999-playtime-sync', { detail: { waits: [] } }); await settle()
-      return requests.filter(row => row.url === '/api/member').flatMap(row => row.body.intervals)
+    async duration() {
+      const waits: Promise<void>[] = []
+      window.emit('ucg999-playtime-sync', { detail: { waits } })
+      await Promise.all(waits)
+      return requests.filter(row => row.url === '/api/member-playtime').flatMap(row => row.body.intervals)
         .reduce((sum: number, interval: Interval) => sum + interval.end - interval.start, 0)
     },
   }
@@ -131,20 +134,20 @@ for (const route of ['poker-king', 'poke-arena', 'red-blue-arena', 'ghost-hunter
     const h = await harness('/zh-CN/' + route, { wanted: route === 'red-blue-arena' })
     assert.deepEqual(h.loadedGames, ['coin-' + route])
     await h.advance(80)
-    assert.equal(h.duration(), 0, 'a ready/running game alone is not human play')
+    assert.equal(await h.duration(), 0, 'a ready/running game alone is not human play')
     h.input()
     const firstInput = h.now()
     for (let i = 0; i < 100; i++) {
       h.input('pointermove'); h.input('keydown', { repeat: true }); h.input('pointerdown', { isTrusted: false })
       await h.advance()
     }
-    assert.equal(h.duration(), 118_000)
+    assert.equal(await h.duration(), 118_000)
     assert.ok(h.intervals.every(row => row.end <= firstInput + 120_000))
     const beforeResume = h.intervals.length, resumedAt = h.now()
     h.input('keydown', { repeat: false }); await h.advance(10)
-    assert.equal(h.duration(), 136_000, 'resuming does not recover time spent idle')
+    assert.equal(await h.duration(), 136_000, 'resuming does not recover time spent idle')
     assert.ok(h.intervals.slice(beforeResume).every(row => row.start >= resumedAt + 2000))
-    assert.equal(await h.accountDuration(), h.duration(), 'member level and independent coin time share the same eligible intervals')
+    assert.ok(h.requests.every(row => row.url === '/api/member-playtime'))
     assert.equal(h.requests.filter(row => row.url === '/api/wanted').length, 0)
   })
 }
@@ -153,7 +156,7 @@ for (const reason of ['blur', 'hidden', 'paused']) {
   test(`React coin activity resets after ${reason} and requires another real operation`, async () => {
     const h = await harness('/zh-CN/poker-king')
     h.input(); await h.advance(10)
-    assert.equal(h.duration(), 18_000)
+    assert.equal(await h.duration(), 18_000)
     if (reason === 'blur') { h.setFocused(false); h.window.emit('blur') }
     if (reason === 'hidden') { h.document.hidden = true; h.document.emit('visibilitychange') }
     if (reason === 'paused') h.setPlaying(false)
@@ -161,9 +164,9 @@ for (const reason of ['blur', 'hidden', 'paused']) {
     h.setFocused(true); h.document.hidden = false; h.setPlaying(true)
     h.document.emit('visibilitychange')
     await h.advance(10)
-    assert.equal(h.duration(), 18_000, 'focus/visibility/resumed animation cannot restart the input window')
+    assert.equal(await h.duration(), 18_000, 'focus/visibility/resumed animation cannot restart the input window')
     h.input('touchstart'); await h.advance(3)
-    assert.equal(h.duration(), 22_000)
+    assert.equal(await h.duration(), 22_000)
   })
 }
 
@@ -171,22 +174,21 @@ test('React coin gamepad changes resume time but a held control and small analog
   const h = await harness('/zh-CN/ghost-hunter')
   const pad = { index: 0, id: 'pad', connected: true, buttons: [{ pressed: true }], axes: [0] }
   h.setPads([pad]); await h.advance(10)
-  assert.equal(h.duration(), 0, 'a connected held button is only a baseline')
+  assert.equal(await h.duration(), 0, 'a connected held button is only a baseline')
   pad.buttons[0].pressed = false; await h.advance()
   pad.buttons[0].pressed = true; await h.advance(75)
-  assert.equal(h.duration(), 120_000, 'held button state cannot renew the window')
+  assert.equal(await h.duration(), 120_000, 'held button state cannot renew the window')
   pad.axes[0] = .2; await h.advance(10)
-  assert.equal(h.duration(), 120_000)
+  assert.equal(await h.duration(), 120_000)
   pad.axes[0] = .6; await h.advance(3)
-  assert.equal(h.duration(), 124_000)
+  assert.equal(await h.duration(), 124_000)
 })
 
 test('React non-coin running-game behavior is preserved and never loads a coin collector', async () => {
   const h = await harness('/zh-CN/games/retro-demo/play')
   await h.advance(100)
   assert.deepEqual(h.loadedGames, [])
-  assert.equal(h.duration(), 0)
-  assert.equal(await h.accountDuration(), 198_000, 'existing non-coin running status continues to accrue account time')
+  assert.equal(await h.duration(), 198_000, 'existing non-coin running status continues to accrue account time')
   h.document.hidden = true; h.document.emit('visibilitychange'); await h.advance(10)
-  assert.equal(await h.accountDuration(), 198_000, 'existing background protection remains in effect')
+  assert.equal(await h.duration(), 198_000, 'existing background protection remains in effect')
 })

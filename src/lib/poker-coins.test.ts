@@ -248,8 +248,8 @@ test('WIN and visit net use actually credited prizes at the CREDIT limit',async(
   assert.equal((await db.query('SELECT visit_net_coins FROM poker_king_sessions')).rows[0].visit_net_coins,18)
 })
 
-test('loading uses browser coins before member coins and entry units match the coin machine',()=>{
-  assert.deepEqual(pokerCreditLoadPlan(100,60,40),{amount:100,browserAmount:60,memberAmount:40})
+test('loading uses only browser coins and entry units match the coin machine',()=>{
+  assert.throws(()=>pokerCreditLoadPlan(100,60,4000),/浏览币不足/)
   assert.deepEqual(pokerCreditLoadPlan(100,200,0),{amount:100,browserAmount:100,memberAmount:0})
   assert.throws(()=>pokerCreditLoadPlan(100,60,39),/不足/)
   assert.equal(pokerEntryCreditAmount(0,20),20);assert.equal(pokerEntryCreditAmount(0,19),0)

@@ -102,3 +102,5 @@ test('fresh preferences default to one coin and fractional refunds round down',a
  assert.equal(t.entries.get('game-adventure-coin-balance'),'5');
  assert.equal(t.game.credit,0);
 });
+
+test('browser-only never prepares or spends member coins on empty browser',async()=>{const t=setup(1500);await t.tick();await t.coin();await t.tick();assert.equal(t.server.balance,1500);assert.equal(t.game.credit,0);assert.ok(t.calls.every(call=>call==='account'))});

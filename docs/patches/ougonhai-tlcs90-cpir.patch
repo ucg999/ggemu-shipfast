@@ -1,0 +1,15 @@
+--- a/src/devices/cpu/tlcs90/tlcs90.cpp
++++ b/src/devices/cpu/tlcs90/tlcs90.cpp
+@@ -1571,9 +1571,10 @@
+ 				m_hl.w.l++;
+ 				m_bc.w.l--;
+ 				F = (F & (IF | CF)) | SZ[b8] | ((m_af.b.h^a8^b8)&HF) | NF;
+-				if ( m_bc.w.l )
++				if ( m_bc.w.l ) F |= VF;
++				// Stop on a match; otherwise later bytes overwrite the successful comparison.
++				if ( m_bc.w.l && !(F & ZF) )
+ 				{
+-					F |= VF;
+ 					m_pc.w.l -= 2;
+ 					Cyc();
+ 				}

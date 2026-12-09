@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS poke_arena_profiles(member_id TEXT PRIMARY KEY, nickname TEXT NOT NULL, state_json TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 0, busy_operation_id TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS poke_arena_operations(member_id TEXT NOT NULL, operation_id TEXT NOT NULL, request_json TEXT NOT NULL, next_state_json TEXT NOT NULL, delta INTEGER NOT NULL, base_version INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending', error TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(member_id,operation_id));
+CREATE TABLE IF NOT EXISTS poke_arena_rankings(member_id TEXT PRIMARY KEY, nickname TEXT NOT NULL, pokemon_count INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0, best_streak INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS idx_poke_rank_pokemon_count ON poke_arena_rankings(pokemon_count DESC, updated_at, member_id);
+CREATE INDEX IF NOT EXISTS idx_poke_rank_wins ON poke_arena_rankings(wins DESC, updated_at, member_id);
+CREATE INDEX IF NOT EXISTS idx_poke_rank_best_streak ON poke_arena_rankings(best_streak DESC, updated_at, member_id);

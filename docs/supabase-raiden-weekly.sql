@@ -1,0 +1,18 @@
+BEGIN;
+CREATE TABLE IF NOT EXISTS public.raiden_visit_totals(game TEXT PRIMARY KEY,visits BIGINT NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS public.raiden_visits(request_id TEXT PRIMARY KEY,created_ms BIGINT NOT NULL);
+ALTER TABLE public.raiden_visit_totals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.raiden_visits ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.raiden_visit_totals,public.raiden_visits FROM anon,authenticated;
+CREATE TABLE IF NOT EXISTS public.raiden_coin_receipts(request_id TEXT PRIMARY KEY,actor_key TEXT NOT NULL REFERENCES public.raiden_players(actor_key) ON DELETE CASCADE,funding TEXT NOT NULL,period_key TEXT NOT NULL,created_ms BIGINT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_raiden_coin_stock ON public.raiden_coin_receipts(actor_key,funding,created_ms,request_id);
+CREATE TABLE IF NOT EXISTS public.raiden_weekly_scores(period_key TEXT NOT NULL,actor_key TEXT NOT NULL REFERENCES public.raiden_players(actor_key) ON DELETE CASCADE,best_score INTEGER NOT NULL,achieved_ms BIGINT NOT NULL,PRIMARY KEY(period_key,actor_key));
+CREATE INDEX IF NOT EXISTS idx_raiden_weekly_best ON public.raiden_weekly_scores(period_key,best_score DESC,achieved_ms,actor_key);
+CREATE TABLE IF NOT EXISTS public.raiden_weekly_awards(period_key TEXT PRIMARY KEY,actor_key TEXT NOT NULL REFERENCES public.raiden_players(actor_key) ON DELETE CASCADE,amount INTEGER NOT NULL DEFAULT 1000,claimed INTEGER NOT NULL DEFAULT 0,claim_request TEXT);
+ALTER TABLE public.raiden_weekly_awards ALTER COLUMN amount SET DEFAULT 1000;
+UPDATE public.raiden_weekly_awards SET amount=1000 WHERE claimed=0 AND amount=2000;
+ALTER TABLE public.raiden_coin_receipts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.raiden_weekly_scores ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.raiden_weekly_awards ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.raiden_coin_receipts,public.raiden_weekly_scores,public.raiden_weekly_awards FROM anon,authenticated;
+COMMIT;

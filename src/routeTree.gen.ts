@@ -72,6 +72,9 @@ import { Route as ApiLibraryCollectionsRouteImport } from './routes/api.library-
 import { Route as ApiLocalCoinSettlementRouteImport } from './routes/api.local-coin-settlement'
 import { Route as ApiLocaleSuggestionRouteImport } from './routes/api/locale-suggestion'
 import { Route as ApiMemberRouteImport } from './routes/api.member'
+import { Route as ApiMemberAvatarRouteImport } from './routes/api.member-avatar'
+import { Route as ApiMemberCheckinRouteImport } from './routes/api.member-checkin'
+import { Route as ApiMemberPlaytimeRouteImport } from './routes/api.member-playtime'
 import { Route as ApiMsaicheRouteImport } from './routes/api.msaiche'
 import { Route as ApiOwnerSiteStatsRouteImport } from './routes/api.owner-site-stats'
 import { Route as ApiPokeArenaRouteImport } from './routes/api.poke-arena'
@@ -414,6 +417,21 @@ const ApiMemberRoute = ApiMemberRouteImport.update({
   path: '/api/member',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMemberAvatarRoute = ApiMemberAvatarRouteImport.update({
+  id: '/api/member-avatar',
+  path: '/api/member-avatar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMemberCheckinRoute = ApiMemberCheckinRouteImport.update({
+  id: '/api/member-checkin',
+  path: '/api/member-checkin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMemberPlaytimeRoute = ApiMemberPlaytimeRouteImport.update({
+  id: '/api/member-playtime',
+  path: '/api/member-playtime',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMsaicheRoute = ApiMsaicheRouteImport.update({
   id: '/api/msaiche',
   path: '/api/msaiche',
@@ -603,6 +621,9 @@ export interface FileRoutesByFullPath {
   '/api/local-coin-settlement': typeof ApiLocalCoinSettlementRoute
   '/api/locale-suggestion': typeof ApiLocaleSuggestionRoute
   '/api/member': typeof ApiMemberRoute
+  '/api/member-avatar': typeof ApiMemberAvatarRoute
+  '/api/member-checkin': typeof ApiMemberCheckinRoute
+  '/api/member-playtime': typeof ApiMemberPlaytimeRoute
   '/api/msaiche': typeof ApiMsaicheRoute
   '/api/owner-site-stats': typeof ApiOwnerSiteStatsRoute
   '/api/poke-arena': typeof ApiPokeArenaRoute
@@ -691,6 +712,9 @@ export interface FileRoutesByTo {
   '/api/local-coin-settlement': typeof ApiLocalCoinSettlementRoute
   '/api/locale-suggestion': typeof ApiLocaleSuggestionRoute
   '/api/member': typeof ApiMemberRoute
+  '/api/member-avatar': typeof ApiMemberAvatarRoute
+  '/api/member-checkin': typeof ApiMemberCheckinRoute
+  '/api/member-playtime': typeof ApiMemberPlaytimeRoute
   '/api/msaiche': typeof ApiMsaicheRoute
   '/api/owner-site-stats': typeof ApiOwnerSiteStatsRoute
   '/api/poke-arena': typeof ApiPokeArenaRoute
@@ -781,6 +805,9 @@ export interface FileRoutesById {
   '/api/local-coin-settlement': typeof ApiLocalCoinSettlementRoute
   '/api/locale-suggestion': typeof ApiLocaleSuggestionRoute
   '/api/member': typeof ApiMemberRoute
+  '/api/member-avatar': typeof ApiMemberAvatarRoute
+  '/api/member-checkin': typeof ApiMemberCheckinRoute
+  '/api/member-playtime': typeof ApiMemberPlaytimeRoute
   '/api/msaiche': typeof ApiMsaicheRoute
   '/api/owner-site-stats': typeof ApiOwnerSiteStatsRoute
   '/api/poke-arena': typeof ApiPokeArenaRoute
@@ -872,6 +899,9 @@ export interface FileRouteTypes {
     | '/api/local-coin-settlement'
     | '/api/locale-suggestion'
     | '/api/member'
+    | '/api/member-avatar'
+    | '/api/member-checkin'
+    | '/api/member-playtime'
     | '/api/msaiche'
     | '/api/owner-site-stats'
     | '/api/poke-arena'
@@ -960,6 +990,9 @@ export interface FileRouteTypes {
     | '/api/local-coin-settlement'
     | '/api/locale-suggestion'
     | '/api/member'
+    | '/api/member-avatar'
+    | '/api/member-checkin'
+    | '/api/member-playtime'
     | '/api/msaiche'
     | '/api/owner-site-stats'
     | '/api/poke-arena'
@@ -1049,6 +1082,9 @@ export interface FileRouteTypes {
     | '/api/local-coin-settlement'
     | '/api/locale-suggestion'
     | '/api/member'
+    | '/api/member-avatar'
+    | '/api/member-checkin'
+    | '/api/member-playtime'
     | '/api/msaiche'
     | '/api/owner-site-stats'
     | '/api/poke-arena'
@@ -1112,6 +1148,9 @@ export interface RootRouteChildren {
   ApiLocalCoinSettlementRoute: typeof ApiLocalCoinSettlementRoute
   ApiLocaleSuggestionRoute: typeof ApiLocaleSuggestionRoute
   ApiMemberRoute: typeof ApiMemberRoute
+  ApiMemberAvatarRoute: typeof ApiMemberAvatarRoute
+  ApiMemberCheckinRoute: typeof ApiMemberCheckinRoute
+  ApiMemberPlaytimeRoute: typeof ApiMemberPlaytimeRoute
   ApiMsaicheRoute: typeof ApiMsaicheRoute
   ApiOwnerSiteStatsRoute: typeof ApiOwnerSiteStatsRoute
   ApiPokeArenaRoute: typeof ApiPokeArenaRoute
@@ -1569,6 +1608,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMemberRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/member-avatar': {
+      id: '/api/member-avatar'
+      path: '/api/member-avatar'
+      fullPath: '/api/member-avatar'
+      preLoaderRoute: typeof ApiMemberAvatarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/member-checkin': {
+      id: '/api/member-checkin'
+      path: '/api/member-checkin'
+      fullPath: '/api/member-checkin'
+      preLoaderRoute: typeof ApiMemberCheckinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/member-playtime': {
+      id: '/api/member-playtime'
+      path: '/api/member-playtime'
+      fullPath: '/api/member-playtime'
+      preLoaderRoute: typeof ApiMemberPlaytimeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/msaiche': {
       id: '/api/msaiche'
       path: '/api/msaiche'
@@ -1894,6 +1954,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLocalCoinSettlementRoute: ApiLocalCoinSettlementRoute,
   ApiLocaleSuggestionRoute: ApiLocaleSuggestionRoute,
   ApiMemberRoute: ApiMemberRoute,
+  ApiMemberAvatarRoute: ApiMemberAvatarRoute,
+  ApiMemberCheckinRoute: ApiMemberCheckinRoute,
+  ApiMemberPlaytimeRoute: ApiMemberPlaytimeRoute,
   ApiMsaicheRoute: ApiMsaicheRoute,
   ApiOwnerSiteStatsRoute: ApiOwnerSiteStatsRoute,
   ApiPokeArenaRoute: ApiPokeArenaRoute,

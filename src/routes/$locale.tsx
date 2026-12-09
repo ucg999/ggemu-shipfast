@@ -12,6 +12,7 @@ const INNER_PAGE_COIN_OPPORTUNITY_KEY = 'inner-page-coin-opportunity'
 const ENGLISH_SUGGESTION_DISMISSED_KEY = 'ucg999-english-suggestion-dismissed'
 
 type HomeSearch = {
+  login?: 1
   category?: string
   platform?: string
   sort?: GameSearchSort
@@ -21,6 +22,7 @@ type HomeSearch = {
 
 function validateHomeSearch(search: Record<string, unknown>): HomeSearch {
   return {
+    ...(String(search.login) === '1' ? { login: 1 as const } : {}),
     category: normalizeFilterValue(search.category),
     platform: normalizeFilterValue(search.platform),
     sort: normalizeHomeSort(search.sort),
@@ -69,11 +71,13 @@ function parseHomeSearchStr(searchStr: string) {
     'sort',
     'template',
     'view',
+    'login',
   ])
   const hasSupportedParamsOnly = Array.from(searchParams.keys()).every((key) =>
     supportedKeys.has(key),
   )
   const hasInvalidValue =
+    (searchParams.has('login') && searchParams.get('login') !== '1') ||
     (searchParams.has('template') && !template) ||
     (searchParams.has('sort') && !sort) ||
     (searchParams.has('view') && !view)
@@ -117,6 +121,7 @@ export const Route = createFileRoute('/$locale')({
         params: { locale: params.locale },
         replace: true,
         search: {
+          ...(new URLSearchParams(location.searchStr).get('login') === '1' ? { login: 1 as const } : {}),
           ...(category ? { category } : {}),
           ...(platform ? { platform } : {}),
           ...(sort ? { sort } : {}),

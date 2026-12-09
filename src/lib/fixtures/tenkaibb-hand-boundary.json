@@ -1,0 +1,102 @@
+[
+  {
+    "credit": 0,
+    "bet": 0,
+    "rawBet": 0,
+    "inserted": 0,
+    "paidOut": 0,
+    "phase": 0,
+    "mode": 1,
+    "starts": 0
+  },
+  {
+    "credit": 0,
+    "bet": 0,
+    "rawBet": 0,
+    "inserted": 1,
+    "paidOut": 0,
+    "phase": 0,
+    "mode": 1,
+    "starts": 0
+  },
+  {
+    "credit": 1,
+    "bet": 0,
+    "rawBet": 0,
+    "inserted": 1,
+    "paidOut": 0,
+    "phase": 1,
+    "mode": 2,
+    "starts": 0
+  },
+  {
+    "credit": 1,
+    "bet": 0,
+    "rawBet": 0,
+    "inserted": 2,
+    "paidOut": 0,
+    "phase": 1,
+    "mode": 2,
+    "starts": 0
+  },
+  {
+    "credit": 2,
+    "bet": 0,
+    "rawBet": 0,
+    "inserted": 2,
+    "paidOut": 0,
+    "phase": 1,
+    "mode": 2,
+    "starts": 0
+  },
+  {
+    "credit": 2,
+    "bet": 0,
+    "rawBet": 0,
+    "inserted": 3,
+    "paidOut": 0,
+    "phase": 1,
+    "mode": 2,
+    "starts": 0
+  },
+  {
+    "credit": 3,
+    "bet": 0,
+    "rawBet": 0,
+    "inserted": 3,
+    "paidOut": 0,
+    "phase": 1,
+    "mode": 2,
+    "starts": 0
+  },
+  {
+    "credit": 2,
+    "bet": 1,
+    "rawBet": 1,
+    "inserted": 3,
+    "paidOut": 0,
+    "phase": 1,
+    "mode": 2,
+    "starts": 0
+  },
+  {
+    "credit": 2,
+    "bet": 1,
+    "rawBet": 1,
+    "inserted": 3,
+    "paidOut": 0,
+    "phase": 2,
+    "mode": 8,
+    "starts": 0
+  },
+  {
+    "credit": 2,
+    "bet": 1,
+    "rawBet": 1,
+    "inserted": 3,
+    "paidOut": 0,
+    "phase": 1,
+    "mode": 2,
+    "starts": 0
+  }
+]

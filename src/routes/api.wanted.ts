@@ -161,14 +161,20 @@ export const Route = createFileRoute('/api/wanted')({
         `).bind(periodKey).all<WantedRow>()
         const posterAssignments = await ensureWantedPosterAssignments(periodKey, rows.results.slice(0, 3))
         const lastWeekChampion = await leaderboardDb().prepare(`
-          SELECT display_name FROM wanted_weekly_awards
+          SELECT member_id, display_name FROM wanted_weekly_awards
           WHERE period_key < ? AND rank = 1
           ORDER BY period_key DESC LIMIT 1
-        `).bind(periodKey).first<{ display_name: string }>()
+        `).bind(periodKey).first<{ member_id: string | null; display_name: string }>()
+        const ids = [...new Set([...rows.results.map(row => row.member_id), lastWeekChampion?.member_id].filter((id): id is string => Boolean(id)))]
+        const players = ids.length ? (await memberDb().prepare(
+          `SELECT id, player_number FROM members WHERE id IN (${ids.map(() => '?').join(',')})`
+        ).bind(...ids).all<{ id: string; player_number: number }>()).results : []
+        const numbers = new Map(players.map(player => [player.id, Number(player.player_number)] as const))
         return {
-          leaders: rows.results.map((row, index) => ({ rank: index + 1, displayName: row.display_name, seconds: row.weighted_minutes, posterNumber: posterAssignments.get(row.participant_key) })),
+          leaders: rows.results.map((row, index) => ({ rank: index + 1, displayName: row.display_name, playerNumber: numbers.get(row.member_id ?? ''), seconds: row.weighted_minutes, posterNumber: posterAssignments.get(row.participant_key) })),
           onlineLeader: null,
           lastWeekChampion: lastWeekChampion?.display_name ?? null,
+          lastWeekChampionNumber: numbers.get(lastWeekChampion?.member_id ?? ''),
         }
       }, url.searchParams.get('refresh') === '1')
       const [member, publicRanking] = await Promise.all([memberPromise, publicRankingPromise])
@@ -184,6 +190,7 @@ export const Route = createFileRoute('/api/wanted')({
         rewardDestination: member ? 'member' : 'browser',
         expiredRewards,
         lastWeekChampion: publicRanking.lastWeekChampion,
+        lastWeekChampionNumber: publicRanking.lastWeekChampionNumber,
       }, { headers: { 'Cache-Control': 'private, no-store' } })
     },
     POST: async ({ request }) => {

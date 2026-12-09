@@ -5,7 +5,7 @@ import vm from 'node:vm'
 import { addCoinReward } from './coin-wallet.ts'
 import { calculateGameCoinAward, resolveGameSessionMultiplier, GAME_SESSION_COIN_CAP, PRO_GAME_SESSION_COIN_CAP } from './game-session-coins.ts'
 
-test('guest GGemu gameplay earns check-in-multiplied coins while keeping periodic and final session limits', () => {
+test('guest GGemu gameplay ignores old check-in bonuses while keeping periodic and final session limits', () => {
   const source=fs.readFileSync('src/routes/$locale.games.$gameId.play.tsx','utf8')
   const body=source.match(/const collectDueSessionCoins = useCallback\(\(\) => \{([\s\S]*?)\n  \}, \[isProGame\]\)/)![1]
   for(const isProGame of [false,true])for(const streak of [1,3,1000]){
@@ -19,7 +19,7 @@ test('guest GGemu gameplay earns check-in-multiplied coins while keeping periodi
         getCurrentActivePlayTime:()=>clock,getCurrentMemberSession:()=>null,addStoredGameCoins:(amount:number,remaining:number)=>addCoinReward(amount,remaining).awarded}
       vm.runInNewContext('globalThis.collect = () => {'+body+'\n}',context)
       clock=299999;assert.equal(context.collect().coins,0)
-      const first=Math.min((isProGame?10:5)*streak,isProGame?100:50)
+      const first=Math.min((isProGame?10:5),isProGame?100:50)
       clock=300000;assert.equal(context.collect().coins,first)
       assert.equal(context.collect().coins,first)
       clock=30000000;assert.equal(context.collect().coins,isProGame?100:50)
