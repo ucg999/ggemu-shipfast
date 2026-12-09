@@ -4,7 +4,11 @@ body { margin: 0; min-width: 280px; overscroll-behavior: none; }
 .app { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
 .topbar { width: min(100%, 640px); display: flex; align-items: center; gap: 10px; min-height: 34px; }
 .topbar h1 { margin: 0; font-size: 18px; line-height: 1.3; }
-#exit-game { margin-left: auto; padding: 5px 12px; min-height: 32px; font-size: 13px; }
+#open-ranks { margin-left: auto; }
+.round-save { position: relative; }
+#save-round { width: 100%; height: 100%; padding-inline: 2px; white-space: nowrap; }
+#open-ranks, #exit-game { padding: 5px 10px; min-height: 32px; font-size: 13px; }
+#save-feedback:not(:empty) { position: absolute; z-index: 3; bottom: 100%; right: 0; white-space: nowrap; background: #29231b; color: #fff3d7; padding: 4px 8px; border-radius: 4px; pointer-events: none; font-size: 13px; }
 #machine { position: relative; flex: none; width: min(100%, calc((100vh - 224px) * 1600 / 1820), 780px); width: min(100%, calc((100dvh - 224px) * 1600 / 1820), 780px); aspect-ratio: 1600 / 1820; background: #e6e6e6; overflow: hidden; }
 #artwork, #bet-controls { position: absolute; inset: 0; }
 #artwork { pointer-events: none; }
@@ -39,7 +43,17 @@ button:focus-visible, select:focus-visible { outline: 2px solid #ffe0a0; outline
 .shift-right { grid-area: right; }
 .high { grid-area: high; }
 .low { grid-area: low; }
-.funding-controls { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 6px; }
+.funding-controls { display: grid; grid-template-columns: 1fr 1fr 1fr minmax(70px,1.15fr); gap: 6px; }
+#ranks { width: min(360px,94vw); max-height: 82dvh; padding: 15px; border: 1px solid #795b31; border-radius: 14px; color: #f6dfad; background: #201810; }
+#ranks::backdrop { background: #000a; }
+#ranks header, #rank-rows li { display: flex; align-items: center; gap: 9px; }
+#ranks h2 { flex: 1; margin: 0; font-size: 18px; }
+#rank-rows { padding: 0; margin: 8px 0 0; }
+#rank-status:empty, #rank-rows:empty { display: none; }
+#rank-rows li { padding: 5px 0; border-top: 1px solid #513d29; font-variant-numeric: tabular-nums; }
+.rank-place { min-width: 2ch; color: #c39b61; text-align: center; }
+.rank-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-avatar { width: 32px; height: 32px; object-fit: contain; }
 .funding-controls > * { min-width: 0; min-height: 40px; }
 .funding-controls select { width: 100%; padding: 7px 5px; background-color: #241a10; }
 .funding-controls option { background: #241a10; color: #f4d79c; }

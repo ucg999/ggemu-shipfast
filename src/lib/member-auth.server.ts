@@ -64,7 +64,7 @@ export function originalGamesUseSupabase() {
 
 // Original-game reads and writes always use D1, regardless of legacy variables.
 export function originalGameDb() {
-  const db = env.LEADERBOARD_DB
+  const db = env.LEADERBOARD_DB || localPreviewMemberDb()
   if (!db) throw new Error('原创游戏 D1 数据库尚未绑定')
   return db
 }

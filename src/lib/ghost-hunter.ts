@@ -1,6 +1,8 @@
 export type Cell = [number, number]
 export type Placement = { x: number; y: number; rotation: number }
-export const GHOST_CLEAR_REWARD = 10
+export function ghostClearReward(consecutiveClears: number) {
+  return Math.min(100, consecutiveClears * 10)
+}
 export const LEVELS = [
   { id: 31, image: '/ghost-hunter/level-31.webp', ghosts: [[0, 0], [1, 0], [2, 1], [0, 2], [2, 2], [3, 2]] },
   { id: 3, image: '/ghost-hunter/level-3.webp', ghosts: [[0, 0], [1, 0], [0, 2], [1, 2], [1, 3], [3, 3]] },

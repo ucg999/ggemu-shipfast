@@ -103,6 +103,7 @@
   const keyBits = { Enter:8, Space:8, ArrowUp:9, ArrowDown:10, ArrowLeft:11, ArrowRight:12 };
   for (let i = 1; i <= 8; i++) { keyBits['Digit' + i] = i - 1; keyBits['Numpad' + i] = i - 1; }
   window.addEventListener('keydown', event => {
+    if (document.getElementById('ranks')?.open) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.('input,select,textarea,summary') || (event.target.closest?.('button') && ['Enter','Space'].includes(event.code))) return;
     if (event.code === 'KeyC' || event.code === 'KeyR') { event.preventDefault(); if (!event.repeat) void walletAction(event.code === 'KeyC' ? 'fund' : 'cashout'); return; }
     const bit = keyBits[event.code]; if (!canPlay() || bit === undefined) return;

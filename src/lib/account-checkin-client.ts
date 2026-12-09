@@ -7,6 +7,7 @@ import {
   withBrowserCoinLock,
 } from './coin-wallet.ts'
 export const ACCOUNT_CHECKIN_EVENT = 'ucg999-account-checkin-change'
+export const ACCOUNT_CHECKIN_SYNC_MS = 15_000
 export const ACCOUNT_CHECKIN_KEY = 'ucg999-account-checkin-v1:'
 export type AccountCheckin = {
   memberId: string
@@ -90,10 +91,11 @@ export function refreshAccountCheckin(force = false): Promise<AccountCheckin> {
   const id = getCurrentMemberSession()?.id
   if (!id) return Promise.resolve(fallback())
   if (loads.has(id)) return loads.get(id)!
-  if (!force && !hasPendingAccountCheckin() && readAccountCheckinSnapshot().initialized && Date.now() - (loaded.get(id) || 0) < 30000)
+  if (!force && !hasPendingAccountCheckin() && readAccountCheckinSnapshot().initialized && Date.now() - (loaded.get(id) || 0) < ACCOUNT_CHECKIN_SYNC_MS - 1000)
     return Promise.resolve(readAccountCheckinSnapshot())
   const task = (async () => {
     if (hasPendingAccountCheckin()) await claimAccountCheckinReward()
+    const before = readAccountCheckinSnapshot()
     let r = await fetch('/api/member-checkin', {
         credentials: 'same-origin',
         cache: 'no-store',
@@ -114,6 +116,10 @@ export function refreshAccountCheckin(force = false): Promise<AccountCheckin> {
     }
     if (!r.ok || v.state?.memberId !== id)
       throw Error(v.error || '签到记录读取失败')
+    // A claim in another tab can finish while this GET is still in flight.
+    const current = readAccountCheckinSnapshot()
+    if (!before.completed && !v.state.completed && current.completed && current.memberId === id && current.day === v.state.day)
+      return current
     publish(v.state)
     loaded.set(id, Date.now())
     return v.state

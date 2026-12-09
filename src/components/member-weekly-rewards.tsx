@@ -44,7 +44,7 @@ async function checkArcade(game: string, title: string): Promise<Award[]> {
   }))
 }
 
-export function MemberWeeklyRewards() {
+export function MemberWeeklyRewards({ pokerOnly = false }: { pokerOnly?: boolean } = {}) {
   const memberId = useMemberSession()?.id
   const dialog = useRef<HTMLDialogElement>(null)
   const claimingRef = useRef(false)
@@ -65,9 +65,10 @@ export function MemberWeeklyRewards() {
     const receive = (rows: Award[]) => {
       if (active && getCurrentMemberSession()?.id === memberId && rows.length) setAwards(previous => [...previous, ...rows.filter(row => row.coins > 0)])
     }
-    const checks = [
+    const checkPoker = () => checkBoard('/api/poker-king', 'poker', '扑克王净赢周榜', { action: 'claim-weekly-reward' }, true)
+    const checks = pokerOnly ? [checkPoker] : [
       ...communityBoards.map(([channel, title]) => () => checkBoard('/api/coin-challenge-community?channel=' + channel, channel, title, { action: 'claim-weekly-reward', channel })),
-      () => checkBoard('/api/poker-king', 'poker', '扑克王净赢周榜', { action: 'claim-weekly-reward' }, true),
+      checkPoker,
       ...arcadeBoards.map(([game, title]) => () => checkArcade(game, title)),
     ]
     async function loadBoards() {
@@ -77,7 +78,7 @@ export function MemberWeeklyRewards() {
     }
     void loadBoards()
     return () => { active = false }
-  }, [memberId])
+  }, [memberId, pokerOnly])
 
   const visible = Boolean(memberId && !dismissed && (awards.length || status))
   useEffect(() => {

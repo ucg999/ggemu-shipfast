@@ -1,3 +1,4 @@
+import { PlayerAvatar } from './player-avatar'
 import { BONUS_RANK_NAMES, type BonusRankEvent, type BonusChampion } from '#/lib/coin-bonus-ranking'
 import { useEffect, useRef, useState } from 'react'
 
@@ -10,13 +11,14 @@ export type RankableCoinWin = { amount: number; id: string }
 type LeaderboardEntry = {
   rank: number
   displayName: string
+  playerNumber?: number
   score: number
   wins?: number
   losses?: number
   updatedAt: string
 }
 
-type WeeklyCoinEntry = { rank: number; displayName: string; coins: number }
+type WeeklyCoinEntry = { playerNumber?: number; rank: number; displayName: string; coins: number }
 type PendingReward = { periodKey: string; coins: number }
 type PublicCommunityData = {
   singleCashoutLeaderboard?: WeeklyCoinEntry[]; bonusChampions?: BonusChampion[]; leaderboard?: LeaderboardEntry[];
@@ -230,7 +232,7 @@ export function CoinChallengeCommunity({
       <div className={inlineLauncher ? 'relative z-30 flex shrink-0 items-center gap-1.5' : standalone ? 'fixed right-3 top-3 z-[180] flex items-center gap-1.5 sm:right-5 sm:top-5' : 'absolute right-20 top-4 z-30 flex items-center gap-1.5 sm:right-28 sm:top-5'}>
         {onlineCount !== undefined ? <span className="absolute right-0 top-full mt-1 whitespace-nowrap rounded-lg bg-black/80 px-2 py-1 text-[11px] text-emerald-200" aria-live="polite">在线 {onlineCount} 人</span> : null}
         {sessionHits ? <div className="grid grid-cols-2 gap-x-2 rounded-lg bg-black/80 px-2 py-1 text-[11px] leading-4 text-amber-200" aria-live="polite"><div>幸运格 {sessionHits.lucky} 次</div><div>黄金格 {sessionHits.gold} 次</div><div>幽灵格 {sessionHits.ghost} 次</div><div>炸弹格 {sessionHits.bomb} 次</div></div> : null}
-        <button className="flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-black/75 px-3 py-2 text-xs font-semibold text-amber-300 shadow-lg hover:bg-black" onClick={openLeaderboard} type="button">
+        <button className="flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-black/75 px-3 py-2 text-xs font-semibold text-amber-300 shadow-lg hover:bg-black" onClick={openLeaderboard} aria-label="排行榜" type="button">
           <i className="ri-trophy-line" /> 排行榜
         </button>
       </div>
@@ -246,7 +248,7 @@ export function CoinChallengeCommunity({
             {leaderboardTitle ? <p className="mb-2 text-center text-xs font-bold text-amber-300">{leaderboardTitle}</p> : null}
             {channel === 'coin-challenge' || channel === 'ghost-hunter' ? <h3 className="mb-2 text-center text-xs font-black text-amber-300">总榜</h3> : null}
             <div className="space-y-1">
-              {leaderboard.slice(0, channel === 'coin-challenge' ? 3 : 10).map(item => <div className="grid grid-cols-[36px_1fr_auto] items-center rounded-xl bg-white/5 px-3 py-2 text-sm" key={`${item.rank}-${item.displayName}`}><b className={item.rank <= 3 ? 'text-amber-300' : 'text-white/40'}>#{item.rank}</b><span className="truncate">{item.displayName}</span><strong>{channel === 'red-blue-arena' ? `胜 ${item.wins ?? 0} · 负 ${item.losses ?? 0}` : item.score}</strong></div>)}
+              {leaderboard.slice(0, channel === 'coin-challenge' ? 3 : 10).map(item => <div className="grid grid-cols-[36px_1fr_auto] items-center rounded-xl bg-white/5 px-3 py-2 text-sm" key={`${item.rank}-${item.displayName}`}><b className={item.rank <= 3 ? 'text-amber-300' : 'text-white/40'}>#{item.rank}</b><span className="flex min-w-0 items-center gap-1.5">{channel !== 'coin-challenge' && <PlayerAvatar playerNumber={item.playerNumber} size="1.75rem" />}<span className="truncate">{item.displayName}</span></span><strong>{channel === 'red-blue-arena' ? `胜 ${item.wins ?? 0} · 负 ${item.losses ?? 0}` : item.score}</strong></div>)}
               {!leaderboard.length ? <p className="py-10 text-center text-sm text-white/40">暂时还没有挑战成绩</p> : null}
             </div>
             {channel === 'coin-challenge' ? <>
@@ -255,7 +257,7 @@ export function CoinChallengeCommunity({
             </> : null}
             {channel === 'ghost-hunter' ? <>
               <div className="mt-2 rounded-lg border border-amber-300/30 bg-amber-400/10 px-1.5 py-1 text-center text-[10px] leading-4 text-amber-200">周榜冠军奖 <strong className="text-xs font-bold text-yellow-300">1,000</strong> 游戏币</div>
-              <WeeklyCoinRanking title="本周连续过关榜" entries={weeklyLeaderboard} tone="bounty" unit="关" />
+              <WeeklyCoinRanking title="本周连续过关榜" entries={weeklyLeaderboard} avatars tone="bounty" unit="关" />
               <p className="mt-3 text-center text-[11px] leading-5 text-white/45">按本周最高连续过关数排名；北京时间每周一 03:00 结算，仅登录玩家参与排名。</p>
               <p className="mt-3 text-center text-xs font-semibold text-amber-200">上周冠军获得者：{lastWeekChampion || '暂无记录'}</p>
             </> : null}
@@ -270,8 +272,8 @@ export function CoinChallengeCommunity({
               <p className="mt-3 text-center text-[11px] leading-5 text-white/45">炸弹格与幽灵格命中次数合计排名，显示前5名；北京时间每周一 03:00 结算，仅登录玩家参与。同一周每人只能领取退币奖或炸弹奖其中一项，退币冠军优先，炸弹奖顺延给下一位符合条件的玩家。</p>
             </> : null}
             {channel === 'red-blue-arena' ? <>
-              <WeeklyCoinRanking title="悬赏令 · 本周赢得游戏币" entries={bountyLeaderboard} tone="bounty" />
-              <WeeklyCoinRanking title="逮捕令 · 本周输掉游戏币" entries={arrestLeaderboard} tone="arrest" />
+              <WeeklyCoinRanking title="悬赏令 · 本周赢得游戏币" entries={bountyLeaderboard} avatars tone="bounty" />
+              <WeeklyCoinRanking title="逮捕令 · 本周输掉游戏币" entries={arrestLeaderboard} avatars tone="arrest" />
               <p className="mt-3 text-center text-[11px] leading-5 text-white/45">北京时间每周一 03:00 结算；当逮捕令累计总和高于悬赏令累计总和时，逮捕令第一名获得两榜总和的差额游戏币。同一玩家同时位列两榜第一，也可以正常领取奖励。</p>
               <p className="mt-3 text-center text-xs font-semibold text-amber-200">上周冠军获得者：{lastWeekChampion || '暂无记录'}</p>
             </> : null}
@@ -304,11 +306,11 @@ export function CoinChallengeCommunity({
   )
 }
 
-function WeeklyCoinRanking({ title, entries, tone, unit = 'coin' }: { title: string; entries: WeeklyCoinEntry[]; tone: 'bounty' | 'arrest'; unit?: 'coin' | '关' | '次' }) {
+function WeeklyCoinRanking({ title, entries, tone, avatars = false, unit = 'coin' }: { avatars?: boolean; title: string; entries: WeeklyCoinEntry[]; tone: 'bounty' | 'arrest'; unit?: 'coin' | '关' | '次' }) {
   return <section className="mt-4 border-t border-white/10 pt-3">
     <h3 className={`mb-2 text-center text-xs font-black ${tone === 'bounty' ? 'text-yellow-300' : 'text-red-300'}`}>{title}</h3>
     <div className="space-y-1.5">
-      {entries.slice(0, 10).map(item => <div className="grid grid-cols-[32px_1fr_auto] items-center rounded-xl bg-white/5 px-3 py-2 text-xs" key={`${tone}-${item.rank}-${item.displayName}`}><b className={item.rank <= 3 ? 'text-amber-300' : 'text-white/40'}>#{item.rank}</b><span className="truncate">{item.displayName}</span><strong>{unit === 'coin' ? `🪙 ${item.coins}` : `${item.coins} ${unit}`}</strong></div>)}
+      {entries.slice(0, 10).map(item => <div className="grid grid-cols-[32px_1fr_auto] items-center rounded-xl bg-white/5 px-3 py-2 text-xs" key={`${tone}-${item.rank}-${item.displayName}`}><b className={item.rank <= 3 ? 'text-amber-300' : 'text-white/40'}>#{item.rank}</b><span className="flex min-w-0 items-center gap-1.5">{avatars && <PlayerAvatar playerNumber={item.playerNumber} size="1.75rem" />}<span className="truncate">{item.displayName}</span></span><strong>{unit === 'coin' ? `🪙 ${item.coins}` : `${item.coins} ${unit}`}</strong></div>)}
       {!entries.length ? <p className="py-4 text-center text-xs text-white/35">暂时没有记录</p> : null}
     </div>
   </section>

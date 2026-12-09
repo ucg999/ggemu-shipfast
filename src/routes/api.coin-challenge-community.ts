@@ -1,3 +1,4 @@
+import { rankingPlayerNumbers } from '#/lib/ranking-player-numbers.server'
 import { GAME_RANKINGS_ENABLED } from '#/lib/game-rankings'
 import { MAX_MEMBER_COIN_BALANCE } from '../lib/member-coin-limits.ts'
 import { ensureOriginalGameSchema } from '#/lib/original-game-storage.server'
@@ -10,7 +11,7 @@ import { assertSameOrigin, getMemberFromRequest, jsonError, originalGameDb as le
 import { cachedPublicRanking as cachePublicRanking } from '#/lib/edge-ranking-cache.server'
 import { COIN_WEEKLY_REWARDS_SQL, settleBombWeeklyRewards } from '#/lib/coin-weekly-rewards.server'
 
-type RankRow = { display_name: string; score: number; wins: number; losses: number; updated_at: string }
+type RankRow = { player_id: string; display_name: string; score: number; wins: number; losses: number; updated_at: string }
 type WeeklyCoinRow = { player_id: string; display_name: string; coins: number }
 type CoinWeeklyAward = { period_key: string; reward_coins: number; reward_type: 'cashout' | 'bomb' }
 type PresenceRow = { member_id: string; display_name: string; bets_json: string; game_mode: string; credits: number; room_id: string | null; room_seat: number | null; last_seen_at: string }
@@ -26,13 +27,13 @@ export const Route = createFileRoute('/api/coin-challenge-community')({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        if (!GAME_RANKINGS_ENABLED) return Response.json({ leaderboard: [], pendingRewards: [], disabled: true })
-        await ensureStorage()
         const searchParams = new URL(request.url).searchParams
+        const channel = normalizeChatChannel(searchParams.get('channel'))
+        if (channel === 'coin-challenge' && !GAME_RANKINGS_ENABLED) return Response.json({ leaderboard: [], pendingRewards: [], disabled: true })
+        await ensureStorage()
         const force = searchParams.get('refresh') === '1'
         const cachedPublicRanking = <T>(key:string, ttl:number, load:()=>Promise<T>) => readCachedPublicRanking(key,ttl,load,force)
         const rewardsOnly = searchParams.get('rewardsOnly') === '1'
-        const channel = normalizeChatChannel(searchParams.get('channel'))
         const leaderboardMode = normalizeArenaMode(searchParams.get('mode'))
         if (searchParams.get('round') === '1' || searchParams.get('room') === '1') {
           return jsonError('联机功能已关闭', 410)
@@ -47,8 +48,8 @@ export const Route = createFileRoute('/api/coin-challenge-community')({
           if (channel === 'ghost-hunter') await settleGhostHunterWeeks()
           return true
         })
-        const rankPromise = rewardsOnly ? Promise.resolve({ results: [] as RankRow[] }) : cachedPublicRanking<{ results: RankRow[] }>(`community-main-${leaderboardGame}-${leaderboardPeriodKey}`, 3600, () => leaderboardDb().prepare(`
-          SELECT p.nickname AS display_name, ${leaderboardMetric} AS score, s.wins, s.losses, s.updated_at
+        const rankPromise = rewardsOnly ? Promise.resolve({ results: [] as RankRow[] }) : cachedPublicRanking<{ results: RankRow[] }>(`community-main-v2-${leaderboardGame}-${leaderboardPeriodKey}`, 3600, () => leaderboardDb().prepare(`
+          SELECT s.player_id, p.nickname AS display_name, ${leaderboardMetric} AS score, s.wins, s.losses, s.updated_at
           FROM leaderboard_scores s JOIN leaderboard_players p ON p.player_id = s.player_id
           WHERE s.game_id = ? AND s.period_type = 'all' AND s.period_key = ? AND ${channel === 'red-blue-arena' ? '(s.wins + s.losses)' : leaderboardMetric} > 0
           ORDER BY ${leaderboardMetric} DESC, s.losses ASC, s.updated_at ASC LIMIT ${channel === 'coin-challenge' ? 3 : 10}
@@ -150,13 +151,16 @@ export const Route = createFileRoute('/api/coin-challenge-community')({
         const historicalRankings = !rewardsOnly && channel === 'coin-challenge'
           ? await getHistoricalRankings(force)
           : { singleCashouts: [], bonusChampions: [] }
+        const numbers = await rankingPlayerNumbers(channel !== 'coin-challenge'
+          ? [...rankResult.results, ...bountyResult.results, ...arrestResult.results, ...ghostWeeklyResult.results].map(row => row.player_id)
+          : [])
         return Response.json({
           singleCashoutLeaderboard: historicalRankings.singleCashouts.map((row, index) => ({ rank: index + 1, displayName: row.display_name, coins: row.coins })),
           bonusChampions: historicalRankings.bonusChampions,
-          leaderboard: rankResult.results.map((row: RankRow, index: number) => ({ rank: index + 1, displayName: row.display_name, score: row.score, wins: row.wins, losses: row.losses, updatedAt: row.updated_at })),
-          bountyLeaderboard: bountyResult.results.map((row, index) => ({ rank: index + 1, displayName: row.display_name, coins: row.coins })),
-          arrestLeaderboard: arrestResult.results.map((row, index) => ({ rank: index + 1, displayName: row.display_name, coins: row.coins })),
-          weeklyLeaderboard: (channel === 'ghost-hunter' ? ghostWeeklyResult.results : coinWeeklyResult.results).map((row, index) => ({ rank: index + 1, displayName: row.display_name, coins: row.coins })),
+          leaderboard: rankResult.results.map((row: RankRow, index: number) => ({ rank: index + 1, playerNumber: numbers.get(row.player_id), displayName: row.display_name, score: row.score, wins: row.wins, losses: row.losses, updatedAt: row.updated_at })),
+          bountyLeaderboard: bountyResult.results.map((row, index) => ({ rank: index + 1, playerNumber: numbers.get(row.player_id), displayName: row.display_name, coins: row.coins })),
+          arrestLeaderboard: arrestResult.results.map((row, index) => ({ rank: index + 1, playerNumber: numbers.get(row.player_id), displayName: row.display_name, coins: row.coins })),
+          weeklyLeaderboard: (channel === 'ghost-hunter' ? ghostWeeklyResult.results : coinWeeklyResult.results).map((row, index) => ({ rank: index + 1, playerNumber: numbers.get(row.player_id), displayName: row.display_name, coins: row.coins })),
           bombWeeklyLeaderboard: bombWeeklyResult.results.map((row, index) => ({ rank: index + 1, displayName: row.display_name, coins: row.coins })),
           lastWeekChampion: channel === 'coin-challenge' ? lastCoinChampion?.display_name ?? null : channel === 'ghost-hunter' ? lastGhostChampion?.display_name ?? null : lastWeekChampion?.display_name ?? null,
           pendingRewards: (channel === 'coin-challenge' ? pendingCoinRewards.results : channel === 'ghost-hunter' ? pendingGhostRewards.results : pendingArenaRewards.results)

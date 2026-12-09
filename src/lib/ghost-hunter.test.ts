@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { canPlace, geometry, GHOST_CLEAR_REWARD, isLevelComplete, litGhosts, LEVELS, MODULES } from './ghost-hunter.ts'
+import { canPlace, geometry, ghostClearReward, isLevelComplete, litGhosts, LEVELS, MODULES } from './ghost-hunter.ts'
 import type { Placement } from './ghost-hunter.ts'
 
 test('rotation preserves footprints and rotates both lights together', () => {
@@ -18,8 +18,9 @@ test('blue-border footprints reject overlap and edges but accept cutouts', () =>
   assert.equal(canPlace(0, placed[0]!, placed), true)
 })
 
-test('each cleared ghost level awards a fixed ten coins', () => {
-  assert.equal(GHOST_CLEAR_REWARD, 10)
+test('consecutive clears add ten coins per level up to a hundred per clear', () => {
+  assert.deepEqual(Array.from({ length: 12 }, (_, i) => ghostClearReward(i + 1)),
+    [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 100, 100])
 })
 
 test('all levels have a non-overlapping solution using all six modules', () => {

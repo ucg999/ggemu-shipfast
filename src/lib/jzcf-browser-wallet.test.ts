@@ -3,6 +3,64 @@ import assert from 'node:assert/strict'
 import { browserShared, browserFixture, flushTurns, journalKey, balanceKey, deferred } from './fixtures/jzcf-browser-wallet.ts'
 
 function seed(source: 'browser' | 'member' = 'browser', credit = 100, extra = {}) { return { id: crypto.randomUUID(), source, memberId: source === 'member' ? 'fixture-member' : null, credit, invested: credit, receipts: [], ...extra } }
+test('paid round survives homepage recovery and a failed replacement without an extra fee', async () => {
+  const shared = browserShared(), game = browserFixture(shared)
+  await flushTurns()
+  await game.wallet.fund(100)
+  const frame = { ...game.state, credit: 92, bet: 8, pending: 8, phase: 'idle' }
+  game.context.window.JzcfPlayer = { captureRound: async () => ({ data: 'test-state', hash: 'a'.repeat(64), state: frame }) }
+  await Promise.all([game.wallet.saveRound(), game.wallet.saveRound()])
+  const first = shared.row().round
+  assert.equal(first.credit, 92)
+  assert.equal(shared.balance(), 890)
+  shared.setFault(key => { if (key === balanceKey) throw Error('write failed') })
+  await game.wallet.saveRound()
+  shared.setFault(null)
+  assert.deepEqual(shared.row().round, first)
+  assert.equal(shared.row().roundChange, null)
+  assert.equal(shared.balance(), 890)
+  game.event('pagehide')
+  await flushTurns()
+  await game.journal.recoverAbandoned()
+  assert.deepEqual(shared.row().round, first)
+  assert.equal(shared.balance(), 890)
+})
+
+test('a transient invalid payout frame can finish without enabling inputs or committing an invalid credit', async () => {
+  const shared = browserShared(), game = browserFixture(shared)
+  await flushTurns()
+  await game.wallet.fund(100)
+  const state = game.state, module = game.context.Module
+  Object.assign(state, { frame: 5000, active: true, idle: false, collect: false, win: 74 })
+  game.wallet.frame()
+  Object.assign(state, { frame: 5001, valid: false, credit: -1, fault: 0 })
+  game.event('game-adventure-coin-balance-change')
+  game.wallet.frame()
+  assert.equal(module.jzcfWalletHold, false)
+  assert.equal(game.wallet.canPlay(), false)
+  assert.equal(game.wallet.canAction('cashout'), false)
+  assert.equal(shared.row().credit, 100)
+  Object.assign(state, { frame: 5002, valid: true, win: 0, credit: 174, idle: true, active: false })
+  await game.wallet.cashout()
+  assert.equal(shared.balance(), 1074)
+  assert.equal(shared.row(), null)
+})
+
+test('a native fault or prolonged invalid balance still holds the machine', async () => {
+  const shared = browserShared(), game = browserFixture(shared)
+  await flushTurns()
+  await game.wallet.fund(100)
+  Object.assign(game.state, { frame: 5000, active: true, idle: false, collect: false, win: 74 })
+  game.wallet.frame()
+  Object.assign(game.state, { frame: 5001, valid: false, fault: 8, credit: -1 })
+  game.wallet.frame()
+  assert.equal(game.context.Module.jzcfWalletHold, true)
+  Object.assign(game.state, { frame: 5031, fault: 0 })
+  game.wallet.frame()
+  assert.equal(game.context.Module.jzcfWalletHold, true)
+  assert.equal(shared.row().credit, 100)
+})
+
 test('mutable native ACK cannot double the durable credit or pagehide refund', async () => {
   const s = browserShared(), f = browserFixture(s); await flushTurns()
   await f.wallet.fund(100)

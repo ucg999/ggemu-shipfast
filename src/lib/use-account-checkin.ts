@@ -12,6 +12,7 @@ import {
   claimAccountCheckinReward,
   readAccountCheckinSnapshot,
   refreshAccountCheckin,
+  ACCOUNT_CHECKIN_SYNC_MS,
 } from './account-checkin-client.ts'
 export function useAccountCheckin() {
   const member = useMemberSession(),
@@ -26,17 +27,17 @@ export function useAccountCheckin() {
     const read = () => {
       if (alive) setState(readAccountCheckinSnapshot())
     }
-    const refresh = () => {
+    const refresh = (force = true) => {
       read()
       if (member)
-        void refreshAccountCheckin(true)
+        void refreshAccountCheckin(force)
           .then(read)
           .catch((e) => {
             if (alive) setError(e.message)
           })
     }
     const visible = () => {
-      if (!document.hidden) refresh()
+      if (!document.hidden) refresh(true)
     }
     read()
     if (member)
@@ -47,22 +48,28 @@ export function useAccountCheckin() {
         })
     window.addEventListener(ACCOUNT_CHECKIN_EVENT, read)
     window.addEventListener('storage', read)
-    window.addEventListener('focus', refresh)
+    window.addEventListener('focus', visible)
+    window.addEventListener('online', visible)
     document.addEventListener('visibilitychange', visible)
+    const poll = member && !state.completed ? window.setInterval(() => {
+      if (!document.hidden) refresh(false)
+    }, ACCOUNT_CHECKIN_SYNC_MS) : undefined
     const next = Date.parse(accountCheckinDate() + 'T00:00:00+08:00') + 86400000
     const timer = window.setTimeout(
-      refresh,
+      () => refresh(true),
       Math.max(100, next - memberServerTime() + 100),
     )
     return () => {
       alive = false
+      window.clearInterval(poll)
       window.clearTimeout(timer)
       window.removeEventListener(ACCOUNT_CHECKIN_EVENT, read)
       window.removeEventListener('storage', read)
-      window.removeEventListener('focus', refresh)
+      window.removeEventListener('focus', visible)
+      window.removeEventListener('online', visible)
       document.removeEventListener('visibilitychange', visible)
     }
-  }, [member?.id, state.day])
+  }, [member?.id, state.day, state.completed])
   async function checkIn() {
     if (!member) {
       requestMemberLogin()

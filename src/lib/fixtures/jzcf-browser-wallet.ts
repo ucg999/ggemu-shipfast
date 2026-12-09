@@ -7,7 +7,7 @@ export function browserShared(balance = 1000) {
   const data = new Map<string, string>([[balanceKey, String(balance)]]), held = new Set<string>(), queues = new Map<string, (() => void)[]>()
   const events: string[] = []
   let fault: ((key: string, value: string) => void) | null = null
-  const storage = { getItem: (key: string) => data.get(key) ?? null, setItem(key: string, value: string) { fault?.(key, String(value)); data.set(key, String(value)) }, removeItem: (key: string) => data.delete(key) }
+  const storage = { get length() { return data.size }, key: (index:number) => Array.from(data.keys())[index] ?? null, getItem: (key: string) => data.get(key) ?? null, setItem(key: string, value: string) { fault?.(key, String(value)); data.set(key, String(value)) }, removeItem: (key: string) => data.delete(key) }
   const locks = { request(name: string, options: unknown, callback?: (lock: object | null) => unknown): Promise<any> {
     const fn = typeof options === 'function' ? options as (lock: object | null) => unknown : callback!
     if (held.has(name) && (options as { ifAvailable?: boolean })?.ifAvailable) return Promise.resolve(fn(null))

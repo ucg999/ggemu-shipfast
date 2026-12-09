@@ -1,4 +1,4 @@
-import { SESSION_LOCK, BALANCE_KEY, BALANCE_EVENT, uuid, readBrowser, saveJournal, payBrowserDeposit, finishRefund, recoverHeld, postWallet } from '/shared/jzcf-wallet-journal.js';
+import { SESSION_LOCK, BALANCE_KEY, BALANCE_EVENT, ROUND_PRICE, uuid, readBrowser, readJournal, saveJournal, payBrowserDeposit, finishRefund, recoverHeld, postWallet, roundSlot, storeRoundData, changeRound, flushJzcfRanks } from '/shared/jzcf-wallet-journal.js?v=net-rank-1';
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const el = id => document.getElementById(id);
@@ -6,6 +6,7 @@ const native = () => window.Module?.jzcfWalletState || {};
 let row = null, member = null, ready = false, owned = false, busy = true, closing = false;
 let releaseSession, accountPending, currentOperation, sequence = 0, message = '', accountText = '正在登录';
 let previousActive = false, awaitingStart = false, lastSnapshot = 0, lastRender = 0;
+let lastValidFrame = -Infinity;
 const ownerOkay = () => !row || row.source !== 'member' || member?.id === row.memberId;
 const allowed = () => !!member?.id || !!window.UcgCoinTrial?.allowed('jzcf');
 const show = (id, value) => { const element = el(id); if (element && element.textContent !== String(value)) element.textContent = value; };
@@ -14,12 +15,20 @@ const setMemberBalance = (id, balance) => { if (member?.id === id) member.coinBa
 const post = body => postWallet(body, closing);
 function save() { if (row) saveJournal(row); }
 function freeze() { if (window.Module) { Module.jzcfWalletHold = true; Module.jzcfInput = 0; } window.JzcfUI?.releaseInputs(); }
+function sessionCanRun(s) {
+  return ready && owned && !!row && !busy && !closing && ownerOkay() && !row.deposit && !row.refund && !row.roundChange && (allowed() || s.active || s.collect || s.win > 0);
+}
 function canPlay() {
   const s = native();
-  return ready && owned && !!row && !busy && !closing && ownerOkay() && !row.deposit && !row.refund && s.valid === true && (allowed() || s.active || s.collect || s.win > 0);
+  return s.valid === true && sessionCanRun(s);
+}
+function updatingCredit(s) {
+  // During collection the CPU updates credit, its mirror and their checksums in successive instructions.
+  const elapsed = s.frame - lastValidFrame;
+  return s.valid === false && s.active && !s.collect && s.fault === 0 && elapsed >= 0 && elapsed <= 30;
 }
 function render() {
-  const s = native(), usable = ready && owned && !busy && !closing;
+  const s = native(), usable = ready && owned && !busy && !closing && !row?.roundChange;
   show('browser-coins', format(readBrowser())); show('member-coins', member ? format(member.coinBalance) : accountText);
   show('credit-coins', s.valid ? format(s.credit) : '—'); show('invested-coins', format(row?.invested));
   const option = el('coin-source')?.querySelector('option[value="member"]'); if (option) option.disabled = !member?.id;
@@ -27,8 +36,9 @@ function render() {
   if (el('paid-coin')) el('paid-coin').disabled = !usable || !s.idle || !!row?.deposit || !!row?.refund;
   if (el('cashout')) el('cashout').disabled = !usable || !row || !s.idle || !!row?.deposit;
   if (el('exit-game')) el('exit-game').disabled = !usable || !s.idle || !!row?.deposit;
+  if (el('save-round')) el('save-round').disabled = !usable || row?.source !== 'browser' || !!row.deposit || !!row.refund;
   if (message) show('status', message); else if (ready) show('status', '');
-  if (window.Module && !Module.jzcfBooting) Module.jzcfWalletHold = !canPlay();
+  if (window.Module && !Module.jzcfBooting) Module.jzcfWalletHold = !(sessionCanRun(s) && (s.valid === true || updatingCredit(s)));
   window.JzcfUI?.refreshControls({ busy: !usable });
 }
 async function account() {
@@ -57,7 +67,43 @@ async function command(before, delta, id) {
 }
 function snapshot() {
   const s = native();
-  if (owned && row && !row.deposit && !row.refund && s.valid && Number.isSafeInteger(s.credit) && s.credit >= 0 && s.credit <= 65535) { row.credit = s.credit; save(); }
+  if (ready && owned && row && !row.deposit && !row.refund && !row.roundChange && s.valid && Number.isSafeInteger(s.credit) && s.credit >= 0 && s.credit <= 65535) { row.credit = s.credit; save(); }
+}
+const roundFields = ['credit', 'bet', 'win', 'pending', 'active', 'collect', 'phase'];
+let feedbackTimer;
+function saveFeedback(text) {
+  clearTimeout(feedbackTimer);
+  show('save-feedback', text);
+  feedbackTimer = setTimeout(() => show('save-feedback', ''), 3500);
+}
+async function saveRound() {
+  await operation(async () => {
+    if (row?.source !== 'browser' || row.deposit || row.refund) return;
+    try {
+      if (readBrowser() < ROUND_PRICE) throw Error('浏览币不足10，未保存');
+      // The synchronous native capture completes between two emulator frames.
+      const {data, hash, state} = await window.JzcfPlayer.captureRound();
+      const slot = row.round?.slot === 0 ? 1 : 0;
+      const fields = Object.fromEntries(roundFields.map(key => [key, state[key]]));
+      storeRoundData(slot, data);
+      await changeRound(row, {...fields, slot, hash, invested:row.invested}, -ROUND_PRICE);
+      saveFeedback('已保存');
+    } catch (error) {
+      if (row.roundChange) throw error;
+      saveFeedback(error.name === 'QuotaExceededError' ? '空间不足，未保存' : error.message);
+    }
+  });
+}
+async function restoreRound(saved) {
+  const round = saved.round;
+  await hold();
+  await window.JzcfPlayer.restoreRound(localStorage.getItem(roundSlot(round.slot)), round.hash);
+  if (!native().valid || roundFields.some(key => native()[key] !== round[key])) throw Error('存档局面校验失败');
+  const laterDeposits = saved.invested - round.invested;
+  if (laterDeposits > 0) await changeRound(saved, round, laterDeposits);
+  else if (saved.credit !== round.credit) { saved.credit = round.credit; saveJournal(saved); }
+  previousActive = native().active;
+  saveFeedback('已恢复');
 }
 async function refund() {
   if (!row) return;
@@ -72,7 +118,7 @@ async function refund() {
   await finishRefund(row, post, setMemberBalance); row = null;
 }
 async function operation(fn) {
-  if (!ready || !owned || busy || closing) return;
+  if (!ready || !owned || busy || closing || row?.roundChange) return;
   busy = true; message = ''; freeze(); render();
   currentOperation = (async () => {
     try { await fn(); }
@@ -97,7 +143,11 @@ async function fund(requested) {
     if (row && row.source !== source) { await refund(); s = await hold(); }
     const nativeBefore = s.credit;
     if (nativeBefore + (source === 'member' ? requested : Math.min(requested, available)) > 65535) throw Error('游戏余分空间不足，请选择较小数量');
-    if (!row) { const next = { id: uuid(), source, memberId: source === 'member' ? member.id : null, credit: nativeBefore, invested: 0, receipts: [] }; saveJournal(next, true); row = next; }
+    if (!row) {
+      if (accountPending) await accountPending.catch(() => {});
+      const next = { id: uuid(), source, memberId: source === 'member' ? member.id : null, rankMemberId:member?.id || null, credit: nativeBefore, invested: 0, receipts: [] };
+      saveJournal(next, true); row = next;
+    }
     if (row.receipts.length >= 256) throw Error('请先退币，再继续投币');
     const p = { id: uuid(), requested, amount: 0, phase: 'prepared' }, prepared = { ...row, deposit: p };
     saveJournal(prepared); row = prepared;
@@ -121,7 +171,7 @@ async function exit() {
   });
 }
 const wallet = window.JzcfWallet = {
-  ready: () => ready && owned, canPlay, fund, cashout, exit,
+  ready: () => ready && owned, canPlay, fund, cashout, exit, saveRound,
   canAction(name) {
     if (!ready || !owned || busy || closing || !native().valid || !native().idle || row?.deposit) return false;
     if (name === 'cashout') return !!row;
@@ -141,6 +191,11 @@ const wallet = window.JzcfWallet = {
   frame() {
     if (!ready) { if (message) show('status', message); return; }
     const s = native();
+    if (s.valid && Number.isSafeInteger(s.frame)) lastValidFrame = s.frame;
+    if (s.valid === false && window.Module && !Module.jzcfBooting) {
+      Module.jzcfInput = 0;
+      Module.jzcfWalletHold = !(sessionCanRun(s) && updatingCredit(s));
+    }
     if (s.active && !previousActive && awaitingStart) { if (!member?.id) window.UcgCoinTrial?.consume('jzcf'); awaitingStart = false; }
     previousActive = !!s.active;
     try { if (!busy && !closing && performance.now() - lastSnapshot >= 100 && row?.credit !== s.credit) { snapshot(); lastSnapshot = performance.now(); } }
@@ -152,9 +207,10 @@ window.addEventListener(BALANCE_EVENT, render);
 window.addEventListener('storage', event => { if (event.key === BALANCE_KEY) render(); });
 window.addEventListener('ucg-member-access-changed', () => { void account().catch(() => {}); });
 el('member-coins')?.addEventListener('click', () => { if (!member) void window.UcgMemberAccess?.login().then(account).catch(() => {}); });
+el('save-round')?.addEventListener('click', saveRound);
 window.addEventListener('pagehide', () => {
   if (!owned || closing) return;
-  try { snapshot(); } catch { /* The last durable checkpoint remains available. */ }
+  try { if (!busy) snapshot(); } catch { /* The last durable checkpoint remains available. */ }
   closing = true; freeze();
   void (async () => {
     try { await currentOperation; await recoverHeld(post, setMemberBalance); row = null; }
@@ -173,7 +229,11 @@ window.addEventListener('pageshow', event => { if (event.persisted) location.rel
     }).catch(reject);
   });
   await recoverHeld(post, setMemberBalance);
+  void flushJzcfRanks();
   await waitFor(() => window.Module?.jzcfReady && native().ready && native().valid, '游戏初始化尚未完成，请重试', 30000);
   if (closing) return;
-  row = null; ready = true; busy = false; message = ''; freeze(); render();
+  const saved = readJournal();
+  if (saved?.round) { await restoreRound(saved); row = saved; }
+  if (closing) return;
+  ready = true; busy = false; message = ''; freeze(); render();
 })().catch(error => { busy = true; message = error.message; freeze(); render(); });

@@ -1,4 +1,3 @@
-import { GAME_RANKINGS_ENABLED } from '#/lib/game-rankings'
 import { allowGuestRound, consumeGuestRound } from '#/lib/coin-guest-trial'
 import { MemberGameGate } from '#/components/member-game-gate'
 import ghostHunterStyles from '#/components/ghost-hunter.css?url'
@@ -11,7 +10,7 @@ import { addCoinBalance, readCoinBalance } from '#/lib/coin-wallet'
 import type { PointerEvent } from 'react'
 import { SiteLayout } from '#/components/site-layout'
 import { normalizeLocale } from '#/lib/i18n'
-import { GHOST_CLEAR_REWARD, LEVELS, MODULES, geometry, canPlace, isLevelComplete, litGhosts } from '#/lib/ghost-hunter'
+import { ghostClearReward, LEVELS, MODULES, geometry, canPlace, isLevelComplete, litGhosts } from '#/lib/ghost-hunter'
 import type { Placement } from '#/lib/ghost-hunter'
 
 export const Route = createFileRoute('/$locale/ghost-hunter')({
@@ -112,7 +111,7 @@ function GhostHunterPage() {
   const [lightning, setLightning] = useState(1)
   const [gameOver, setGameOver] = useState(false)
   const [zap, setZap] = useState(0)
-  const [coinReward, setCoinReward] = useState(10)
+  const [coinReward, setCoinReward] = useState(0)
   const [message, setMessage] = useState('把右侧模块拖进场景，点击模块旋转 90°。')
   const [rankSubmission, setRankSubmission] = useState<{ id: string; score: number } | null>(null)
   const found = litGhosts(placed, level.ghosts)
@@ -268,10 +267,11 @@ function GhostHunterPage() {
     if (!rewardedRef.current) {
       rewardedRef.current = true
       const previousBalance = readCoinBalance()
-      const nextBalance = addCoinBalance(GHOST_CLEAR_REWARD)
+      const nextClear = cleared + 1
+      const nextBalance = addCoinBalance(ghostClearReward(nextClear))
       setCoinReward(Math.max(0, nextBalance - previousBalance))
-      setCleared(value => value + 1)
-      setRankSubmission({ id: `${level.id}-${Date.now()}`, score: cleared + 1 })
+      setCleared(nextClear)
+      setRankSubmission({ id: `${level.id}-${Date.now()}`, score: nextClear })
       setLightning(value => value + 1)
     }
     const audio = completionAudioRef.current
@@ -375,7 +375,7 @@ function GhostHunterPage() {
     onPointerCancel: () => { dragRef.current = null; setDrag(null) },
   })
   const game = <section ref={gameRef} className={`ghost-game mx-auto w-full max-w-6xl px-3 sm:px-6 ${embed === '1' ? 'ghost-game-embed' : ''}`}>
-      {GAME_RANKINGS_ENABLED && embed === "1" ? <CoinChallengeCommunity channel="ghost-hunter" standalone leaderboardTitle="最高连续过关数" recentWins={[]} scoreSubmission={rankSubmission} /> : null}
+      {embed === '1' ? <CoinChallengeCommunity channel="ghost-hunter" standalone leaderboardTitle="最高连续过关数" recentWins={[]} scoreSubmission={rankSubmission} /> : null}
       {embed !== '1' ? <div className="flex shrink-0 items-center justify-between gap-2">
         <div><Link to="/$locale/mahjong" params={{ locale: lang }} className="text-sm text-base-content/60">← 可以赚游戏币的游戏</Link>
           <h1 className="text-xl font-black">幽灵捕手 <span className="text-sm font-normal text-base-content/60">关卡 {level.id}</span></h1></div>
@@ -387,7 +387,7 @@ function GhostHunterPage() {
             else setMessage('当前浏览器不支持系统全屏，游戏已铺满可用屏幕。')
           } catch { setMessage('未能进入系统全屏，游戏仍可正常操作。') }
         }}>全屏</button>
-        {GAME_RANKINGS_ENABLED && <CoinChallengeCommunity channel="ghost-hunter" standalone inlineLauncher leaderboardTitle="最高连续过关数" recentWins={[]} scoreSubmission={rankSubmission} />}
+        <CoinChallengeCommunity channel="ghost-hunter" standalone inlineLauncher leaderboardTitle="最高连续过关数" recentWins={[]} scoreSubmission={rankSubmission} />
         <button className="btn btn-sm" disabled={gameOver || won} onClick={() => { setCleared(0); setLightning(1); advanceLevel() }}>换一关</button>
         </div>
       </div> : null}

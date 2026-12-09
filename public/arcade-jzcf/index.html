@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <title>金猪赐福</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=right-20261204">
+  <link rel="stylesheet" href="style.css?v=net-rank-1">
   <link rel="stylesheet" href="/shared/arcade-interface-lock.css?v=2">
   <script defer src="/shared/arcade-interface-lock.js?v=2"></script>
 <script src="/shared/browser-only-coins.js?v=compat-140-20261206"></script></head>
 <body>
   <main class="app">
-    <header class="topbar"><h1>金猪赐福</h1><button id="exit-game" type="button" disabled>退币退出</button></header>
+    <header class="topbar"><h1>金猪赐福</h1><button id="open-ranks" type="button">排行榜</button><button id="exit-game" type="button" disabled>退币退出</button></header>
     <div id="machine" role="group" aria-label="金猪赐福原机画面，底部八个图案可押注">
       <div id="artwork" aria-hidden="true"></div>
       <div id="bet-controls"></div>
@@ -43,18 +43,24 @@
         </select>
         <button id="paid-coin" class="coin" type="button" disabled>投币</button>
         <button id="cashout" type="button" disabled>退币</button>
+        <div class="round-save"><button id="save-round" type="button" disabled>保存 · 10币</button><span id="save-feedback" role="status"></span></div>
       </div>
     </section>
   </main>
+  <dialog id="ranks" aria-labelledby="rank-title">
+    <header><h2 id="rank-title">净赢分前十</h2><form method="dialog"><button aria-label="关闭排行榜">关闭</button></form></header>
+    <p id="rank-status" role="status"></p><ol id="rank-rows"></ol>
+  </dialog>
   <canvas id="canvas" tabindex="-1" aria-hidden="true"></canvas>
   <script src="layout-data.js"></script>
   <script src="seven-segment.js"></script>
   <script src="/shared/hourly-data.js?v=jzcf-hourly-1"></script>
   <script src="/shared/member-access.js?v=hourly-exit-1"></script>
   <script src="/shared/coin-guest-trial.js"></script>
-  <script src="ui.js"></script>
-  <script src="player.js?v=native-return-20261204-1"></script>
-  <script type="module" src="wallet.js?v=browser-only-20261206"></script>
+  <script src="ui.js?v=net-rank-1"></script>
+  <script src="player.js?v=round-state-1"></script>
+  <script type="module" src="wallet.js?v=net-rank-1"></script>
+  <script type="module" src="ranks.js?v=net-rank-1"></script>
   <script type="module" src="/shared/wanted-static-game.js?v=presence-1"></script>
 </body>
 </html>

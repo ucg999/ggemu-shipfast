@@ -24,7 +24,7 @@ test('homepage coalesces simultaneous imports and keeps unresolved payment evide
   const s = browserShared(77), f = browserFixture(s, { wallet: false }), gate = deferred<void>(); let imports = 0
   const row = { id: crypto.randomUUID(), source: 'browser', memberId: null, credit: 20, invested: 20, receipts: [], deposit: { id: crypto.randomUUID(), amount: 10, requested: 10, before: 100, phase: 'prepared' } }
   s.storage.setItem(journalKey, JSON.stringify(row))
-  const recover = homepage(f, async url => { assert.equal(url, '/shared/jzcf-wallet-journal.js'); imports++; await gate.promise; return f.journal })
+  const recover = homepage(f, async url => { assert.equal(url, '/shared/jzcf-wallet-journal.js?v=net-rank-1'); imports++; await gate.promise; return f.journal })
   const first = recover(), second = recover(); assert.equal(first, second); assert.equal(imports, 1)
   gate.resolve(); await Promise.all([first, second]); assert.equal(s.balance(), 77); assert.deepEqual(s.row(), row)
   await recover(); assert.equal(imports, 2); assert.equal(s.balance(), 77)

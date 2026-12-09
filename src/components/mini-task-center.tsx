@@ -1,5 +1,5 @@
 import {useAccountCheckin} from '#/lib/use-account-checkin'
-import {ACCOUNT_CHECKIN_EVENT} from '#/lib/account-checkin-client'
+import {ACCOUNT_CHECKIN_EVENT, refreshAccountCheckin} from '#/lib/account-checkin-client'
 import { useEffect, useRef, useState } from 'react'
 import { useGlobalCoinBalance } from './home/coin-rewards'
 import { MEMBER_LOGIN_REQUEST_EVENT, useMemberSession } from '#/lib/member-client'
@@ -34,6 +34,10 @@ export function MiniTaskCenter() {
     setMessage('')
     try { await recoverMiniTasks();setState(readMiniTasks()) } catch (error) { setMessage(error instanceof Error ? error.message : '任务暂时无法读取') }
     dialog.current?.showModal()
+    if (member) {
+      try { await refreshAccountCheckin(true) }
+      catch { setMessage('暂时无法同步签到，请稍后重试。') }
+    }
   }
   async function claim(key: MiniReward) {
     if (busy) return

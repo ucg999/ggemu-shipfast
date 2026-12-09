@@ -1,4 +1,4 @@
-import { GAME_RANKINGS_ENABLED } from '#/lib/game-rankings'
+import { rankingPlayerNumbers } from '#/lib/ranking-player-numbers.server'
 import { createFileRoute } from '@tanstack/react-router'
 import { assertSameOrigin, getMemberFromRequest, getMemberIdentityFromRequest, jsonError } from '#/lib/member-auth.server'
 import { pokerLocalPreview, withPokerStore } from '#/lib/poker-coin.server'
@@ -12,7 +12,6 @@ export const Route = createFileRoute('/api/poker-king')({ server: { handlers: {
     try {
       const params = new URL(request.url).searchParams
       const rankingsOnly = params.get('rankings') === '1'
-      if (rankingsOnly && !GAME_RANKINGS_ENABLED) return Response.json({ rankings: { champions: [], coins: [], weeklyCoins: [] }, disabled: true })
       const rewardsOnly = params.get('rewardsOnly') === '1'
       const member = rankingsOnly ? null : await getMemberFromRequest(request)
       const result = await withPokerStore(async db => {
@@ -21,7 +20,7 @@ export const Route = createFileRoute('/api/poker-king')({ server: { handlers: {
           await settlePokerWeeklyRewards(db)
           return { pendingRewards: await readPokerWeeklyAwards(db, member.id) }
         }
-        if (rankingsOnly) { await settlePokerWeeklyRewards(db); return { rankings: await readPokerRankings(db) } }
+        if (rankingsOnly) { await settlePokerWeeklyRewards(db); return { rankings: await readPokerRankings(db, rankingPlayerNumbers) } }
         if (!member) return { state: null, balance: 0, accountBalance: null }
         const account = (await db.query('SELECT coin_balance FROM members WHERE id = $1', [member.id])).rows[0]
         const row = (await db.query('SELECT state_json,credit_coins,credit_enabled FROM poker_king_sessions WHERE member_id = $1', [member.id])).rows[0]
@@ -53,8 +52,8 @@ export const Route = createFileRoute('/api/poker-king')({ server: { handlers: {
         const input = body.input
         const gameStarted = performance.now()
         const result: PokerFundingResponse | PokerCoinResponse = await (input.action === 'deposit' || input.action === 'cashout' || input.action === 'load' || input.action === 'exit' || input.action === 'offline-open' || input.action === 'checkpoint'
-          ? executePokerFunding({ ...db, rankingsEnabled: GAME_RANKINGS_ENABLED }, member.id, body.operationId, input, body.visitId)
-          : executePokerCoin({ ...db, rankingsEnabled: GAME_RANKINGS_ENABLED }, member.id, body.operationId, body.roundId, input, random, body.visitId))
+          ? executePokerFunding(db, member.id, body.operationId, input, body.visitId)
+          : executePokerCoin(db, member.id, body.operationId, body.roundId, input, random, body.visitId))
         return Response.json({ ...result, preview: pokerLocalPreview() }, { headers: {
           'Cache-Control': 'private, no-store',
           'Server-Timing': `auth;dur=${authMs.toFixed(1)}, game;dur=${(performance.now()-gameStarted).toFixed(1)}, total;dur=${(performance.now()-started).toFixed(1)}`,

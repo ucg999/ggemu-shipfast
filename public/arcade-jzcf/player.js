@@ -1,11 +1,30 @@
 (() => {
  'use strict';
- const coreVersion = 'native-return-20261204-1';
+ const coreVersion = 'round-state-1';
  const status = text => window.JzcfUI?.setStatus(text);
  const fail = error => { status('加载失败：' + (error.message || error)); console.error(error); };
  const loadScript = src => new Promise((resolve, reject) => { const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=()=>reject(Error('无法加载 '+src));document.head.append(script); });
  const started=performance.now();let frames=0,idleBootFrames=0;
  window.JzcfPlayer={state(){return {frames,ready:!!window.Module?.jzcfReady,credit:window.Module?.jzcfCredit,win:window.Module?.jzcfWin,tickets:window.Module?.jzcfDispensedTickets};}};
+ const statePath = '/jzcf-round.sta';
+ const digest = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), n => n.toString(16).padStart(2,'0')).join('');
+ window.JzcfPlayer.captureRound = async () => {
+  if (!Module._jzcf_round_file(0)) throw Error('整局保存失败，请重试');
+  const state = Module.jzcfWalletState;
+  const bytes = FS.readFile(statePath);
+  FS.unlink(statePath);
+  let binary = '';
+  for (let i=0;i<bytes.length;i+=8192) binary += String.fromCharCode(...bytes.subarray(i,i+8192));
+  return {data:btoa(binary), hash:await digest(bytes), state};
+ };
+ window.JzcfPlayer.restoreRound = async (data, hash) => {
+  if (!data || data.length > 2*1024*1024) throw Error('存档不完整');
+  const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+  if (await digest(bytes) !== hash) throw Error('存档校验失败');
+  FS.writeFile(statePath,bytes);
+  try { if (!Module._jzcf_round_file(1)) throw Error('整局恢复失败'); }
+  finally { FS.unlink(statePath); }
+ };
  window.JzcfPlayer.resumeAudio=()=>{const audio=window.JzcfAudio,context=audio?.get_context?.();if(context&&(context.state==='suspended'||context.state==='interrupted')){audio.flush();void context.resume().catch(()=>{});}};
  function decode(digits,first,last){let n=0;const masks=[63,6,91,79,102,109,125,7,127,111];for(let i=last;i>=first;i--){const mask=digits[i]&127,v=mask===0?0:masks.indexOf(mask);if(v<0)return null;n=n*10+v;}return n;}
  async function rom(){

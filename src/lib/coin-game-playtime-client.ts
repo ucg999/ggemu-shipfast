@@ -14,7 +14,6 @@ export type CoinPlaytimeCollector = {
 }
 
 export async function loadCoinPlaytimeCollector(gameId: string | null, getMemberId: () => string | null) {
-  const moduleUrl = '/shared/coin-game-playtime.js?v=ten-minutes'
-  const module = await import(/* @vite-ignore */ moduleUrl)
+  const module = await import('../../public/shared/coin-game-playtime.js')
   return module.createCoinGamePlaytime(gameId, getMemberId) as CoinPlaytimeCollector
 }

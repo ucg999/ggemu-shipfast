@@ -8,7 +8,7 @@ export type PokerStore = PokerSql & { dialect?: 'postgres'; rankingsEnabled?: bo
 export type PokerCoinResponse = { state: PokerCoinView; balance: number; cost: number; credited: number; preview?: boolean }
 export type PokerFundingAction = ({ action: 'deposit'; amount: number } | { action: 'load'; amount: number; browserAmount: number } | { action: 'cashout'; browserCapacity?: number } | { action: 'exit'; browserCapacity?: number } | { action: 'offline-open' } | { action: 'checkpoint' }) & { offline?: PokerOfflineSnapshot }
 export type PokerFundingResponse = { state: PokerCoinView | null; balance: number; accountBalance: number; cost: number; credited: number; browserReturned?: number; offlineState?: PokerCoinState | null; preview?: boolean }
-export type PokerRankings = { champions: { hand: string; displayName: string; count: number }[]; coins: { displayName: string; coins: number }[]; weeklyCoins: { displayName: string; coins: number }[] }
+export type PokerRankings = { champions: { hand: string; playerNumber?: number; displayName: string; count: number }[]; coins: { playerNumber?: number; displayName: string; coins: number }[]; weeklyCoins: { playerNumber?: number; displayName: string; coins: number }[] }
 const POKER_WEEKLY_REWARD = 2000
 
 export function pokerWeekKey(now = new Date()) {
@@ -223,18 +223,19 @@ export async function claimPokerWeeklyReward(store: PokerStore, memberId: string
   })
 }
 
-export async function readPokerRankings(db: PokerSql): Promise<PokerRankings> {
-  const champions = (await db.query(`SELECT hand_name, display_name, hit_count FROM (
-    SELECT h.hand_name, m.display_name, h.hit_count,
+export async function readPokerRankings(db: PokerSql, playerNumbers?: (ids: string[]) => Promise<Map<string, number>>): Promise<PokerRankings> {
+  const champions = (await db.query(`SELECT member_id, hand_name, display_name, hit_count FROM (
+    SELECT h.member_id, h.hand_name, m.display_name, h.hit_count,
       ROW_NUMBER() OVER(PARTITION BY h.hand_name ORDER BY h.hit_count DESC,h.updated_at ASC,h.member_id ASC) AS place
     FROM poker_king_hand_counts h JOIN members m ON m.id = h.member_id WHERE h.hit_count > 0
   ) ranked WHERE place = 1`)).rows
-  const coins = (await db.query(`SELECT m.display_name, t.net_coins FROM poker_king_visit_totals_v2 t JOIN members m ON m.id = t.member_id
+  const coins = (await db.query(`SELECT t.member_id, m.display_name, t.net_coins FROM poker_king_visit_totals_v2 t JOIN members m ON m.id = t.member_id
     WHERE t.net_coins > 0 ORDER BY t.net_coins DESC,t.updated_at ASC,t.member_id ASC LIMIT 10`)).rows
-  const weeklyCoins = (await db.query(`SELECT m.display_name, t.net_coins FROM poker_king_weekly_net_v2 t JOIN members m ON m.id = t.member_id
+  const weeklyCoins = (await db.query(`SELECT t.member_id, m.display_name, t.net_coins FROM poker_king_weekly_net_v2 t JOIN members m ON m.id = t.member_id
     WHERE t.period_key=$1 AND t.net_coins > 0 ORDER BY t.net_coins DESC,t.updated_at ASC,t.member_id ASC LIMIT 3`,[pokerWeekKey()])).rows
+  const numbers = await playerNumbers?.([...champions, ...coins, ...weeklyCoins].map(row => row.member_id))
   return { champions: PAYOUTS.flatMap(hand => {
     const champion = champions.find(row => row.hand_name === hand.name)
-    return champion ? [{ hand: hand.name, displayName: champion.display_name, count: Number(champion.hit_count) }] : []
-  }), coins: coins.map(row => ({ displayName: row.display_name, coins: Number(row.net_coins) })), weeklyCoins: weeklyCoins.map(row => ({ displayName: row.display_name, coins: Number(row.net_coins) })) }
+    return champion ? [{ hand: hand.name, playerNumber: numbers?.get(champion.member_id), displayName: champion.display_name, count: Number(champion.hit_count) }] : []
+  }), coins: coins.map(row => ({ playerNumber: numbers?.get(row.member_id), displayName: row.display_name, coins: Number(row.net_coins) })), weeklyCoins: weeklyCoins.map(row => ({ playerNumber: numbers?.get(row.member_id), displayName: row.display_name, coins: Number(row.net_coins) })) }
 }

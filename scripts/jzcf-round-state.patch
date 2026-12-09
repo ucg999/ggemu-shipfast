@@ -1,0 +1,91 @@
+--- a/src/mame/skeleton/jzcf.cpp
++++ b/src/mame/skeleton/jzcf.cpp
+@@ -6,6 +6,7 @@
+ #include "cpu/mcs51/i80c52.h"
+ #ifdef __EMSCRIPTEN__
+ #include <emscripten.h>
++#include "util/corefile.h"
+ #include <unordered_set>
+ #endif
+ #include "recovered-stc15.h"
+--- a/src/mame/skeleton/jzcf-web-wallet-declarations.inc
++++ b/src/mame/skeleton/jzcf-web-wallet-declarations.inc
+@@ -4,6 +4,7 @@
+     void web_wallet_start();
+     bool web_wallet_pump();
+     void web_wallet_tick();
++    bool web_round_file(bool restore);
+     void web_publish();
+ 
+ private:
+@@ -29,6 +30,7 @@
+     bool m_web_booting = true;
+     bool m_web_collect_ready = false;
+     unsigned m_web_native_frames = 0, m_web_quiet_frames = 0;
++    u8 m_web_round_digits[48] = {}, m_web_round_leds[72] = {};
+     unsigned m_web_phase = 0, m_web_safe_pc = 0;
+     unsigned m_web_wallet_sequence = 0;
+     std::string m_web_last_id, m_web_ack_id, m_web_ack_reason;
+--- a/src/mame/skeleton/jzcf-web-wallet.inc
++++ b/src/mame/skeleton/jzcf-web-wallet.inc
+@@ -10,6 +10,12 @@
+ 
+ void jzcf_state::web_wallet_start()
+ {
++    save_item(NAME(m_web_phase));
++    save_item(NAME(m_web_collect_ready));
++    save_item(NAME(m_web_quiet_frames));
++    save_item(NAME(m_web_native_frames));
++    save_item(NAME(m_web_round_digits));
++    save_item(NAME(m_web_round_leds));
+     s_jzcf_web_state = this;
+     auto const *rom = memregion("maincpu")->base();
+     m_web_layout_valid = memregion("maincpu")->bytes() == 0x8000
+@@ -67,6 +73,35 @@
+     m_web_safe_pc = 0;
+     m_maincpu->resume(SUSPEND_REASON_DISABLE);
+     machine().resume();
++}
++
++// Called between main-loop iterations, while the browser owns the wallet lock.
++bool jzcf_state::web_round_file(bool restore)
++{
++    if (m_web_booting || !m_web_layout_valid) return false;
++    util::core_file::ptr file;
++    if (restore) {
++        if (!m_web_held || !m_web_hold_requested) return false;
++        if (util::core_file::open("/jzcf-round.sta", OPEN_FLAG_READ, file)) return false;
++        if (machine().save().read_file(*file) != STATERR_NONE) return false;
++        for (unsigned i = 0; i < 48; ++i) m_digits[i] = m_web_round_digits[i];
++        for (unsigned i = 0; i < 72; ++i) m_leds[i] = m_web_round_leds[i];
++        m_web_safe_held = false;
++        m_web_safe_pc = 0;
++        m_maincpu->suspend(SUSPEND_REASON_DISABLE, true);
++        machine().pause();
++        web_release_inputs();
++        web_emit_wallet_state(web_read_wallet_state());
++        web_publish();
++        return true;
++    }
++    auto const state = web_read_wallet_state();
++    if (!state.valid) return false;
++    web_emit_wallet_state(state);
++    for (unsigned i = 0; i < 48; ++i) m_web_round_digits[i] = m_digits[i];
++    for (unsigned i = 0; i < 72; ++i) m_web_round_leds[i] = m_leds[i];
++    if (util::core_file::open("/jzcf-round.sta", OPEN_FLAG_WRITE | OPEN_FLAG_CREATE, file)) return false;
++    return machine().save().write_file(*file) == STATERR_NONE;
+ }
+ 
+ void jzcf_state::web_release_inputs()
+@@ -265,6 +300,11 @@
+ 
+ } // anonymous namespace
+ 
++extern "C" EMSCRIPTEN_KEEPALIVE int jzcf_round_file(int restore)
++{
++    return s_jzcf_web_state && s_jzcf_web_state->web_round_file(restore != 0);
++}
++
+ extern "C" bool jzcf_web_wallet_pump()
+ {
+     return s_jzcf_web_state && s_jzcf_web_state->web_wallet_pump();
