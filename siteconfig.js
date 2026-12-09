@@ -6,7 +6,7 @@ const siteConfig = {
   SITE_EMAIL: '106620978@qq.com',
   GGEMU_REFCODE: 'WeRQ4T',// your GGEMU referral code, to get more revenue from GGEMU
   GOOGLE_ADSENSE_CLIENT: '',// your Google AdSense client ID
-  GOOGLE_ANALYTICS_ID: '',// your Google Analytics ID
+  GOOGLE_ANALYTICS_ID: 'G-MXDN46X2S4',
 }
 
 export default siteConfig

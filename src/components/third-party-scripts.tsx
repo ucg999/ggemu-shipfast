@@ -20,24 +20,7 @@ function GoogleAnalytics() {
     return null
   }
 
-  const setupScript = `
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', ${JSON.stringify(analyticsId)});
-  `
-
-  return (
-    <>
-      <script
-        async
-        src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(
-          analyticsId,
-        )}`}
-      />
-      <script dangerouslySetInnerHTML={{ __html: setupScript }} />
-    </>
-  )
+  return <script async src="/shared/google-analytics.js" data-measurement-id={analyticsId} />
 }
 
 function GoogleAdsense({ disabled }: Readonly<{ disabled: boolean }>) {
