@@ -55,6 +55,7 @@ import { Route as ApiAiCompanionRouteImport } from './routes/api.ai-companion'
 import { Route as ApiAiCompanionTranscribeRouteImport } from './routes/api.ai-companion-transcribe'
 import { Route as ApiAiCompanionVoiceRouteImport } from './routes/api.ai-companion-voice'
 import { Route as ApiArcadeRomRouteImport } from './routes/api.arcade-rom'
+import { Route as ApiCoinCardRankingsRouteImport } from './routes/api.coin-card-rankings'
 import { Route as ApiCoinChallengeCommunityRouteImport } from './routes/api.coin-challenge-community'
 import { Route as ApiCoinJackpotRouteImport } from './routes/api.coin-jackpot'
 import { Route as ApiCoinPlaytimeRankingsRouteImport } from './routes/api.coin-playtime-rankings'
@@ -330,6 +331,11 @@ const ApiAiCompanionVoiceRoute = ApiAiCompanionVoiceRouteImport.update({
 const ApiArcadeRomRoute = ApiArcadeRomRouteImport.update({
   id: '/api/arcade-rom',
   path: '/api/arcade-rom',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCoinCardRankingsRoute = ApiCoinCardRankingsRouteImport.update({
+  id: '/api/coin-card-rankings',
+  path: '/api/coin-card-rankings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCoinChallengeCommunityRoute =
@@ -610,6 +616,7 @@ export interface FileRoutesByFullPath {
   '/api/ai-companion-transcribe': typeof ApiAiCompanionTranscribeRoute
   '/api/ai-companion-voice': typeof ApiAiCompanionVoiceRoute
   '/api/arcade-rom': typeof ApiArcadeRomRoute
+  '/api/coin-card-rankings': typeof ApiCoinCardRankingsRoute
   '/api/coin-challenge-community': typeof ApiCoinChallengeCommunityRoute
   '/api/coin-jackpot': typeof ApiCoinJackpotRoute
   '/api/coin-playtime-rankings': typeof ApiCoinPlaytimeRankingsRoute
@@ -702,6 +709,7 @@ export interface FileRoutesByTo {
   '/api/ai-companion-transcribe': typeof ApiAiCompanionTranscribeRoute
   '/api/ai-companion-voice': typeof ApiAiCompanionVoiceRoute
   '/api/arcade-rom': typeof ApiArcadeRomRoute
+  '/api/coin-card-rankings': typeof ApiCoinCardRankingsRoute
   '/api/coin-challenge-community': typeof ApiCoinChallengeCommunityRoute
   '/api/coin-jackpot': typeof ApiCoinJackpotRoute
   '/api/coin-playtime-rankings': typeof ApiCoinPlaytimeRankingsRoute
@@ -796,6 +804,7 @@ export interface FileRoutesById {
   '/api/ai-companion-transcribe': typeof ApiAiCompanionTranscribeRoute
   '/api/ai-companion-voice': typeof ApiAiCompanionVoiceRoute
   '/api/arcade-rom': typeof ApiArcadeRomRoute
+  '/api/coin-card-rankings': typeof ApiCoinCardRankingsRoute
   '/api/coin-challenge-community': typeof ApiCoinChallengeCommunityRoute
   '/api/coin-jackpot': typeof ApiCoinJackpotRoute
   '/api/coin-playtime-rankings': typeof ApiCoinPlaytimeRankingsRoute
@@ -891,6 +900,7 @@ export interface FileRouteTypes {
     | '/api/ai-companion-transcribe'
     | '/api/ai-companion-voice'
     | '/api/arcade-rom'
+    | '/api/coin-card-rankings'
     | '/api/coin-challenge-community'
     | '/api/coin-jackpot'
     | '/api/coin-playtime-rankings'
@@ -983,6 +993,7 @@ export interface FileRouteTypes {
     | '/api/ai-companion-transcribe'
     | '/api/ai-companion-voice'
     | '/api/arcade-rom'
+    | '/api/coin-card-rankings'
     | '/api/coin-challenge-community'
     | '/api/coin-jackpot'
     | '/api/coin-playtime-rankings'
@@ -1076,6 +1087,7 @@ export interface FileRouteTypes {
     | '/api/ai-companion-transcribe'
     | '/api/ai-companion-voice'
     | '/api/arcade-rom'
+    | '/api/coin-card-rankings'
     | '/api/coin-challenge-community'
     | '/api/coin-jackpot'
     | '/api/coin-playtime-rankings'
@@ -1143,6 +1155,7 @@ export interface RootRouteChildren {
   ApiAiCompanionTranscribeRoute: typeof ApiAiCompanionTranscribeRoute
   ApiAiCompanionVoiceRoute: typeof ApiAiCompanionVoiceRoute
   ApiArcadeRomRoute: typeof ApiArcadeRomRoute
+  ApiCoinCardRankingsRoute: typeof ApiCoinCardRankingsRoute
   ApiCoinChallengeCommunityRoute: typeof ApiCoinChallengeCommunityRoute
   ApiCoinJackpotRoute: typeof ApiCoinJackpotRoute
   ApiCoinPlaytimeRankingsRoute: typeof ApiCoinPlaytimeRankingsRoute
@@ -1500,6 +1513,13 @@ declare module '@tanstack/react-router' {
       path: '/api/arcade-rom'
       fullPath: '/api/arcade-rom'
       preLoaderRoute: typeof ApiArcadeRomRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/coin-card-rankings': {
+      id: '/api/coin-card-rankings'
+      path: '/api/coin-card-rankings'
+      fullPath: '/api/coin-card-rankings'
+      preLoaderRoute: typeof ApiCoinCardRankingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/coin-challenge-community': {
@@ -1957,6 +1977,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAiCompanionTranscribeRoute: ApiAiCompanionTranscribeRoute,
   ApiAiCompanionVoiceRoute: ApiAiCompanionVoiceRoute,
   ApiArcadeRomRoute: ApiArcadeRomRoute,
+  ApiCoinCardRankingsRoute: ApiCoinCardRankingsRoute,
   ApiCoinChallengeCommunityRoute: ApiCoinChallengeCommunityRoute,
   ApiCoinJackpotRoute: ApiCoinJackpotRoute,
   ApiCoinPlaytimeRankingsRoute: ApiCoinPlaytimeRankingsRoute,

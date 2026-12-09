@@ -223,14 +223,18 @@ export async function claimPokerWeeklyReward(store: PokerStore, memberId: string
   })
 }
 
+export async function readPokerNetLeaders(db: PokerSql, limit: 3 | 10) {
+  return (await db.query(`SELECT t.member_id, m.display_name, t.net_coins FROM poker_king_visit_totals_v2 t JOIN members m ON m.id = t.member_id
+    WHERE t.net_coins > 0 ORDER BY t.net_coins DESC,t.updated_at ASC,t.member_id ASC LIMIT ${limit}`)).rows
+}
+
 export async function readPokerRankings(db: PokerSql, playerNumbers?: (ids: string[]) => Promise<Map<string, number>>): Promise<PokerRankings> {
   const champions = (await db.query(`SELECT member_id, hand_name, display_name, hit_count FROM (
     SELECT h.member_id, h.hand_name, m.display_name, h.hit_count,
       ROW_NUMBER() OVER(PARTITION BY h.hand_name ORDER BY h.hit_count DESC,h.updated_at ASC,h.member_id ASC) AS place
     FROM poker_king_hand_counts h JOIN members m ON m.id = h.member_id WHERE h.hit_count > 0
   ) ranked WHERE place = 1`)).rows
-  const coins = (await db.query(`SELECT t.member_id, m.display_name, t.net_coins FROM poker_king_visit_totals_v2 t JOIN members m ON m.id = t.member_id
-    WHERE t.net_coins > 0 ORDER BY t.net_coins DESC,t.updated_at ASC,t.member_id ASC LIMIT 10`)).rows
+  const coins = await readPokerNetLeaders(db, 10)
   const weeklyCoins = (await db.query(`SELECT t.member_id, m.display_name, t.net_coins FROM poker_king_weekly_net_v2 t JOIN members m ON m.id = t.member_id
     WHERE t.period_key=$1 AND t.net_coins > 0 ORDER BY t.net_coins DESC,t.updated_at ASC,t.member_id ASC LIMIT 3`,[pokerWeekKey()])).rows
   const numbers = await playerNumbers?.([...champions, ...coins, ...weeklyCoins].map(row => row.member_id))

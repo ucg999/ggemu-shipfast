@@ -5,12 +5,35 @@ import { SiteLayout } from './site-layout'
 import { recordCoinGameClick } from './coin-game-visits'
 import { hourlyData } from '#/lib/hourly-data-client'
 import { CoinTodayRankingRail, CoinTotalRankingDialog, useCoinTimeRankings } from './coin-playtime-rankings'
+import { cardBoards, hasCardBoard, type CardRankings } from '#/lib/coin-card-rankings'
+import { PlayerAvatar } from './player-avatar'
 
 export function CoinEntertainmentLibrary({ locale }: { locale: Locale }) {
   const [counts, setCounts] = useState<Record<string, number>>({})
   const [sort, setSort] = useState<'popular' | 'latest'>('popular')
   const [rankingOpen, setRankingOpen] = useState(false)
   const rankings = useCoinTimeRankings(rankingOpen)
+  const [cardRanks, setCardRanks] = useState<CardRankings | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    const refresh = async () => {
+      try {
+        const response = await fetch('/api/coin-card-rankings', { signal: controller.signal })
+        if (!response.ok) throw Error()
+        const data: CardRankings = await response.json()
+        if (!controller.signal.aborted) setCardRanks(previous => {
+          const next = { ...previous }
+          for (const [id, rows] of Object.entries(data)) {
+            if (hasCardBoard(id) && (Array.isArray(rows) || !next[id])) next[id] = rows
+          }
+          return next
+        })
+      } catch { if (!controller.signal.aborted) setCardRanks(previous => previous ?? {}) }
+    }
+    void refresh()
+    const timer = window.setInterval(refresh, 600_000)
+    return () => { controller.abort(); window.clearInterval(timer) }
+  }, [])
   useEffect(() => {
     let alive = true
     const refresh = async () => {
@@ -42,9 +65,11 @@ export function CoinEntertainmentLibrary({ locale }: { locale: Locale }) {
       </div>
       <div className="relative">
       <CoinTodayRankingRail {...rankings} />
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 items-start gap-4 md:grid-cols-3 lg:grid-cols-4">
         {games.map(game => {
           const cover = `/coin-game-posters/${game.poster}.webp`
+          const board = hasCardBoard(game.id) ? cardBoards[game.id] : undefined
+          const rows = hasCardBoard(game.id) ? cardRanks?.[game.id] : undefined
           return <article key={game.id} className="relative overflow-hidden rounded-xl border border-base-content/15 bg-base-200 shadow-md">
             <a onClick={() => recordCoinGameClick(game.id)} onAuxClick={event => { if (event.button === 1) recordCoinGameClick(game.id) }} href={getCoinEntertainmentHref(game.id, locale)} aria-label={game.name} className="group block">
               <img src={cover} alt={game.name} className="aspect-[3/4] w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]" loading="lazy" />
@@ -53,6 +78,16 @@ export function CoinEntertainmentLibrary({ locale }: { locale: Locale }) {
                 <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-rose-600" title="每点击一次游戏卡片，爱心加1" aria-label={`${game.name}点击次数：${counts[game.id] ?? '读取中'}`}><span aria-hidden="true">♥</span>{counts[game.id]?.toLocaleString() ?? '—'}</span>
               </div>
             </a>
+            {board && <section className="border-t border-base-content/10 bg-base-100" aria-label={game.name + board.title + '前三名'}>
+              {rows?.length ? <ol>
+                {rows.map((row, index) => <li key={index} className={'flex items-center gap-1 px-2 py-1 text-[11px] sm:gap-2 sm:px-3 sm:text-sm' + (index === 0 ? ' bg-amber-400/10' : '')}>
+                  <span aria-label={`第${index + 1}名`} className={'w-4 shrink-0 text-center text-sm font-bold ' + ['text-amber-600', 'text-slate-500', 'text-orange-700'][index]}>{index + 1}</span>
+                  <PlayerAvatar playerNumber={row.playerNumber} size="1.35rem" />
+                  <span className="min-w-0 flex-1 truncate" title={row.name}>{row.name}</span>
+                  <strong className="shrink-0 tabular-nums">{row.value.toLocaleString(locale)}<small className="ml-0.5 font-normal">{board.unit}</small></strong>
+                </li>)}
+              </ol> : <p className="px-2 py-2 text-[11px] text-base-content/60 sm:px-3">{cardRanks === null ? '读取中…' : rows ? '暂无成绩' : '暂时无法读取'}</p>}
+            </section>}
           </article>
         })}
       </div>

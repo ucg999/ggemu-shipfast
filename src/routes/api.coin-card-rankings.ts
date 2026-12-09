@@ -1,0 +1,39 @@
+import { createFileRoute } from '@tanstack/react-router'
+import { cardBoards, type CardBoardId } from '#/lib/coin-card-rankings'
+import { readCommunityLeaders } from '#/lib/community-rankings.server'
+import { jzcfTopTen } from '#/lib/jzcf-rankings.server'
+import { originalGameDb } from '#/lib/member-auth.server'
+import { readPokerNetLeaders } from '#/lib/poker-coin-store'
+import { withPokerStore } from '#/lib/poker-coin.server'
+import { cachedPublicRanking } from '#/lib/edge-ranking-cache.server'
+import { rankingPlayerNumbers } from '#/lib/ranking-player-numbers.server'
+
+async function leaders(id: CardBoardId): Promise<{ memberId: string; name: string; value: number }[]> {
+  if (id === 'coin-jzcf') {
+    const rows = await jzcfTopTen(originalGameDb())
+    return rows.slice(0, 3).map(r => ({memberId:r.player_id, name:r.nickname, value:Number(r.net)}))
+  }
+  if (id === 'coin-poker-king') {
+    const rows = await withPokerStore(db => readPokerNetLeaders(db, 3))
+    return rows.map(r => ({memberId:r.member_id, name:r.display_name, value:Number(r.net_coins)}))
+  }
+  const arena = id === 'coin-red-blue-arena'
+  const {results} = await readCommunityLeaders(originalGameDb(), arena ? 'red-blue-arena' : 'ghost-hunter', arena ? 'duel' : 'all', 3)
+  return results.map(r => ({memberId:r.player_id, name:r.display_name, value:Number(r.score)}))
+}
+
+export const Route = createFileRoute('/api/coin-card-rankings')({ server: { handlers: {
+  GET: async () => {
+    const entries = await Promise.all((Object.keys(cardBoards) as CardBoardId[]).map(async id => {
+      try {
+        const rows = await cachedPublicRanking('coin-card-top3:' + id, 600, async () => {
+          const list = await leaders(id)
+          const numbers = await rankingPlayerNumbers(list.map(r => r.memberId)).catch(() => new Map<string, number>())
+          return list.map(({memberId, name, value}) => ({name, value, playerNumber:numbers.get(memberId)}))
+        })
+        return [id, rows] as const
+      } catch { return [id, null] as const }
+    }))
+    return Response.json(Object.fromEntries(entries), {headers:{'Cache-Control': entries.some(([, rows]) => rows === null) ? 'no-store' : 'public, max-age=60'}})
+  },
+} } })

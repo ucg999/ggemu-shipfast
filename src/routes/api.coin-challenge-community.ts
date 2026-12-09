@@ -11,7 +11,7 @@ import { assertSameOrigin, getMemberFromRequest, jsonError, originalGameDb as le
 import { cachedPublicRanking as cachePublicRanking } from '#/lib/edge-ranking-cache.server'
 import { COIN_WEEKLY_REWARDS_SQL, settleBombWeeklyRewards } from '#/lib/coin-weekly-rewards.server'
 
-type RankRow = { player_id: string; display_name: string; score: number; wins: number; losses: number; updated_at: string }
+import { readCommunityLeaders, type RankRow } from '#/lib/community-rankings.server'
 type WeeklyCoinRow = { player_id: string; display_name: string; coins: number }
 type CoinWeeklyAward = { period_key: string; reward_coins: number; reward_type: 'cashout' | 'bomb' }
 type PresenceRow = { member_id: string; display_name: string; bets_json: string; game_mode: string; credits: number; room_id: string | null; room_seat: number | null; last_seen_at: string }
@@ -41,19 +41,14 @@ export const Route = createFileRoute('/api/coin-challenge-community')({
         const member = await getMemberFromRequest(request)
         const leaderboardGame = channel === 'ghost-hunter' ? 'ghost-hunter' : channel === 'red-blue-arena' ? 'red-blue-arena' : 'coin-challenge'
         const leaderboardPeriodKey = channel === 'red-blue-arena' ? leaderboardMode : 'all'
-        const leaderboardMetric = channel === 'red-blue-arena' ? 's.wins' : 's.score'
         await cachedPublicRanking(`community-settlement-${channel}-${getArenaWeekKey(Date.now())}`, 3600, async () => {
           if (channel === 'red-blue-arena') await settleArenaWeeks()
           if (channel === 'coin-challenge') await settleCoinChallengeBombWeeks()
           if (channel === 'ghost-hunter') await settleGhostHunterWeeks()
           return true
         })
-        const rankPromise = rewardsOnly ? Promise.resolve({ results: [] as RankRow[] }) : cachedPublicRanking<{ results: RankRow[] }>(`community-main-v2-${leaderboardGame}-${leaderboardPeriodKey}`, 3600, () => leaderboardDb().prepare(`
-          SELECT s.player_id, p.nickname AS display_name, ${leaderboardMetric} AS score, s.wins, s.losses, s.updated_at
-          FROM leaderboard_scores s JOIN leaderboard_players p ON p.player_id = s.player_id
-          WHERE s.game_id = ? AND s.period_type = 'all' AND s.period_key = ? AND ${channel === 'red-blue-arena' ? '(s.wins + s.losses)' : leaderboardMetric} > 0
-          ORDER BY ${leaderboardMetric} DESC, s.losses ASC, s.updated_at ASC LIMIT ${channel === 'coin-challenge' ? 3 : 10}
-        `).bind(leaderboardGame, leaderboardPeriodKey).all<RankRow>())
+        const rankPromise = rewardsOnly ? Promise.resolve({ results: [] as RankRow[] }) : cachedPublicRanking(`community-main-v2-${leaderboardGame}-${leaderboardPeriodKey}`, 3600,
+          () => readCommunityLeaders(leaderboardDb(), leaderboardGame, leaderboardPeriodKey, channel === 'coin-challenge' ? 3 : 10))
         const rankResult = await rankPromise
         const now = Date.now()
         const weeklyKey = getArenaWeekKey(now)
