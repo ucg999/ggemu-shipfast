@@ -113,11 +113,7 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
     window.addEventListener('hashchange', openEmailReset)
     openEmailReset()
     const params = new URLSearchParams(window.location.search)
-    if (params.get('login') === '1') {
-      openLogin()
-      params.delete('login')
-      window.history.replaceState(null, '', `${window.location.pathname}${params.size ? '?' + params.toString() : ''}${window.location.hash}`)
-    }
+    if (params.get('login') === '1') openLogin()
     return () => {
       window.removeEventListener(MEMBER_LOGIN_REQUEST_EVENT, openLogin)
       window.removeEventListener('hashchange', openEmailReset)
@@ -135,6 +131,15 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
     setNicknameSetup(true)
     setIsOpen(true)
   }, [member?.id, member?.needsNickname, member?.nicknameConflict])
+
+  function closePanel() {
+    setIsOpen(false)
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('login') === '1') {
+      url.searchParams.delete('login')
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+    }
+  }
 
   function selectAuthMode(next: typeof mode) {
     setLegacyLogin(false)
@@ -279,14 +284,14 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
       </button>
 
       {isOpen ? (
-        <div className="fixed inset-0 z-[180] grid place-items-center bg-black/55 p-4" onClick={() => { if (!member?.needsNickname) setIsOpen(false) }} role="presentation">
+        <div className="fixed inset-0 z-[180] grid place-items-center bg-black/55 p-4" onClick={() => { if (!member?.needsNickname) closePanel() }} role="presentation">
           <section aria-label={panelTitle} aria-modal="true" className="max-h-[calc(100vh-2rem)] w-full max-w-sm overflow-y-auto rounded-3xl bg-white p-6 text-black shadow-2xl" onClick={(event) => event.stopPropagation()} role="dialog">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 className="text-2xl font-semibold">{panelTitle}</h2>
                 {member && <p className="mt-1 text-sm text-black/55">{copy.description}</p>}
               </div>
-              {!member?.needsNickname ? <button aria-label={copy.close} className="grid h-8 w-8 place-items-center rounded-full hover:bg-black/5" onClick={() => setIsOpen(false)} type="button">✕</button> : null}
+              {!member?.needsNickname ? <button aria-label={copy.close} className="grid h-8 w-8 place-items-center rounded-full hover:bg-black/5" onClick={closePanel} type="button">✕</button> : null}
             </div>
             {member && <CoinEarningGuide locale={locale} />}
 
@@ -365,7 +370,7 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
                 <button className="mt-4 h-11 w-full rounded-full border border-black/25 font-medium hover:bg-black/5" disabled={busy} onClick={handleLogout} type="button">{copy.logout}</button>
               </div>
             ) : mode !== 'reset-password' && !legacyLogin ? (
-              <MemberEmailLogin locale={locale} onDone={() => { setRegistrationPreview(false); setIsOpen(false) }}
+              <MemberEmailLogin locale={locale} onDone={() => { setRegistrationPreview(false); closePanel() }}
                 onLegacy={() => { selectAuthMode('login'); setLegacyLogin(true) }} />
             ) : (
               <>
