@@ -37,7 +37,7 @@ async function submitBatch(urlList) {
 
 const requested = process.argv.slice(2)
 const submitAll = requested.includes('--all')
-const priorityUrls = requested.includes('--priority') ? ['/zh-CN','/zh-CN/games/vice-city-html5-2002','/zh-CN/games/the-king-of-fighters-97-arcade-1997','/zh-CN/games/the-king-of-fighters-97-plus-arcade-1997','/zh-CN/pokemon'] : []
+const priorityUrls = requested.includes('--priority') ? ['/zh-CN','/zh-CN/games/vice-city-html5-2002','/zh-CN/games/grand-theft-auto-iii-html5-2001','/zh-CN/games/san-andreas-html5-2004','/zh-CN/games/the-king-of-fighters-97-arcade-1997','/zh-CN/games/the-king-of-fighters-97-plus-arcade-1997','/zh-CN/pokemon'] : []
 const urls = submitAll
   ? await readSitemapUrls()
   : normalizeRequestedUrls([...priorityUrls,...requested.filter(value => value !== '--all' && value !== '--priority')])

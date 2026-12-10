@@ -1,6 +1,46 @@
 import type { PublicGame } from './ggemu'
 export const PRIORITY_GAME_SEO_UPDATED_AT = '2026-11-26'
-export const PRIORITY_GAME_SEO:Record<string,{title:string;description:string;intro:string;faqs:{question:string;answer:string}[]}>={
+export const PRIORITY_GAME_SEO:Record<string,{updatedAt?:string;title:string;description:string;intro:string;faqs:{question:string;answer:string}[]}>={
+ 'grand-theft-auto-iii-html5-2001':{
+  "updatedAt": "2026-12-10",
+  "title": "GTA 3 自由城网页版｜侠盗猎车手 III 在线玩与入门指南",
+  "description": "在浏览器中游玩 2001 年的《侠盗猎车手 III》。从波特兰区的第一段车程认识自由城，了解怎样跟随雷达接任务、返回藏身处存档，以及自由城与 GTA 6 的罪恶都市有什么区别。",
+  "intro": "在《GTA III》里，克劳德从自由城的波特兰区起步。第一次开车时，先用雷达找到藏身处，再沿街记住车库和主干道的位置。等任务把你带到同一片街区，这些地标往往比临时找一辆快车更有用。",
+  "faqs": [
+    {
+      "question": "GTA 3 开局该去哪里？",
+      "answer": "跟随开场任务接上 8-Ball，按雷达指示开到藏身处，再前往路易吉的俱乐部。记住这段路线，之后接任务和存档都会用到。"
+    },
+    {
+      "question": "GTA III 的自由城和 GTA 6 是同一座城市吗？",
+      "answer": "GTA III 的舞台是自由城（Liberty City）。GTA 6 的故事发生在雷奥奈达州（Leonida），其中包括罪恶都市（Vice City）。想看系列早期的罪恶都市，可以接着玩 2002 年的《Vice City》。"
+    },
+    {
+      "question": "GTA 3 网页版怎样确认存档成功？",
+      "answer": "在任务之外返回藏身处存档，记下任务名和进度时间。下次进入时打开读取菜单，核对存档后再继续；换浏览器或清理网站数据之前，先检查播放器是否提供备份功能。"
+    }
+  ]
+},
+ 'san-andreas-html5-2004':{
+  "updatedAt": "2026-12-10",
+  "title": "GTA 圣安地列斯网页版｜San Andreas 在线玩与 CJ 开局指南",
+  "description": "在线体验 2004 年的《侠盗猎车手：圣安地列斯》。跟随 CJ 骑车回到洛圣都的格罗夫街，熟悉任务标记、角色养成和存档，也可对照 GTA 6 了解两作的城市背景。",
+  "intro": "1992 年，卡尔·约翰逊（CJ）在母亲遇害后回到洛圣都。故事从格罗夫街附近几条熟悉的街道展开，后来才延伸到乡间和另外两座城市。自行车、理发店和健身房都是这个世界的一部分，主线之外也有理由停下来逛一逛。",
+  "faqs": [
+    {
+      "question": "圣安地列斯开局怎样回到格罗夫街？",
+      "answer": "走出起点附近的小巷，骑上自行车，跟随雷达上的 CJ 标记回家。刚开始不用穿过整座城市，先记住约翰逊家和附近路口即可。"
+    },
+    {
+      "question": "圣安地列斯有哪些城市？和 GTA 6 有什么关系？",
+      "answer": "CJ 的旅程横跨洛圣都、圣菲耶罗和拉斯文图拉斯。GTA 6 则以雷奥奈达州和罪恶都市为舞台。如果你是从 GTA 6 认识这个系列，可以从 CJ 的街区出发，体验另一代 GTA 如何把一座城的故事慢慢扩展到整个州。"
+    },
+    {
+      "question": "玩圣安地列斯时去哪里存档？",
+      "answer": "在任务之外进入可用的安全屋，走到软盘图标处选择存档槽。准备尝试支线或秘籍时，可以先留一个单独的存档，方便回到原来的主线进度。"
+    }
+  ]
+},
  'vice-city-html5-2002':{
   title:'GTA罪恶都市网页版在线玩｜侠盗猎车手 Vice City',
   description:'在浏览器中启动GTA罪恶都市网页版，查看启动方法、键盘操作、加载问题与存档提示。无需安装本地游戏客户端，首次游玩需下载运行资源；设备兼容性以播放器提示为准。',

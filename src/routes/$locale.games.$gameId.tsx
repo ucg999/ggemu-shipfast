@@ -21,6 +21,7 @@ import { GameFavoriteButton } from '#/components/game-favorite-button'
 import { Kof97PlusIntroduction } from '#/components/kof97-plus-introduction'
 import { Kof97Introduction } from '#/components/kof97-introduction'
 import { GameComments } from '#/components/game-comments'
+import { ClassicGtaIntroduction } from '#/components/classic-gta-introduction'
 import { ViceCityIntroduction } from '#/components/vice-city-introduction'
 import { ContraNesIntroduction } from '#/components/contra-nes-introduction'
 import { SuperGrandSlam2Introduction } from '#/components/super-grand-slam-2-introduction'
@@ -531,6 +532,7 @@ function LocalizedGameDetailPage() {
           {isKof97Plus ? <Kof97PlusIntroduction /> : null}
           {isKof97 ? <Kof97Introduction /> : null}
           {isViceCity ? <ViceCityIntroduction /> : null}
+          {lang === 'zh-CN' ? <ClassicGtaIntroduction gameId={gameId} /> : null}
           {isContraNes ? <ContraNesIntroduction /> : null}
           {isSuperGrandSlam2 ? <SuperGrandSlam2Introduction /> : null}
           {isElectronicBoard ? <ElectronicBoardIntroduction /> : null}

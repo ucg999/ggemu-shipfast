@@ -302,7 +302,7 @@ function buildSitemapEntries(
         locale,
         loc: toAbsoluteLocalizedUrl(origin, locale, path),
         path,
-        lastmod: locale === 'zh-CN' && PRIORITY_GAME_SEO[getGameRouteId(game)] ? PRIORITY_GAME_SEO_UPDATED_AT : undefined,
+        lastmod: locale === 'zh-CN' && PRIORITY_GAME_SEO[getGameRouteId(game)] ? (PRIORITY_GAME_SEO[getGameRouteId(game)].updatedAt ?? PRIORITY_GAME_SEO_UPDATED_AT) : undefined,
         changefreq: 'weekly',
         priority: 0.8,
       })

@@ -93,10 +93,30 @@ export function DefaultHomeTemplate(
     [...visibleHomeGames, ...visibleMostPlayedGames, ...visibleLatestGames].find(isKof97PlusGame) ?? null,
   )
   const [homeMahjongGames, setHomeMahjongGames] = useState<PublicGame[]>([])
-  const desktopHeroGames = useMemo(
-    () => desktopVideoBatch ?? placeDailyMahjongGameFirst(randomVideoGames, desktopHeroGamePool.filter(isArcadeMahjongGame), lang),
-    [desktopHeroGamePool, desktopVideoBatch, lang, randomVideoGames],
-  )
+  const [heroHour, setHeroHour] = useState(() => Math.floor(Date.now() / 3_600_000))
+  useEffect(() => {
+    let timer: number
+    function syncHour() {
+      window.clearTimeout(timer)
+      const now = Date.now()
+      setHeroHour(Math.floor(now / 3_600_000))
+      timer = window.setTimeout(syncHour, 3_600_000 - now % 3_600_000)
+    }
+    syncHour()
+    window.addEventListener('pageshow', syncHour)
+    document.addEventListener('visibilitychange', syncHour)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('pageshow', syncHour)
+      document.removeEventListener('visibilitychange', syncHour)
+    }
+  }, [])
+  const desktopHeroGames = useMemo(() => {
+    const gta = gtaTrilogy[heroHour % gtaTrilogy.length]
+    const selected = desktopVideoBatch ?? placeDailyMahjongGameFirst(randomVideoGames, desktopHeroGamePool.filter(isArcadeMahjongGame), lang)
+    const otherGames = dedupeVideoGames([...selected, ...desktopHeroGamePool]).filter(game => getGameId(game) !== gta.url_slug)
+    return [...otherGames.slice(0, 2), gta]
+  }, [desktopHeroGamePool, desktopVideoBatch, lang, randomVideoGames, heroHour])
   const [randomPopupGame, setRandomPopupGame] = useState<PublicGame | null>(null)
   const [randomPopupMultiplier, setRandomPopupMultiplier] = useState(2)
   const [isRandomGameLoading, setIsRandomGameLoading] = useState(false)
@@ -1024,6 +1044,28 @@ function getShanghaiDateTimeKey(date: Date) {
   const values = Object.fromEntries(parts.map(part => [part.type, part.value]))
   return { dayKey: `${values.year}-${values.month}-${values.day}`, hourKey: `${values.year}-${values.month}-${values.day}:${values.hour}` }
 }
+
+const gtaTrilogy: PublicGame[] = [
+  {
+    "url_slug": "grand-theft-auto-iii-html5-2001",
+    "name": "Grand Theft Auto III",
+    "platform": "HTML5",
+    "game_cover": "https://storage.ggemu.com/games/6b189071c3ff3c885378b80a/game_cover.webp"
+  },
+  {
+    "url_slug": "vice-city-html5-2002",
+    "name": "GTA: Vice City",
+    "platform": "HTML5",
+    "game_cover": "https://storage.ggemu.com/games/6a28fe61ec40576a7a47667d/game_cover.jpg",
+    "game_video": "https://storage.ggemu.com/games/6a28fe61ec40576a7a47667d/game_video.mp4"
+  },
+  {
+    "url_slug": "san-andreas-html5-2004",
+    "name": "GTA: San Andreas",
+    "platform": "HTML5",
+    "game_cover": "https://storage.ggemu.com/games/6b188499c3ff3c885377c474/game_cover.jpg"
+  }
+]
 
 function selectHourlyDesktopHeroGames(
   allGames: Array<PublicGame>,
