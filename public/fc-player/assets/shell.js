@@ -607,7 +607,6 @@ utilityMenu.querySelector('#menu-haptic').addEventListener('click', event => { h
 filterMenuButton.addEventListener('click', () => { if (!requireMemberFeatureAccess()) return; videoFilterEnabled = !videoFilterEnabled; filterMenuButton.textContent = `滤镜（${videoFilterEnabled ? '开' : '关'}）`; renderUI(); });
 utilityMenu.querySelector('#menu-share').addEventListener('click', async () => { await sharePage(); setUtilityMenu(false); });
 let currentGameId = 'super-mario-bros-world';
-const isLocalDevelopment = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const cheatButton = document.createElement('button');
 cheatButton.id = 'btn-cheats';
 cheatButton.type = 'button';
@@ -782,69 +781,8 @@ const cartridgeScreen = document.getElementById('cartridge-screen');
 const closeCartridgeButton = document.getElementById('btn-close-cartridges');
 const cartridgeList = document.getElementById('cartridge-list');
 const allCartridgeCards = Array.from(document.querySelectorAll('.cartridge-card'));
-const ownedCartridgesKey = 'ucg999-fc-owned-cartridges';
-const ownedCartridgesMigrationKey = 'ucg999-fc-owned-cartridges-migrated';
 const lastCartridgeKey = 'ucg999-fc-last-cartridge';
-const guestCollectorKey = 'ucg999-library-guest-collector';
-function getGuestCollectorId() {
-try {
-const current = String(localStorage.getItem(guestCollectorKey) || '').trim();
-if (/^[a-z0-9-]{16,80}$/i.test(current)) return current;
-const created = typeof crypto.randomUUID === 'function'
-? crypto.randomUUID()
-: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '-' + Math.random().toString(36).slice(2);
-localStorage.setItem(guestCollectorKey, created);
-return created;
-} catch (error) {
-return '';
-}
-}
-const guestCollectorId = getGuestCollectorId();
-const cartridgeCollectionUrl = '/api/fc-cartridges' + (guestCollectorId ? '?guestId=' + encodeURIComponent(guestCollectorId) : '');
-let ownedCartridgeIds = [];
-let cartridgeMemberAuthenticated = false;
-let cartridgeMemberId = '';
-let legacyOwnedCartridgeIds = [];
-try {
-const parsedOwnedCartridges = JSON.parse(localStorage.getItem(ownedCartridgesKey) || '[]');
-legacyOwnedCartridgeIds = Array.isArray(parsedOwnedCartridges) ? parsedOwnedCartridges.filter(value => typeof value === 'string') : [];
-} catch (error) {}
-try {
-const collectionResponse = await fetch(cartridgeCollectionUrl, { credentials: 'same-origin', cache: 'no-store' });
-if (collectionResponse.ok) {
-let collection = await collectionResponse.json();
-if (Array.isArray(collection.owned)) {
-cartridgeMemberAuthenticated = collection.authenticated === true;
-cartridgeMemberId = typeof collection.memberId === 'string' ? collection.memberId : '';
-const accountKey = ownedCartridgesKey + ':' + (collection.memberId || ('guest:' + guestCollectorId));
-const migrationKey = ownedCartridgesMigrationKey + ':' + collection.memberId;
-if (collection.authenticated === true && legacyOwnedCartridgeIds.length && localStorage.getItem(migrationKey) !== 'yes') {
-const migrationResponse = await fetch('/api/fc-cartridges', {
-method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({ cartridgeIds: legacyOwnedCartridgeIds })
-});
-if (migrationResponse.ok) {
-collection = await migrationResponse.json();
-localStorage.setItem(migrationKey, 'yes');
-}
-}
-ownedCartridgeIds = collection.owned.filter(value => typeof value === 'string');
-try { localStorage.setItem(accountKey, JSON.stringify(ownedCartridgeIds)); } catch (error) {}
-} else {
-ownedCartridgeIds = [];
-}
-}
-} catch (error) {
-console.warn('Unable to synchronize FC cartridges', error);
-ownedCartridgeIds = [];
-}
-if (isLocalDevelopment) ownedCartridgeIds = allCartridgeCards.map(card => card.dataset.gameId).filter(Boolean);
-allCartridgeCards.forEach(card => {
-const slide = card.closest('.cartridge-slide');
-if (slide) slide.hidden = !ownedCartridgeIds.includes(card.dataset.gameId);
-});
 const cartridgeCards = allCartridgeCards
-.filter(card => ownedCartridgeIds.includes(card.dataset.gameId))
 .sort((left, right) => Number.parseInt(left.querySelector('.cartridge-number')?.textContent || '0', 10) - Number.parseInt(right.querySelector('.cartridge-number')?.textContent || '0', 10));
 cartridgeCards.forEach(card => cartridgeList.appendChild(card.closest('.cartridge-slide')));
 const cartridgeDots = document.getElementById('cartridge-dots');
@@ -869,7 +807,7 @@ window.location.replace(target);
 return true;
 }
 let visibleCartridgeCards = cartridgeCards.slice();
-cartridgeCount.textContent = '（已收集' + cartridgeCards.length + '款）';
+cartridgeCount.textContent = '（共' + cartridgeCards.length + '款）';
 cartridgeEmpty.hidden = cartridgeCards.length > 0;
 function syncCartridgeScreenBounds() {
 const game = hitboxes.game;
@@ -910,7 +848,7 @@ return matches;
 });
 cartridgeIndex = 0;
 cartridgeEmpty.hidden = visibleCartridgeCards.length > 0;
-cartridgeEmpty.textContent = keyword ? '没有找到已收藏的卡带' : '还没有收藏卡带';
+cartridgeEmpty.textContent = keyword ? '没有找到匹配的卡带' : '暂无卡带';
 rebuildCartridgeDots();
 renderCartridgeSelection();
 }
@@ -1011,9 +949,7 @@ gameId: gameId,
 toast: showToast,
 onReady: function () {
 document.title = 'FC游戏机｜' + gameName;
-if (ownedCartridgeIds.includes(gameId)) {
-try { localStorage.setItem(lastCartridgeKey + (cartridgeMemberId ? ':' + cartridgeMemberId : ''), gameId); } catch (error) {}
-}
+try { localStorage.setItem(lastCartridgeKey, gameId); } catch (error) {}
 renderUI();
 startRenderLoop();
 }

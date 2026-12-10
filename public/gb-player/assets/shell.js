@@ -502,7 +502,6 @@ filterMenuButton.style.cssText = 'width:100%;margin-top:9px;padding:12px;border:
 utilityMenu.querySelector('#menu-share').before(filterMenuButton);
 function setUtilityMenu(open) { utilityMenu.style.display = open ? 'grid' : 'none'; utilityMenu.setAttribute('aria-hidden', open ? 'false' : 'true'); core.setPaused(open); }
 let currentGameId = 'kof-96';
-const isLocalDevelopment = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const cheatButton = document.createElement('button');
 cheatButton.id = 'btn-cheats';
 cheatButton.type = 'button';
@@ -698,8 +697,6 @@ const GB_CARTRIDGES = [
 let availableCartridges = [];
 let cartridgeIndex = 0;
 let switchingCartridge = false;
-let cartridgeMemberAuthenticated = false;
-let cartridgeMemberId = '';
 let initialCartridgeResolved = false;
 const lastCartridgeKey = 'ucg999-gb-last-cartridge';
 const bootVideo = document.createElement('video');
@@ -731,7 +728,7 @@ return '<figure class="cartridge-slide"><button class="cartridge-card" data-cart
 function renderCartridges() {
 cartridgeList.innerHTML = availableCartridges.map(cartridgeMarkup).join('');
 cartridgeDots.innerHTML = availableCartridges.map(function (_, index) { return '<button class="' + (index === cartridgeIndex ? 'is-active' : '') + '" data-index="' + index + '" type="button" aria-label="第' + (index + 1) + '张卡带"></button>'; }).join('');
-if (cartridgeCount) cartridgeCount.textContent = '（已收集' + availableCartridges.length + '款）';
+if (cartridgeCount) cartridgeCount.textContent = '（共' + availableCartridges.length + '款）';
 cartridgeList.style.transform = 'translateX(-' + cartridgeIndex * 100 + '%)';
 cartridgeArrows[0].disabled = availableCartridges.length < 2;
 cartridgeArrows[1].disabled = availableCartridges.length < 2;
@@ -743,28 +740,8 @@ button.addEventListener('click', function () { cartridgeIndex = Number(button.da
 });
 }
 
-async function loadOwnedCartridges() {
-let owned = [];
-try {
-let guestCollectorId = '';
-try {
-guestCollectorId = String(localStorage.getItem('ucg999-library-guest-collector') || '').trim();
-} catch (error) {}
-const collectionUrl = '/api/gb-cartridges' + (/^[a-z0-9-]{16,80}$/i.test(guestCollectorId) ? '?guestId=' + encodeURIComponent(guestCollectorId) : '');
-const response = await fetch(collectionUrl, { credentials: 'same-origin', cache: 'no-store' });
-const result = response.ok ? await response.json() : null;
-if (result && Array.isArray(result.owned)) {
-cartridgeMemberAuthenticated = result.authenticated === true;
-cartridgeMemberId = typeof result.memberId === 'string' ? result.memberId : '';
-owned = result.owned;
-}
-else owned = [];
-} catch (error) {
-owned = [];
-}
-if (isLocalDevelopment) owned = GB_CARTRIDGES.map(function (cartridge) { return cartridge.id; });
-const allowed = new Set(owned);
-availableCartridges = GB_CARTRIDGES.filter(function (cartridge) { return allowed.has(cartridge.id); });
+function loadCartridges() {
+availableCartridges = GB_CARTRIDGES.slice();
 const requested = new URLSearchParams(location.search).get('cartridge');
 const requestedIndex = availableCartridges.findIndex(function (cartridge) { return cartridge.id === requested; });
 cartridgeIndex = requestedIndex >= 0 ? requestedIndex : 0;
@@ -858,7 +835,7 @@ await playBootVideo(cartridge.system);
 const rom = await romPromise;
 core.boot(rom, { gameId: cartridge.id, toast: showToast, onReady: function () { renderUI(); startRenderLoop(); } });
 applyStoredCheats(cartridge.id);
-try { localStorage.setItem(lastCartridgeKey + (cartridgeMemberId ? ':' + cartridgeMemberId : ''), cartridge.id); } catch (storageError) {}
+try { localStorage.setItem(lastCartridgeKey, cartridge.id); } catch (storageError) {}
 showToast('《' + cartridge.title + '》已启动');
 } catch (error) {
 showToast('卡带读取失败');
@@ -888,7 +865,7 @@ if (core.setPaused) core.setPaused(open);
 window.addEventListener('resize', syncCartridgeScreenBounds);
 window.addEventListener('resize', syncBootVideoBounds);
 async function canOpenCartridgeScreen() {
-await loadOwnedCartridges();
+await loadCartridges();
 return true;
 }
 document.getElementById('btn-shot').addEventListener('click', async event => {
@@ -907,7 +884,7 @@ cartridgeIndex = (cartridgeIndex + 1) % availableCartridges.length;
 renderCartridges();
 });
 renderCartridges();
-void loadOwnedCartridges();
+void loadCartridges();
 async function sharePage() {
 const shareUrl = window.parent && window.parent !== window ? window.parent.location.origin + '/gb' : window.location.href;
 const shareData = { title: CONFIG.shareTitle || CONFIG.title, text: CONFIG.shareContent || '', url: shareUrl };

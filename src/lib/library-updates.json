@@ -475,12 +475,12 @@
   },
   "fc-cartridges/__library__": {
     "count": 30,
-    "fingerprint": "88dcbfa572342b994ced327a08e873b1675cf899d291d3be2de5c45468050442",
-    "changedAt": "2026-10-30T12:27:39.730Z"
+    "fingerprint": "278b99dfb4728afae06eb14228929c1c73c3ec0d3fda8329ba034d217d3287e8",
+    "changedAt": "2026-12-10T16:28:24.038Z"
   },
   "gb-cartridges/__library__": {
     "count": 5,
-    "fingerprint": "52b87f18ec38e2e796a41ba675741d5f94e7b958256d6c96b7a55f1453d007d1",
-    "changedAt": "2026-10-30T12:27:39.740Z"
+    "fingerprint": "415a2f5238b9295dcd3b032f6c37ecf34d702034f7274560111e3cd4d90e98ee",
+    "changedAt": "2026-12-10T16:28:24.041Z"
   }
 }

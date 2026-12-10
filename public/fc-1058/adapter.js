@@ -204,4 +204,4 @@ window.GGEMU_CORE = {
   },
 }
 
-await import('/fc-player/assets/shell.js?v=20261104-1')
+await import('/fc-player/assets/shell.js?v=20261211-1')
