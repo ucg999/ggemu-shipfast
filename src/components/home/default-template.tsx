@@ -1,4 +1,3 @@
-import { ARCADE_MAHJONG_NEW_GAMES } from '#/lib/arcade-mahjong-games'
 import { getCoinEntertainmentTitle } from '#/lib/coin-entertainment-games'
 import { markMiniRandomGame } from '#/lib/mini-game-tasks'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -21,7 +20,6 @@ import { confirmResourceDownload, unlockPaidResource } from '#/lib/paid-resource
 import { useServerFn } from '@tanstack/react-start'
 import { readHomeCards, saveHomeCards } from '#/lib/home-card-cache'
 import { GameCardPreviewVideo, gameCardPreviewHandlers } from '#/components/game-card-preview'
-import { RedBlueArenaCard } from '#/components/red-blue-arena-card'
 import { preloadProModeAssets } from '#/lib/pro-asset-preload'
 import { useMemberSession } from '#/lib/member-client'
 import { markWantedFeaturedGame } from '#/components/wanted-playtime-tracker'
@@ -87,12 +85,11 @@ export function DefaultHomeTemplate(
   const [desktopVideoBatch, setDesktopVideoBatch] = useState<PublicGame[] | null>(null)
   const mobileVideoPool = useMemo(() => desktopHeroGamePool.filter(game => Boolean(game.game_video?.trim())), [desktopHeroGamePool])
   const [dailyBestGames, setDailyBestGames] = useState(() =>
-    visibleMostPlayedGames.slice(0, 7),
+    visibleMostPlayedGames.slice(0, 8),
   )
   const [featuredPopularGame, setFeaturedPopularGame] = useState<PublicGame | null>(() =>
     [...visibleHomeGames, ...visibleMostPlayedGames, ...visibleLatestGames].find(isKof97PlusGame) ?? null,
   )
-  const [homeMahjongGames, setHomeMahjongGames] = useState<PublicGame[]>([])
   const [heroHour, setHeroHour] = useState(() => Math.floor(Date.now() / 3_600_000))
   useEffect(() => {
     let timer: number
@@ -170,7 +167,7 @@ export function DefaultHomeTemplate(
   }, [desktopHeroGamePool, lang, visibleMostPlayedGames])
 
   useEffect(() => {
-    if (visibleMostPlayedGames.length > 0) setDailyBestGames(selectDailyBestGames(visibleMostPlayedGames, 7))
+    if (visibleMostPlayedGames.length > 0) setDailyBestGames(selectDailyBestGames(visibleMostPlayedGames, 8))
   }, [visibleMostPlayedGames])
 
   useEffect(() => {
@@ -195,34 +192,6 @@ export function DefaultHomeTemplate(
       : visibleHomeGames
     return games.slice(0, 3)
   }, [featuredPopularGame, visibleHomeGames])
-
-  useEffect(() => {
-    let cancelled = false
-    const cached = readHomeCards<PublicGame[]>(`${lang}:home-mahjong`)
-    if (cached?.length) setHomeMahjongGames(cached)
-
-    void Promise.all(HOME_MAHJONG_GAMES.map(item => loadRanking({
-      data: { locale: lang, query: item.query, sort: 'popular', page: 1, limit: 10 },
-    }))).then((results) => {
-      if (cancelled) return
-      const games = results.flatMap((result, index) => {
-        const aliases = HOME_MAHJONG_GAMES[index].aliases.map(normalizeHomeGameName)
-        const exact = result.games.find(game => aliases.includes(normalizeHomeGameName(game.name)))
-        const fuzzy = result.games.find(game => {
-          const name = normalizeHomeGameName(game.name)
-          return Boolean(name) && aliases.some(alias => name.includes(alias) || alias.includes(name))
-        })
-        return exact ? [exact] : fuzzy ? [fuzzy] : []
-      })
-      const unique = Array.from(new Map(games.map(game => [getGameId(game), game])).values()).filter(game => getGameId(game))
-      if (unique.length) {
-        setHomeMahjongGames(unique)
-        saveHomeCards(`${lang}:home-mahjong`, unique)
-      }
-    }).catch(() => {})
-
-    return () => { cancelled = true }
-  }, [lang, loadRanking])
 
   useEffect(() => {
     const progress = readDailyChallengeProgress()
@@ -491,7 +460,6 @@ export function DefaultHomeTemplate(
                 {lang === 'zh-TW' ? '回到童年的快樂，想玩的都會有' : lang === 'en' ? 'Rediscover childhood joy — everything you want to play is here.' : lang === 'ja' ? '子どもの頃の楽しさへ。遊びたいゲームがここにある。' : '回到童年的快乐，想玩的都会有'}
               </p>
               <div className="desktop-home-best-grid desktop-home-best-grid-eight">
-                <RedBlueArenaCard lang={lang} />
                 {dailyBestGames.map((game) => {
                   const gameId = game.url_slug || game._id || ''
                   return (
@@ -529,7 +497,7 @@ export function DefaultHomeTemplate(
                   {lang === 'zh-TW' ? '回到童年的快樂，想玩的都會有' : lang === 'en' ? 'Rediscover childhood joy — everything you want to play is here.' : lang === 'ja' ? '子どもの頃の楽しさへ。遊びたいゲームがここにある。' : '回到童年的快乐，想玩的都会有'}
                 </p>
                 <div className="desktop-home-best-grid desktop-home-best-grid-eight">
-                  {[...ARCADE_MAHJONG_NEW_GAMES, ...homeMahjongGames.filter(game => !ARCADE_MAHJONG_NEW_GAMES.some(added => added.url_slug === getGameId(game)))].slice(0, 8).map((game) => {
+                  {HOME_MAHJONG_GAMES.map((game) => {
                     const gameId = getGameId(game)
                     return (
                       <Link className="desktop-daily-video-card group relative isolate" {...gameCardPreviewHandlers} key={`mahjong-${gameId}`} params={{ gameId, locale: lang }} search={{}} to="/$locale/games/$gameId">
@@ -729,24 +697,49 @@ function DesktopBestTitle({ lang }: { lang: HomeTemplateProps['lang'] }) {
   )
 }
 
-const HOME_MAHJONG_GAMES = [
-  { query: 'Governor of Poker 2', aliases: ['Governor of Poker 2', '德州扑克总督2'] },
-  { query: '超级大满贯', aliases: ['超级大满贯2', '超级大满贯'] },
-  { query: '泰山闯天关2', aliases: ['泰山闯天关2', '泰山闯天关'] },
-  { query: '电子基盘', aliases: ['电子基盘'] },
-  { query: '明星三缺一', aliases: ['明星三缺一'] },
-  { query: '幸运满贯', aliases: ['幸运满贯', '幸運滿貫'] },
-  { query: '双龙抢珠', aliases: ['双龙抢珠', '雙龍搶珠'] },
-  { query: '天降神兵', aliases: ['天降神兵'] },
-  { query: '龙虎榜', aliases: ['龙虎榜2', '龙虎榜', '龍虎榜'] },
-  { query: '天开眼', aliases: ['天开眼', '天開眼'] },
-  { query: '超级斗地主两副牌', aliases: ['超级斗地主两副牌', '超級鬥地主兩副牌'] },
-  { query: '超级斗地主', aliases: ['超级斗地主', '超級鬥地主'] },
-  { query: '全民斗地主', aliases: ['全民斗地主', '全民鬥地主'] },
-  { query: 'Mahjong G-Taste', aliases: ['Mahjong G-Taste', '御姐麻将', '御姐麻將'] },
-  { query: 'VS Mahjong Otome Ryouran', aliases: ['VS Mahjong Otome Ryouran', '乙女缭乱', '乙女繚亂'] },
-  { query: 'Governor of Poker', aliases: ['Governor of Poker', '州长扑克', '州長撲克'] },
-] as const
+const HOME_MAHJONG_GAMES: PublicGame[] = [
+  {
+    "name": "黄金牌",
+    "url_slug": "huang-jin-pai-arcade-1991",
+    "game_cover": "https://storage.ggemu.com/games/6b16678447faa39557f756c9/game_cover.jpg"
+  },
+  {
+    "name": "天开眼",
+    "url_slug": "tenkai-arcade-1999",
+    "game_cover": "https://storage.ggemu.com/games/6aacc68a806bdbb48ec3c031/game_cover.jpg",
+    "game_video": "https://storage.ggemu.com/games/6aacc68a806bdbb48ec3c031/game_video.mp4"
+  },
+  {
+    "name": "电子基盘",
+    "url_slug": "mahjong-denshi-kiban-html5-1981",
+    "game_cover": "https://storage.ggemu.com/games/6aaccc97806bdbb48ec4231a/game_cover.jpg"
+  },
+  {
+    "name": "超级大满贯 2",
+    "url_slug": "mahjong-chao-ji-man-guan-2-arcade-2002",
+    "game_cover": "https://storage.ggemu.com/games/6aad6993a27576390300f504/game_cover.jpg"
+  },
+  {
+    "name": "双龙抢珠 3",
+    "url_slug": "shuang-long-qiang-zhu-3-arcade-1999",
+    "game_cover": "https://storage.ggemu.com/games/6ab00e04168f88a31a0646f5/game_cover.jpg"
+  },
+  {
+    "name": "龙虎榜 2",
+    "url_slug": "long-hu-bang-2-arcade-1996",
+    "game_cover": "https://storage.ggemu.com/games/6aacd01a806bdbb48ec4591c/game_cover.jpg"
+  },
+  {
+    "name": "泰山闯天关2",
+    "url_slug": "tarzan-chuan-tian-guan-2-arcade-1998",
+    "game_cover": "https://storage.ggemu.com/games/6aacbc27806bdbb48ec33379/game_cover.jpg"
+  },
+  {
+    "name": "超级斗地主",
+    "url_slug": "chao-ji-dou-di-zhu-arcade-2007",
+    "game_cover": "https://storage.ggemu.com/games/6aad6889a27576390300e8a0/game_cover.jpg"
+  }
+]
 
 function normalizeHomeGameName(value: string | undefined) {
   return (value ?? '').normalize('NFKC').toLowerCase().replaceAll(/\s+/g, '')
