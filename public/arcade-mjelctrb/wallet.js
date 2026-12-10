@@ -21,6 +21,27 @@
     return {memberId:round?.rankMemberId||null,active:ready&&owned&&!initError&&!round?.closed&&!round?.pending&&!!round?.invested,
       score:round?.closed?Math.max(0,round.net):Math.max(0,(value?.credit||0)-(round?.invested||0))};
   };
+  function rememberCashout(round,receipt){
+    const owner=round.rankMemberId;
+    if(!owner||round.testStart||receipt.amount<=0)return;
+    record.bestCashouts??={};
+    if((record.bestCashouts[owner]?.amount||0)<receipt.amount)
+      record.bestCashouts[owner]={expectedMember:owner,sessionId:receipt.id,amount:receipt.amount};
+  }
+  let uploading=null;
+  async function uploadBest(){
+    const best=record.bestCashouts?.[member?.id];
+    if(!best||uploading)return uploading;
+    const key='mjelctrb-ranked:'+best.expectedMember;
+    uploading=(async()=>{
+      if(localStorage.getItem(key)===best.sessionId)return;
+      const response=await fetch('/api/mjelctrb-rankings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(best),signal:AbortSignal.timeout(8000)});
+      if(response.ok)localStorage.setItem(key,best.sessionId);
+    })().catch(()=>{}).finally(()=>{uploading=null;});
+    return uploading;
+  }
+  wallet.syncRank=uploadBest;
+  window.addEventListener('online',uploadBest);
   const format=value=>Number(value).toLocaleString('zh-CN');
   const show=(id,value)=>{const el=document.getElementById(id);if(el&&el.textContent!==value)el.textContent=value;};
   function render(){
@@ -28,6 +49,7 @@
     show('browser-coins',format(browserCoins()));show('member-coins',member?format(member.coinBalance):accountStatus);
     show('invested-coins',format(round?.invested||0));
     const net=value?.credit||0;
+    const reserveLabel=document.getElementById('challenge-total');if(reserveLabel){reserveLabel.hidden=!(value?.reserve>0);if(!reserveLabel.hidden)reserveLabel.textContent='挑战总分 '+format(value.credit)+' 分';}
     show('earned-coins',(net>0?'+':'')+format(net));
     coin.disabled=!!window.MahjongSave?.paused||!ready||!owned||busy||saveBusy||!!window.mjelctSessionClosing;if(cashout)cashout.disabled=!wallet.canPlay()||!window.MahjongChallenge?.canCashout();
     const ranks=document.getElementById('open-ranks');if(ranks)ranks.disabled=!ready||busy||saveBusy;
@@ -80,6 +102,21 @@
     }catch(error){if(!keepPaused)window.MahjongSave.release();throw error;}
     finally{busy=false;render();}
   };
+  wallet.cardState=()=>record.cards;
+  wallet.revivePending=()=>!!record.revivePending&&!record.round?.closed;
+  wallet.commitCards=async(cards,price=0,extras={})=>{
+    if(!ready||!owned||busy||initError||!record.round||record.round.closed||record.round.pending)throw Error('请等当前操作完成后再试');
+    while(saveBusy)await new Promise(r=>setTimeout(r,40));
+    if(![0,10].includes(price))throw Error('卡片费用无效');
+    busy=true;render();
+    try{await withBrowser(async()=>{const before=browserCoins(),previous=record;if(before<price)throw Error('购买需要10浏览币，当前余额不足');const candidate={...record,...extras,cards,cardFee:{before,price}};await persistPause(candidate);record=candidate;try{if(price)setBrowser(before-price);const paid={...candidate,cardFee:null};await persistPause(paid);record=paid;}catch(error){try{const balance=browserCoins();if(price&&balance===before-price)setBrowser(before);else if(balance!==before)throw Error('购卡费用待核对');await persistPause(previous);record=previous;}catch{initError=true;throw Error('购卡费用待核对，请保留此页面');}throw error;}});}finally{busy=false;render();}
+  };
+  wallet.useReviveCard=async(cards)=>{
+    if(!record.revivePending){const value=native.read();await wallet.commitCards(cards,0,{revivePending:{before:value.inserted,needsCoin:value.credit<1}});}
+    busy=true;render();
+    try{native.prepareRevive();const pending=record.revivePending;if(pending.needsCoin&&native.read().inserted===pending.before){native.pulse('Digit5','5');await native.wait(()=>native.read()?.inserted!==pending.before&&native.read()?.credit>=1);}const candidate={...record,revivePending:null};await persistPause(candidate);record=candidate;notice.textContent='已使用复活卡，保留剩余得分和押分档位';}
+    finally{busy=false;render();}
+  };
   wallet.resumeSaved=async()=>{
     if(busy||saveBusy||!record.suspended||!window.MahjongSave.paused)throw Error('请稍后再试');
     busy=true;render();
@@ -98,7 +135,7 @@
     if(next)await retireMember(next);
     const owner=record.round?.source==='member'&&!record.round.closed?record.round.memberId:null;
     if(owner&&next?.id!==owner)throw Error('请恢复本局原会员账号后继续');
-    member=next;if(member&&record?.round?.offlineMember&&!record.round.closed&&record.round.memberId===member.id)member.coinBalance=window.UcgLocalMemberWallet.available(record.round);accountStatus=member?'':'你还没有账号';render();return member;
+    member=next;void uploadBest();if(member&&record?.round?.offlineMember&&!record.round.closed&&record.round.memberId===member.id)member.coinBalance=window.UcgLocalMemberWallet.available(record.round);accountStatus=member?'':'你还没有账号';render();return member;
   }
   async function post(body){if(['rank','cashout-rank','wins-rank','time','payout'].includes(body.action))return{ok:true,disabled:true};throw Error('电子基盘推倒胡93仅支持浏览币，请保留页面核对');}
   async function operate(fn){
@@ -152,20 +189,31 @@
     round.pending=null;await checkpoint();notice.textContent='已投入 10 个'+(round.source==='browser'?'浏览器':'会员')+'游戏币';
   }
   wallet.forfeit=()=>challengeTransfer(0);
-  wallet.challengeCashout=()=>challengeTransfer(Math.min(5000,native.read()?.credit));
-  async function challengeTransfer(amount){
+  wallet.challengeCashout=()=>challengeTransfer(native.read()?.credit);
+  wallet.useRefundCard=()=>challengeTransfer(null,true);
+  async function challengeTransfer(amount,usingCard=false){
     if(!ready||!owned||busy||initError)throw Error('结算忙碌，请稍后重试');
+    if(usingCard&&saveBusy)throw Error('请等待存档完成');
     while(saveBusy)await new Promise(resolve=>setTimeout(resolve,40));
     busy=true;render();
     try{
       const round=record.round;
-      if(!round||round.closed)return;
+      if(!round||round.closed){if(usingCard)throw Error('当前没有进行中的挑战');return;}
+      if(usingCard){
+        if(record.cards?.refunds!==1)throw Error('没有可用的退币卡');
+        if(round.pending&&!round.pending.cardRefund)throw Error('请先完成当前结算');
+        if(!round.pending){
+          const value=native.read();
+          if(!value||!window.mjelctRoundExit?.canClear()||value.bet||value.credit<=0||window.MahjongSave?.paused||window.MahjongSave?.restoring)throw Error('请在一局结束、下一局押注前使用退币卡');
+          amount=value.credit;
+        }else amount=round.pending.amount;
+      }
       if(round.pending?.kind==='deposit')throw Error('请先完成投币');
       if(!round.pending){
-        if(!Number.isSafeInteger(amount)||amount<0||amount>5000||(amount>0&&amount<500))throw Error('达到500分才可退币');
+        if(!Number.isSafeInteger(amount)||amount<0||(!usingCard&&amount>0&&amount<500))throw Error('达到500分才可退币');
         if(round.source==='member')await account(true);
         if((round.source==='browser'?browserCoins():member.coinBalance)+amount>999999)throw Error('游戏币余额空间不足');
-        round.pending={kind:'refund',id:crypto.randomUUID(),phase:'clearing',amount};await persist();
+        round.pending={kind:'refund',id:crypto.randomUUID(),phase:'clearing',amount,cardRefund:usingCard};await persist();
       }
       const pending=round.pending;
       if(pending.phase==='clearing'){
@@ -182,7 +230,9 @@
       }else if(round.source==='member'){
         const data=await post({action:'cashout',challenge:true,requestId:pending.id,expectedMember:round.memberId,tickets:round.receipts,count:pending.amount});member.coinBalance=data.balance;
       }
-      round.closed=true;round.net=pending.amount-round.invested;round.pending=null;await persist();
+      rememberCashout(round,pending);
+      round.closed=true;round.net=pending.amount-round.invested;round.pending=null;record.revivePending=null;record.cards=null;await persist();
+      void uploadBest();
       notice.textContent=amount===0?'挑战积分已清零，继续挑战请重新投10币':'已退回 '+amount+' 游戏币';
     }finally{busy=false;render();}
   }
@@ -203,6 +253,7 @@
           if(value===before)setBrowser(value+pending.amount);
           pending.phase='credited';await persist();
         });
+        rememberCashout(old,pending);
       }else if(pending?.kind==='deposit'&&['prepared','paid'].includes(pending.phase)&&pending.balanceBefore!==undefined){
         await withBrowser(async()=>{
           const value=browserCoins(),before=pending.balanceBefore;
@@ -263,7 +314,7 @@
     else notice.textContent='';
     render();
   }
-  coin.onclick=()=>void wallet.deposit();if(cashout)cashout.onclick=()=>void wallet.cashout();render();
+  coin.onclick=()=>void wallet.deposit();render();
   if(!navigator.locks){notice.textContent='当前浏览器不支持可靠结算，请更新浏览器后重试';return;}
   void navigator.locks.request('mjelctrb-active-game',{ifAvailable:true},async lock=>{
     if(!lock){notice.textContent='另一个页面正在运行电子基盘推倒胡93，请先关闭它';return;}

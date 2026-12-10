@@ -32,9 +32,9 @@ document.getElementById('open-ranks').addEventListener('click', async () => {
         image.src = '/api/member-avatar?player=' + encodeURIComponent(player.playerNumber);
         li.append(image);
       }
-      li.append(textCell('rank-name', player.name), textCell('rank-score', '+' + player.net.toLocaleString('zh-CN')));
+      li.append(textCell('rank-name', player.name), textCell('rank-score', player.net.toLocaleString('zh-CN') + ' 币'));
       rows.append(li);
     }
-    status.textContent = rankings.length ? '' : '暂无净赢分记录';
+    status.textContent = rankings.length ? '' : '暂无退币记录';
   } catch { if (current === request) status.textContent = '排行榜暂时无法读取'; }
 });

@@ -56,6 +56,31 @@
       clearInterval(retryTimer);
       working = true; button.disabled = true; button.textContent = '正在修复…';
       try {
+        const reuseMachine = dir === '/arcade-mjelctrb/' || dir === '/arcade-tenkaibb/';
+        if (reuseMachine && state?.ready && window.__arcadeGame?.loaded) {
+          if (window.MahjongSave?.paused) {
+            document.getElementById('challenge-resume').click();
+            working = false; button.disabled = false; button.textContent = '修复重进';
+            return;
+          }
+          const machine = window[config.native];
+          const firstFrame = machine.frameCount;
+          try {
+            window.pulseKey('F3', 'F3');
+            await new Promise((resolve, reject) => {
+              const started = performance.now();
+              function check() {
+                if (machine.frameCount >= firstFrame + 90 && machine.read()) return resolve();
+                if (performance.now() - started >= 8000) return reject(Error('游戏未响应'));
+                setTimeout(check, 50);
+              }
+              check();
+            });
+            working = false; button.disabled = false; button.textContent = '修复重进';
+            document.getElementById('canvas')?.focus();
+            return;
+          } catch { /* Fall back to reloading assets if the running machine cannot restart. */ }
+        }
         // Refresh only executable/style resources; never erase wallet or saved-game databases.
         const urls = new Set([...document.querySelectorAll('script[src],script[data-member-src],link[rel="stylesheet"]')].map(el => el.getAttribute('src') || el.getAttribute('data-member-src') || el.getAttribute('href')).filter(Boolean));
         await Promise.all([...urls].map(async value => {

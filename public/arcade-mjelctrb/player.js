@@ -5,7 +5,8 @@ const paidCoin = document.querySelector('#paid-coin');
 const activeKeys = new Map();
 
 function pulseKey(code, key, single=false) {
-  if(code==='Digit3'&&!single&&window.MahjongChallenge){window.MahjongChallenge.bet(()=>pulseKey(code,key,true));return;}
+  if(code==='Digit3'&&!single)return;
+  if(code==='Digit1'&&!single){void window.MahjongChallenge?.startAtLimit(pulseKey);return;}
   if(window.__arcadeGame.paused)return;
   if(window.mjelctSessionClosing&&(code==='Digit3'||(code==='Digit1'&&!window.mjelctNative?.read()?.bet)))return;
   canvas.focus();
@@ -14,10 +15,15 @@ function pulseKey(code, key, single=false) {
   window.__arcadeGame.lastInput=performance.now();
   if (activeKeys.has(code)) clearTimeout(activeKeys.get(code));
   else canvas.dispatchEvent(new KeyboardEvent('keydown', options));
-  activeKeys.set(code, setTimeout(() => {
+  const pressedFrame=window.mjelctNative?.frameCount;
+  function release(){
+    if((code==='Digit3'||code==='Digit1') && !document.hidden && !window.__arcadeGame.paused && window.mjelctNative.frameCount-pressedFrame<3){
+      activeKeys.set(code,setTimeout(release,20));return;
+    }
     canvas.dispatchEvent(new KeyboardEvent('keyup', options));
     activeKeys.delete(code);
-  }, 120));
+  }
+  activeKeys.set(code,setTimeout(release,120));
 }
 
 window.__arcadeGame = {
@@ -32,8 +38,7 @@ window.__arcadeGame = {
 const playCodes=new Set([...document.querySelectorAll('[data-code]')].map(el=>el.dataset.code));
 window.addEventListener('keydown',event=>{
   if(!event.isTrusted)return;
-  if(event.code==='Digit3'){event.preventDefault();event.stopImmediatePropagation();if(!event.repeat&&window.mjelctWallet?.canPlay())pulseKey('Digit3','3');return;}
-  if(event.code==='Digit1'&&window.mjelctWallet?.canPlay()){window.mjelctRoundExit?.start();}
+  if(event.code==='Digit3'||event.code==='Digit1'){event.preventDefault();event.stopImmediatePropagation();if(event.code==='Digit1'&&!event.repeat&&window.mjelctWallet?.canPlay())pulseKey(event.code,'1');return;}
   if(playCodes.has(event.code))window.__arcadeGame.lastInput=performance.now();
   if(event.code==='Digit5'||event.code==='KeyW'||event.code==='Digit4'){
     event.preventDefault();event.stopImmediatePropagation();
@@ -45,7 +50,7 @@ window.addEventListener('keydown',event=>{
   }
 },true);
 
-document.querySelectorAll('[data-code]:not([data-code="Digit3"])').forEach(button => {
+document.querySelectorAll('[data-code]').forEach(button => {
   button.addEventListener('click', () => {
     if (window.__arcadeGame.loaded && window.mjelctWallet?.canPlay()) pulseKey(button.dataset.code, button.dataset.key);
   });
@@ -103,7 +108,7 @@ async function loadGame() {
 loadGame().catch(fail);
 
 
-bindArcadeHoldBet(document.querySelector('[data-code="Digit3"]'),()=>pulseKey('Digit3','3'),()=>window.__arcadeGame.loaded&&!window.__arcadeGame.paused&&window.mjelctWallet?.canPlay());
+
 
 // Fit the original frame after measuring the controls, without stretching it.
 (() => {

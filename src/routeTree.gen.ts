@@ -77,6 +77,7 @@ import { Route as ApiMemberRouteImport } from './routes/api.member'
 import { Route as ApiMemberAvatarRouteImport } from './routes/api.member-avatar'
 import { Route as ApiMemberCheckinRouteImport } from './routes/api.member-checkin'
 import { Route as ApiMemberPlaytimeRouteImport } from './routes/api.member-playtime'
+import { Route as ApiMjelctrbRankingsRouteImport } from './routes/api.mjelctrb-rankings'
 import { Route as ApiMsaicheRouteImport } from './routes/api.msaiche'
 import { Route as ApiOwnerSiteStatsRouteImport } from './routes/api.owner-site-stats'
 import { Route as ApiPokeArenaRouteImport } from './routes/api.poke-arena'
@@ -445,6 +446,11 @@ const ApiMemberPlaytimeRoute = ApiMemberPlaytimeRouteImport.update({
   path: '/api/member-playtime',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMjelctrbRankingsRoute = ApiMjelctrbRankingsRouteImport.update({
+  id: '/api/mjelctrb-rankings',
+  path: '/api/mjelctrb-rankings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMsaicheRoute = ApiMsaicheRouteImport.update({
   id: '/api/msaiche',
   path: '/api/msaiche',
@@ -644,6 +650,7 @@ export interface FileRoutesByFullPath {
   '/api/member-avatar': typeof ApiMemberAvatarRoute
   '/api/member-checkin': typeof ApiMemberCheckinRoute
   '/api/member-playtime': typeof ApiMemberPlaytimeRoute
+  '/api/mjelctrb-rankings': typeof ApiMjelctrbRankingsRoute
   '/api/msaiche': typeof ApiMsaicheRoute
   '/api/owner-site-stats': typeof ApiOwnerSiteStatsRoute
   '/api/poke-arena': typeof ApiPokeArenaRoute
@@ -738,6 +745,7 @@ export interface FileRoutesByTo {
   '/api/member-avatar': typeof ApiMemberAvatarRoute
   '/api/member-checkin': typeof ApiMemberCheckinRoute
   '/api/member-playtime': typeof ApiMemberPlaytimeRoute
+  '/api/mjelctrb-rankings': typeof ApiMjelctrbRankingsRoute
   '/api/msaiche': typeof ApiMsaicheRoute
   '/api/owner-site-stats': typeof ApiOwnerSiteStatsRoute
   '/api/poke-arena': typeof ApiPokeArenaRoute
@@ -834,6 +842,7 @@ export interface FileRoutesById {
   '/api/member-avatar': typeof ApiMemberAvatarRoute
   '/api/member-checkin': typeof ApiMemberCheckinRoute
   '/api/member-playtime': typeof ApiMemberPlaytimeRoute
+  '/api/mjelctrb-rankings': typeof ApiMjelctrbRankingsRoute
   '/api/msaiche': typeof ApiMsaicheRoute
   '/api/owner-site-stats': typeof ApiOwnerSiteStatsRoute
   '/api/poke-arena': typeof ApiPokeArenaRoute
@@ -931,6 +940,7 @@ export interface FileRouteTypes {
     | '/api/member-avatar'
     | '/api/member-checkin'
     | '/api/member-playtime'
+    | '/api/mjelctrb-rankings'
     | '/api/msaiche'
     | '/api/owner-site-stats'
     | '/api/poke-arena'
@@ -1025,6 +1035,7 @@ export interface FileRouteTypes {
     | '/api/member-avatar'
     | '/api/member-checkin'
     | '/api/member-playtime'
+    | '/api/mjelctrb-rankings'
     | '/api/msaiche'
     | '/api/owner-site-stats'
     | '/api/poke-arena'
@@ -1120,6 +1131,7 @@ export interface FileRouteTypes {
     | '/api/member-avatar'
     | '/api/member-checkin'
     | '/api/member-playtime'
+    | '/api/mjelctrb-rankings'
     | '/api/msaiche'
     | '/api/owner-site-stats'
     | '/api/poke-arena'
@@ -1189,6 +1201,7 @@ export interface RootRouteChildren {
   ApiMemberAvatarRoute: typeof ApiMemberAvatarRoute
   ApiMemberCheckinRoute: typeof ApiMemberCheckinRoute
   ApiMemberPlaytimeRoute: typeof ApiMemberPlaytimeRoute
+  ApiMjelctrbRankingsRoute: typeof ApiMjelctrbRankingsRoute
   ApiMsaicheRoute: typeof ApiMsaicheRoute
   ApiOwnerSiteStatsRoute: typeof ApiOwnerSiteStatsRoute
   ApiPokeArenaRoute: typeof ApiPokeArenaRoute
@@ -1682,6 +1695,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMemberPlaytimeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mjelctrb-rankings': {
+      id: '/api/mjelctrb-rankings'
+      path: '/api/mjelctrb-rankings'
+      fullPath: '/api/mjelctrb-rankings'
+      preLoaderRoute: typeof ApiMjelctrbRankingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/msaiche': {
       id: '/api/msaiche'
       path: '/api/msaiche'
@@ -2019,6 +2039,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMemberAvatarRoute: ApiMemberAvatarRoute,
   ApiMemberCheckinRoute: ApiMemberCheckinRoute,
   ApiMemberPlaytimeRoute: ApiMemberPlaytimeRoute,
+  ApiMjelctrbRankingsRoute: ApiMjelctrbRankingsRoute,
   ApiMsaicheRoute: ApiMsaicheRoute,
   ApiOwnerSiteStatsRoute: ApiOwnerSiteStatsRoute,
   ApiPokeArenaRoute: ApiPokeArenaRoute,

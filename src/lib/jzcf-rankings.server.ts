@@ -1,6 +1,6 @@
 import type { DatabaseLike } from './postgres-d1.server.ts'
 
-const game = 'jzcf-net'
+const game = 'jzcf-total-returned'
 export async function recordJzcfResult(db: DatabaseLike, member: { id: string; displayName: string }, result: { sessionId: string; invested: number; returned: number }) {
   const { sessionId, invested, returned } = result
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)
@@ -8,7 +8,7 @@ export async function recordJzcfResult(db: DatabaseLike, member: { id: string; d
     || !Number.isSafeInteger(returned) || returned < 0 || returned > 65535) throw RangeError('无效的结算记录')
   await db.batch([
     db.prepare('INSERT INTO leaderboard_players(player_id,nickname) VALUES(?,?) ON CONFLICT(player_id) DO UPDATE SET nickname=excluded.nickname').bind(member.id, member.displayName),
-    db.prepare('INSERT INTO leaderboard_submissions(submission_key,game_id,player_id,score) VALUES(?,?,?,?) ON CONFLICT(submission_key) DO NOTHING').bind(game + ':' + member.id + ':' + sessionId, game, member.id, returned - invested),
+    db.prepare('INSERT INTO leaderboard_submissions(submission_key,game_id,player_id,score) VALUES(?,?,?,?) ON CONFLICT(submission_key) DO NOTHING').bind(game + ':' + member.id + ':' + sessionId, game, member.id, returned),
   ])
 }
 

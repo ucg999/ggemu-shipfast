@@ -68,7 +68,7 @@ dialog::backdrop{background:#000b}.rank-header{display:flex;align-items:center;j
 .extra-keys #golden-deal{color:#5c3000;background:linear-gradient(#fff2a3 0%,#ffd34e 38%,#e3a213 100%);border-color:#fff0a1 #bb7c09 #8c5900;box-shadow:0 4px 0 #795000,0 5px 7px #0008,inset 0 1px #fff7c9;font-weight:800;font-size:13px}
 
 /* Fixed-price fun mode controls. */
-.system-keys{grid-template-columns:repeat(5,minmax(0,1fr));}.action-keys{grid-template-columns:repeat(6,minmax(0,1fr));}.extra-keys{grid-template-columns:1fr;}
+.system-keys{grid-template-columns:repeat(5,minmax(0,1fr));}.action-keys{grid-template-columns:repeat(5,minmax(0,1fr));}.extra-keys{grid-template-columns:1fr;}
 
 .extra-keys{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);align-items:center}.extra-keys #draw-tile{min-height:60px;font-size:22px;color:#193713;background:linear-gradient(#c7ed91,#84bc4c);border-color:#dcf9b2;border-bottom-color:#4d7429;box-shadow:0 4px 0 #3e6020,0 5px 7px #0008,inset 0 1px #efffdb;text-shadow:0 1px #e1f9ca}
 
@@ -91,3 +91,6 @@ dialog::backdrop{background:#000b}.rank-header{display:flex;align-items:center;j
 body:has(#challenge-failure[open]) #canvas { visibility: hidden; }
 
 .challenge-save-bar{grid-template-columns:1fr 1fr;gap:6px}#repair-game{font-size:13px;min-height:32px}
+
+#card-shop,#card-revive{width:min(92vw,420px);border:2px solid #d8ac50;background:#fff7e5;color:#49371b;border-radius:16px;padding:20px}#card-shop p,#card-revive p{color:#5b421f;font-size:14px;margin:12px 0;line-height:1.6}.card-choices{display:grid;gap:10px}#card-shop button,#card-revive button{min-height:44px;padding:10px;border:1px solid #ae8236;border-radius:8px;background:#f1ce7a;color:#49371b}#card-shop::backdrop,#card-revive::backdrop{background:#0009}#card-inventory{text-align:center;color:#eed89b;font-size:12px}
+.extra-keys{grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr) minmax(0,1.4fr)} #cashout-leaders li{padding:5px 0}

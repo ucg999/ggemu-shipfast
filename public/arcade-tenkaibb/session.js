@@ -8,7 +8,7 @@ const finished=prepared&&(value.mode===2||(value.phase===0&&value.mode!==8&&valu
 if(finished){window.tenkaiModes?.end();ended=true;prepared=false;started=false;if(!won)window.MahjongChallenge.fail();else {if(value.mode===2 && value.bet)window.tenkaiNative?.resetFinishedBet();window.MahjongChallenge.boundary(window.tenkaiNative?.read()||value);}return;}
 if(!prepared&&!value.bet)window.MahjongChallenge.boundary(value);
 },
-snapshot(){return{version:4,cards:window.tenkaiCards?.snapshot(),modes:window.tenkaiModes?.snapshot(),prepared,started,won,previous,ended};},
-restore(v){if(typeof v?.prepared!=='boolean'||typeof v.started!=='boolean'||typeof v.won!=='boolean')throw Error('天开眼bb牌局存档不完整');({prepared,started,won,previous}=v);ended=v.ended===true;window.tenkaiModes?.restore(v.modes);window.tenkaiCards?.restore(v.cards);}
+snapshot(){return{reserve:window.tenkaiNative?.reserve||0,version:4,cards:window.tenkaiCards?.snapshot(),modes:window.tenkaiModes?.snapshot(),prepared,started,won,previous,ended};},
+restore(v){if(typeof v?.prepared!=='boolean'||typeof v.started!=='boolean'||typeof v.won!=='boolean')throw Error('天开眼bb牌局存档不完整');({prepared,started,won,previous}=v);ended=v.ended===true;window.tenkaiNative?.restoreReserve?.(v.reserve);window.tenkaiModes?.restore(v.modes);window.tenkaiCards?.restore(v.cards);}
 };document.getElementById('exit-game').onclick=exit;document.getElementById('challenge-exit').onclick=exit;})();
 

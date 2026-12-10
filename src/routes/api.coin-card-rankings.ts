@@ -10,6 +10,7 @@ import { cachedPublicRanking } from '#/lib/edge-ranking-cache.server'
 import { rankingPlayerNumbers } from '#/lib/ranking-player-numbers.server'
 
 async function leaders(id: CardBoardId): Promise<{ memberId: string; name: string; value: number }[]> {
+  if (id === 'coin-mjelctrb') return tenkaibbLeaders(originalGameDb(), 3, 'mjelctrb-single-cashout')
   if (id === 'coin-tenkaibb') return tenkaibbLeaders(originalGameDb(), 3)
   if (id === 'coin-jzcf') {
     const rows = await jzcfTopTen(originalGameDb())
@@ -28,7 +29,7 @@ export const Route = createFileRoute('/api/coin-card-rankings')({ server: { hand
   GET: async () => {
     const entries = await Promise.all((Object.keys(cardBoards) as CardBoardId[]).map(async id => {
       try {
-        const rows = await cachedPublicRanking('coin-card-top3:' + id, 600, async () => {
+        const rows = await cachedPublicRanking('coin-card-top3:' + (id === 'coin-jzcf' ? 'jzcf-total-returned' : id), 600, async () => {
           const list = await leaders(id)
           const numbers = await rankingPlayerNumbers(list.map(r => r.memberId)).catch(() => new Map<string, number>())
           return list.map(({memberId, name, value}) => ({name, value, playerNumber:numbers.get(memberId)}))

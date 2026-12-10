@@ -49,6 +49,7 @@
     show('browser-coins',format(browserCoins()));show('member-coins',member?format(member.coinBalance):accountStatus);
     show('invested-coins',format(round?.invested||0));
     const net=value?.credit||0;
+    const reserveLabel=document.getElementById('challenge-total');if(reserveLabel){reserveLabel.hidden=!(value?.reserve>0);if(!reserveLabel.hidden)reserveLabel.textContent='挑战总分 '+format(value.credit)+' 分';}
     show('earned-coins',(net>0?'+':'')+format(net));
     coin.disabled=!!window.MahjongSave?.paused||!ready||!owned||busy||saveBusy||!!window.tenkaiSessionClosing;if(cashout)cashout.disabled=!wallet.canPlay()||!window.MahjongChallenge?.canCashout();
     const ranks=document.getElementById('open-ranks');if(ranks)ranks.disabled=!ready||busy||saveBusy;
@@ -322,7 +323,7 @@
     else notice.textContent='';
     render();
   }
-  coin.onclick=()=>void wallet.deposit();if(cashout)cashout.onclick=()=>void wallet.cashout();render();
+  coin.onclick=()=>void wallet.deposit();render();
   if(!navigator.locks){notice.textContent='当前浏览器不支持可靠结算，请更新浏览器后重试';return;}
   void navigator.locks.request('tenkaibb-active-game',{ifAvailable:true},async lock=>{
     if(!lock){notice.textContent='另一个页面正在运行天开眼bb推倒胡93，请先关闭它';return;}

@@ -1,16 +1,16 @@
 import type { DatabaseLike } from './postgres-d1.server.ts'
 
-const game = 'tenkaibb-single-cashout'
-export async function recordTenkaibbCashout(db: DatabaseLike, member: {id: string; displayName: string}, receipt: {sessionId: string; amount: number}) {
+type CashoutGame = 'tenkaibb-single-cashout' | 'mjelctrb-single-cashout'
+export async function recordTenkaibbCashout(db: DatabaseLike, member: {id: string; displayName: string}, receipt: {sessionId: string; amount: number}, game: CashoutGame = 'tenkaibb-single-cashout') {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(receipt.sessionId) ||
-      !Number.isSafeInteger(receipt.amount) || receipt.amount < 1 || receipt.amount > 9999) throw new RangeError('退币记录无效')
+      !Number.isSafeInteger(receipt.amount) || receipt.amount < 1) throw new RangeError('退币记录无效')
   await db.batch([
     db.prepare('INSERT INTO leaderboard_players(player_id,nickname) VALUES(?,?) ON CONFLICT(player_id) DO UPDATE SET nickname=excluded.nickname').bind(member.id, member.displayName),
     db.prepare('INSERT INTO leaderboard_submissions(submission_key,game_id,player_id,score) VALUES(?,?,?,?) ON CONFLICT(submission_key) DO NOTHING').bind(game + ':' + member.id + ':' + receipt.sessionId,game,member.id,receipt.amount),
   ])
 }
 
-export async function tenkaibbLeaders(db: DatabaseLike, limit: 3 | 10) {
+export async function tenkaibbLeaders(db: DatabaseLike, limit: 3 | 10, game: CashoutGame = 'tenkaibb-single-cashout') {
   const { results } = await db.prepare(`
     SELECT s.player_id AS member_id, p.nickname AS name, MAX(s.score) AS value
     FROM leaderboard_submissions s JOIN leaderboard_players p ON p.player_id=s.player_id
