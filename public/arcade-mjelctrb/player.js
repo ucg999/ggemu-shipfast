@@ -84,7 +84,7 @@ async function loadGame() {
         const rom = await fetch('./mjelctrb.zip?v=c1d22f63358a');
         if (!rom.ok) throw new Error('ROM download failed');
         Module.FS.writeFile('/mjelctrb.zip', new Uint8Array(await rom.arrayBuffer()));
-        Module.FS.mkdir('/cfg');Module.FS.writeFile('/cfg/mjelctrb.cfg','<?xml version="1.0"?><mameconfig version="10"><system name="mjelctrb"><input><port tag=":DSW1" type="DIPSWITCH" mask="48" defvalue="48" value="0" /></input></system></mameconfig>');
+        Module.FS.mkdir('/cfg');Module.FS.writeFile('/cfg/mjelctrb.cfg','<?xml version="1.0"?><mameconfig version="10"><system name="mjelctrb"><input><port tag=":DSW1" type="DIPSWITCH" mask="48" defvalue="48" value="16" /></input></system></mameconfig>');
         const exitCode = Module.callMain([
           'mjelctrb', '-rompath', '/', '-window', '-resolution', ArcadePower.resolution,
           '-video', 'soft', '-skip_gameinfo', '-noplugins', '-keyboardprovider', 'sdl', ...ArcadePower.arguments(),

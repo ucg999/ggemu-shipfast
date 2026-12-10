@@ -131,3 +131,29 @@ body .fighter-portraits{display:grid;grid-template-columns:repeat(5,minmax(0,1fr
  body.kof97-wide .console-shell .dpad,
  body.kof97-wide .console-shell .action-buttons { top:calc(50% - 24px)!important; }
 }
+
+/* Fit the touch controls below the toolbar on short portrait phones. */
+@media (hover:none) and (orientation:portrait) and (max-height:740px) {
+ body:not(.kof97-wide):not(.manual-landscape) .controls {
+  top:auto; bottom:calc(8px + env(safe-area-inset-bottom,0px)); height:min(190px,32dvh);
+ }
+ body .controls .dpad { left:3%; top:19%; width:min(26vw,100px); height:min(26vw,100px); transform:none; }
+ body .controls .action-buttons {
+  position:absolute; right:3%; top:0; width:60%; height:100%; transform:none;
+  display:grid; grid-template:1fr 1fr 32px / repeat(2,1fr); place-items:center;
+ }
+ body .controls .action-buttons .action { position:relative; inset:auto; width:min(14vw,54px); height:min(14vw,54px); margin:0; }
+ body .controls .action-buttons .combo-buttons { position:static; grid-area:3/1/4/3; width:100%; display:flex; gap:3px; }
+ body .controls .combo-buttons button { flex:1; min-width:0; }
+ body .function-bar { display:none; }
+}
+
+@media (hover:none) and (orientation:portrait) and (max-width:719px) {
+ body:not(.kof97-wide):not(.manual-landscape) .screen-frame { top:calc(4px + env(safe-area-inset-top,0px)); }
+ body:not(.kof97-wide):not(.manual-landscape) .controls .dpad { translate:0 49px; }
+}
+
+@media (hover:none) and (orientation:portrait) and (max-width:719px) and (max-height:740px) {
+ /* Center on the two combat rows, excluding the 32px combo row. */
+ body:not(.kof97-wide):not(.manual-landscape) .controls .dpad { top:calc(50% - 16px); translate:0 -50%; }
+}

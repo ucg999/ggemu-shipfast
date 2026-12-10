@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { RaidenVisitCount, recordCardEntry } from '#/components/raiden-visit-count'
-import gbaCatalog from '../../public/gba-web-player/catalog.json'
-import { mdMinitoolGames } from '#/lib/md-minitool-games'
+import { miniLibraryGames } from '#/lib/game-section-search'
 import './mini-game-library.css'
 import { MiniTaskCenter } from './mini-task-center'
 import { AiCompanionFinder } from './ai-companion-finder'
@@ -14,7 +13,6 @@ const genres = [
   ['fighting', '格斗对战'],
 ] as const
 type LibraryGame = { id: string; title: string; genre: string; cover: string; href: string; platform: string; modified?: boolean; aiCompanion?: boolean }
-const gbaGames: LibraryGame[] = gbaCatalog.map(game => ({ ...game, platform: 'GBA', cover: `/gba-web-player/cartridges/${game.cover}`, href: `/gba?cartridge=${encodeURIComponent(game.id)}` }))
 const platforms = [['all', '全部游戏', 'ri-apps-2-line'], ['GBA', 'GBA 掌机', 'ri-gamepad-line'], ['MD', 'MD 主机', 'ri-gamepad-line'], ['FC', 'FC 红白机', 'ri-tv-2-line'], ['GB/GBC', 'GB / GBC', 'ri-gamepad-line'], ['favorites', '我的收藏', 'ri-heart-line']] as const
 
 function matchesCategory(game: LibraryGame, category: string, favorites: string[]) {
@@ -26,7 +24,7 @@ function matchesCategory(game: LibraryGame, category: string, favorites: string[
 }
 
 export function MiniGameLibrary({ games: provided, title = '小工具游戏', arcade = false }: { games?: LibraryGame[]; title?: string; arcade?: boolean }) {
-  const catalog = provided ?? [...gbaGames, ...mdMinitoolGames]
+  const catalog: LibraryGame[] = provided ?? miniLibraryGames
   const availableGenres = genres.filter(([id]) => id === 'all' || catalog.some(game => game.genre === id))
   const platformChoices = arcade ? [['all', '全部游戏', 'ri-apps-2-line'], ['arcade', '原版', 'ri-gamepad-line'], ['modified', '改版', 'ri-magic-line'], ['multiplayer', '联机', 'ri-team-line'], ['favorites', '我的收藏', 'ri-heart-line']] : platforms
   const pageRef = useRef<HTMLDivElement>(null)

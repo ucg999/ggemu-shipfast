@@ -1,3 +1,4 @@
+import { searchGameSections } from '#/lib/game-section-search'
 import { Link } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import type { FormEvent } from 'react'
@@ -46,6 +47,8 @@ export function HomeSearchOverlay({
   const request = useRef(0)
   const [result, setResult] = useState<GameSearchResult | null>(null)
   const [isSearching, setIsSearching] = useState(false)
+  const [applied, setApplied] = useState<Filters | null>(() => initialQuery.trim() ? { ...emptyFilters, query: initialQuery } : null)
+  const sectionGames = applied ? searchGameSections(applied.query, lang, applied.platform, applied.category, applied.sort) : []
   const searchGamesList = result?.games ?? []
   const searchPlaceholder = getSearchPlaceholder(t, gameTotal)
 
@@ -61,6 +64,7 @@ export function HomeSearchOverlay({
       }
     } catch { /* Storage is optional. */ }
     setFilters(draft)
+    setApplied(lastSearch)
     submitted.current = lastSearch
     setResult(null)
     setIsSearching(false)
@@ -103,6 +107,7 @@ export function HomeSearchOverlay({
   }
 
   function submit(next: Filters) {
+    setApplied(next)
     submitted.current = next
     remember(next)
     void searchOverlayGames(next)
@@ -116,6 +121,7 @@ export function HomeSearchOverlay({
 
   function resetSearch() {
     request.current++
+    setApplied(null)
     submitted.current = null
     setFilters(emptyFilters)
     remember(emptyFilters)
@@ -178,9 +184,15 @@ export function HomeSearchOverlay({
         </form>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
-          {result ? (
-            searchGamesList.length > 0 ? (
+          {result || sectionGames.length ? (
+            searchGamesList.length + sectionGames.length > 0 ? (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                {sectionGames.map(game => (
+                  <a key={game.section + game.id} href={game.href} className="overflow-hidden rounded-lg border border-base-300 shadow-sm hover:border-primary/40">
+                    <img loading="lazy" alt="" src={game.cover} className="aspect-square w-full object-cover" />
+                    <div className="p-2 text-xs"><small>{game.label}</small><div className="font-medium">{game.title}</div></div>
+                  </a>
+                ))}
                 {searchGamesList.map((game) => (
                   <SearchResultCard
                     game={game}

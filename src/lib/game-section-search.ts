@@ -1,0 +1,37 @@
+import gba from '../../public/gba-web-player/catalog.json'
+import { mdMinitoolGames } from './md-minitool-games'
+import { arcadeLibrary } from './arcade-library'
+import { COIN_ENTERTAINMENT_GAMES, getCoinEntertainmentHref } from './coin-entertainment-games'
+import type { Locale } from './ggemu'
+
+export const miniLibraryGames = [
+  ...gba.map(g => ({ ...g, platform: 'GBA', cover: '/gba-web-player/cartridges/' + g.cover, href: '/gba?cartridge=' + encodeURIComponent(g.id) })),
+  ...mdMinitoolGames,
+]
+const mahjongIds = new Set(['coin-tenkaibb','coin-mjelctrb','coin-lthyp','coin-mgdh','coin-mahjongways','coin-sdmg2p','coin-wlcc','coin-ougonhai'])
+function coinKeywords(id: string) {
+  if (mahjongIds.has(id)) return '麻将 麻將 麻雀 mahjong'
+  if (id === 'coin-jzcf' || id === 'coin-fruit') return '水果机 水果機'
+  return ''
+}
+const sections = {
+  coin: ['赚币游戏', '賺幣遊戲', 'Earn Coins Games', 'コインゲーム', '赚币区 賺幣區 赚游戏币'],
+  companion: ['陪玩游戏', '陪玩遊戲', 'Companion Games', 'AIコンパニオンゲーム', 'AI陪玩 陪玩小姐姐'],
+  mini: ['小红书游戏', '小紅書遊戲', 'Mini Games', 'ミニゲーム', '小工具游戏 小工具遊戲 Xiaohongshu RedNote'],
+}
+const norm = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[\s\p{P}]+/gu, '')
+export function searchGameSections(q: string, locale: Locale, platform = '', category = '', sort = '') {
+  const records = [
+    ...COIN_ENTERTAINMENT_GAMES.map(g => ({ section: 'coin' as const, id:g.id, title:g.name, alias:coinKeywords(g.id), cover:'/coin-game-posters/'+g.poster+'.webp', href:getCoinEntertainmentHref(g.id,locale)!, platform:'', genre:'' })),
+    ...arcadeLibrary.map(g => ({ ...g, section:'companion' as const, title:locale==='en'?g.english:g.title, alias:g.english+' '+g.title, href:'/'+locale+'/multiplayer?companion=1&game='+encodeURIComponent(g.id) })),
+    ...miniLibraryGames.map(g => ({ ...g, section:'mini' as const, alias:'' })),
+  ]
+  const words=q.trim().split(/\s+/).map(norm).filter(Boolean)
+  if (!words.length && !category && !platform) return []
+  const idx = {'zh-CN':0,'zh-TW':1,en:2,ja:3}[locale]
+  const hits = records.filter(g => (!platform || norm(platform)===norm(g.platform)) &&
+    (!category || [g.genre,...sections[g.section]].some(c=>norm(c)===norm(category))) &&
+    words.every(w=>norm([g.title,g.alias,g.id,g.platform,g.genre,...sections[g.section]].join(' ')).includes(w)))
+  if(sort==='name_asc') hits.sort((a,b)=>a.title.localeCompare(b.title,locale))
+  return hits.map(g=>({...g,label:sections[g.section][idx]}))
+}

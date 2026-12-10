@@ -1,0 +1,24 @@
+import { expect, test } from 'vitest'
+import { searchGameSections, miniLibraryGames } from './game-section-search'
+import { arcadeLibrary } from './arcade-library'
+import { COIN_ENTERTAINMENT_GAMES } from './coin-entertainment-games'
+
+test('section names find every listed game', () => {
+  for (const [q, count] of [['赚币游戏',COIN_ENTERTAINMENT_GAMES.length],['陪玩游戏',arcadeLibrary.length],['小红书游戏',miniLibraryGames.length]] as const)
+    expect(searchGameSections(q,'zh-CN')).toHaveLength(count)
+})
+test('game names resolve to the correct version and entry', () => {
+  expect(searchGameSections('拳皇97','zh-CN').map(g=>g.href)).toEqual(expect.arrayContaining(['/kof97-boss/index.html','/zh-CN/multiplayer?companion=1&game=kof97ts']))
+  expect(searchGameSections('陪玩 雷电','zh-CN')[0].href).toBe('/zh-CN/multiplayer?companion=1&game=raiden')
+  expect(searchGameSections('小紅書 漆黑','zh-TW')[0].href).toContain('/gba?cartridge=')
+  expect(searchGameSections('光之继承者','zh-CN')[0].href).toContain('/md-web-player/')
+})
+
+test('coin game type keywords work in simplified and traditional Chinese', () => {
+  for (const keyword of ['麻将','麻將']) {
+    expect(searchGameSections('赚币 '+keyword,'zh-CN').map(g=>g.id).sort()).toEqual(
+      ['coin-tenkaibb','coin-mjelctrb','coin-lthyp','coin-mgdh','coin-mahjongways','coin-sdmg2p','coin-wlcc','coin-ougonhai'].sort())
+  }
+  for (const keyword of ['水果机','水果機'])
+    expect(searchGameSections(keyword,'zh-CN').filter(g=>g.section==='coin').map(g=>g.title).sort()).toEqual(['金猪赐福','金钱豹'].sort())
+})

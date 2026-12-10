@@ -16,9 +16,9 @@
    finally{busy=false;render();}
  };
  const native=()=>window.mjelctNative,wallet=()=>window.mjelctWallet;
- const limit=()=>window.MahjongGameConfig?.betLimit??20;
+ const limit=()=>window.MahjongGameConfig?.betLimit??10;
  function render(){useRefund.hidden=!state.refunds;useRefund.disabled=busy;document.getElementById('card-refund').disabled=busy||!!state.refunds;inventory.hidden=!state.bonus&&!state.revives&&!state.refunds;inventory.textContent='押注加成 +'+state.bonus+' · 复活卡 '+state.revives+'/1 · 退币卡 '+state.refunds+'/1';window.MahjongChallenge?.refreshBet();document.getElementById('card-bet').disabled=busy||window.MahjongChallenge?.multiplier()>=limit();document.getElementById('card-bet').textContent=window.MahjongChallenge?.multiplier()>=limit()?'已达押注上限 · '+limit()+'分':'押注+1卡 · 10币';document.getElementById('card-life').disabled=busy||state.revives>=1;document.getElementById('card-life').textContent=state.revives?'已有复活卡（最多1张）':'复活卡 · 10币';document.getElementById('card-skip').disabled=busy;document.getElementById('card-use-life').disabled=busy;document.getElementById('card-end').disabled=busy;}
- function validate(value){if(value?.version!==1||!Number.isSafeInteger(value.next)||value.next<100||value.next%100||!Number.isInteger(value.bonus)||value.bonus<0||value.bonus>=limit()||![0,1].includes(value.revives))throw Error('挑战卡存档信息不完整');if(value.refunds!==undefined&&![0,1].includes(value.refunds))throw Error('退币卡存档无效');return{refunds:0,...value};}
+ function validate(value){if(value?.version!==1||!Number.isSafeInteger(value.next)||value.next<100||value.next%100||!Number.isInteger(value.bonus)||value.bonus<0||value.bonus>19||![0,1].includes(value.revives))throw Error('挑战卡存档信息不完整');if(value.refunds!==undefined&&![0,1].includes(value.refunds))throw Error('退币卡存档无效');return{refunds:0,...value,bonus:Math.min(value.bonus,limit()-1)};}
  const api=window.mjelctCards={
   snapshot:()=>({...state}),blocked:()=>busy||shop.open||revive.open,
   restore(value){state=value?validate(value):{version:1,next:100,bonus:0,revives:0,refunds:0};render();},

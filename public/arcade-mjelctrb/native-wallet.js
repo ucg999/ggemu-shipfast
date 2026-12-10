@@ -17,13 +17,19 @@
  read(){if(!window.Module?.ramPtr||Module.ramLength!==4096||frames<90)return null;const r=HEAPU8.subarray(Module.ramPtr,Module.ramPtr+4096),digits=Array.from(r.slice(0xd80,0xd84));if(digits.some(n=>n>9))return null;const phase=r[0x708],mode=r[0xc02];return{reserve,credit:reserve+digits.reduce((n,d)=>n*10+d,0),bet:phase===0?0:r[0xd84],rawBet:r[0xd84],inserted,paidOut,phase,mode,starts:new DataView(r.buffer,r.byteOffset,4096).getUint32(0xe3c,true)};},
  limitPendingBet(target){
    const value=native.read();
-   if(value?.mode!==2||value.phase!==1||value.bet<=target||!Number.isInteger(target)||target<1||target>(window.MahjongGameConfig?.betLimit??20))return;
+   if(value?.mode!==2||value.phase!==1||value.bet<=target||!Number.isInteger(target)||target<1||target>(window.MahjongGameConfig?.betLimit??10))return;
    // Each pending bet point has already been deducted from the four credit digits.
    const credit=value.credit-reserve+value.bet-target;
    const displayed=Math.min(9999,credit);
    HEAPU8.set(Array.from(String(displayed).padStart(4,'0'),Number),Module.ramPtr+0xd80);
    reserve+=credit-displayed;
    HEAPU8[Module.ramPtr+0xd84]=target;
+ },
+ prepareDeal(){
+   const v=native.read();
+   if(v?.mode!==2||v.phase!==1||window.MahjongSave?.restoring)return;
+   // mjelctrb maps 7000–7fff to nvram. The native pre-deal countdown is at 7cc1.
+   HEAPU8[Module.ramPtr+0xcc1]=0;
  },
  prepareRevive(){HEAPU8[Module.ramPtr+0xd84]=0;},
  clearChallengeScore(){const value=native.read();if(!value||(value.phase===2&&!window.mjelctRoundExit?.canClear()))throw Error('请等待本局结束后结算');reserve=0;HEAPU8.fill(0,Module.ramPtr+0xd80,Module.ramPtr+0xd85);},

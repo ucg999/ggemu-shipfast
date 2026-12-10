@@ -63,6 +63,7 @@
          await machine.wait(()=>machine.frameCount>=released+3,1000);
        }
        if(!valid()||(!nativeMinimum&&machine.read()?.bet!==target))throw Error('押分已变化，未发牌');
+       machine.prepareDeal();
        pulse('Digit1','1',true);
        await machine.wait(()=>machine.read()?.mode===8,6000);
        if(machine.read()?.bet!==target)throw Error('原机开局押分与上限不一致');
