@@ -1,4 +1,4 @@
-import { SESSION_LOCK, BALANCE_KEY, BALANCE_EVENT, ROUND_PRICE, uuid, readBrowser, readJournal, saveJournal, payBrowserDeposit, finishRefund, recoverHeld, postWallet, roundSlot, storeRoundData, changeRound, flushJzcfRanks } from '/shared/jzcf-wallet-journal.js?v=net-rank-1';
+import { SESSION_LOCK, BALANCE_KEY, BALANCE_EVENT, ROUND_PRICE, uuid, readBrowser, readJournal, saveJournal, payBrowserDeposit, finishRefund, recoverHeld, postWallet, roundSlot, storeRoundData, changeRound, flushJzcfRanks } from '/shared/jzcf-wallet-journal.js?v=net-season-2';
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const el = id => document.getElementById(id);

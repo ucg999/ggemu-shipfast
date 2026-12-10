@@ -166,7 +166,7 @@ export async function finishRefund(row, post = postWallet, onMember = () => {}) 
     onMember(row.memberId, data.balance);
   } else if (p.amount) throw Error('缺少会员投币凭据，退币记录已保留');
   if (row.rankMemberId && row.invested > 0 && p.amount !== row.invested) {
-    localStorage.setItem(rankPrefix + row.id, JSON.stringify({ sessionId:row.id, expectedMember:row.rankMemberId, invested:row.invested, returned:p.amount }));
+    localStorage.setItem(rankPrefix + row.id, JSON.stringify({ season:"jzcf-net-20261210", sessionId:row.id, expectedMember:row.rankMemberId, invested:row.invested, returned:p.amount }));
     void flushJzcfRanks();
   }
   clearJournal(row);

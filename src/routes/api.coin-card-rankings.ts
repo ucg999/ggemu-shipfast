@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { cardBoards, type CardBoardId } from '#/lib/coin-card-rankings'
 import { readCommunityLeaders } from '#/lib/community-rankings.server'
 import { tenkaibbLeaders } from '#/lib/tenkaibb-rankings.server'
-import { jzcfTopTen } from '#/lib/jzcf-rankings.server'
+import { jzcfSeason, jzcfTopTen } from '#/lib/jzcf-rankings.server'
 import { originalGameDb } from '#/lib/member-auth.server'
 import { readPokerNetLeaders } from '#/lib/poker-coin-store'
 import { withPokerStore } from '#/lib/poker-coin.server'
@@ -29,7 +29,7 @@ export const Route = createFileRoute('/api/coin-card-rankings')({ server: { hand
   GET: async () => {
     const entries = await Promise.all((Object.keys(cardBoards) as CardBoardId[]).map(async id => {
       try {
-        const rows = await cachedPublicRanking('coin-card-top3:' + (id === 'coin-jzcf' ? 'jzcf-total-returned' : id), 600, async () => {
+        const rows = await cachedPublicRanking('coin-card-top3:' + (id === 'coin-jzcf' ? jzcfSeason : id), 600, async () => {
           const list = await leaders(id)
           const numbers = await rankingPlayerNumbers(list.map(r => r.memberId)).catch(() => new Map<string, number>())
           return list.map(({memberId, name, value}) => ({name, value, playerNumber:numbers.get(memberId)}))

@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { assertSameOrigin, getMemberFromRequest, originalGameDb } from '#/lib/member-auth.server'
-import { jzcfTopTen, recordJzcfResult } from '#/lib/jzcf-rankings.server'
+import { jzcfSeason, jzcfTopTen, recordJzcfResult } from '#/lib/jzcf-rankings.server'
 import { rankingPlayerNumbers } from '#/lib/ranking-player-numbers.server'
 
 const headers = { 'Cache-Control': 'no-store' }
@@ -17,6 +17,7 @@ export const Route = createFileRoute('/api/jzcf-rankings')({ server: { handlers:
     const result = await request.json().catch(() => null)
     if (!result || typeof result !== 'object') return Response.json({ error: '结算记录无效' }, { status: 400, headers })
     if (result.expectedMember !== member.id) return Response.json({ error: '请使用本局账号' }, { status: 409, headers })
+    if (result.season !== jzcfSeason) return Response.json({ ok: true, ranked: false }, { headers })
     try { await recordJzcfResult(originalGameDb(), member, result) }
     catch (error) { if (!(error instanceof RangeError)) throw error; return Response.json({ error: error.message }, { status: 400, headers }) }
     return Response.json({ ok: true }, { headers })

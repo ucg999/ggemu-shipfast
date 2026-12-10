@@ -1,4 +1,4 @@
-import { flushJzcfRanks } from '/shared/jzcf-wallet-journal.js?v=net-rank-1';
+import { flushJzcfRanks } from '/shared/jzcf-wallet-journal.js?v=net-season-2';
 
 const panel = document.getElementById('ranks');
 const rows = document.getElementById('rank-rows');
@@ -35,6 +35,6 @@ document.getElementById('open-ranks').addEventListener('click', async () => {
       li.append(textCell('rank-name', player.name), textCell('rank-score', player.net.toLocaleString('zh-CN') + ' 币'));
       rows.append(li);
     }
-    status.textContent = rankings.length ? '' : '暂无退币记录';
+    status.textContent = rankings.length ? '' : '暂无累计净赢记录';
   } catch { if (current === request) status.textContent = '排行榜暂时无法读取'; }
 });
