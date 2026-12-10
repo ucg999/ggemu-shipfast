@@ -159,9 +159,9 @@ export async function executePokerFunding(store: PokerStore, memberId: string, o
         state=null;offlineVisit=null
         if (visitId && store.rankingsEnabled !== false) {
           await tx.query(`INSERT INTO poker_king_visit_totals_v2(member_id,net_coins) VALUES ($1,$2)
-            ON CONFLICT(member_id) DO UPDATE SET net_coins=poker_king_visit_totals_v2.net_coins+excluded.net_coins,updated_at=CURRENT_TIMESTAMP`,[memberId,visitNet])
+            ON CONFLICT(member_id) DO UPDATE SET net_coins=poker_king_visit_totals_v2.net_coins+excluded.net_coins,updated_at=CURRENT_TIMESTAMP`,[memberId,Math.max(0,visitNet)])
           await tx.query(`INSERT INTO poker_king_weekly_net_v2(period_key,member_id,net_coins) VALUES ($1,$2,$3)
-            ON CONFLICT(period_key,member_id) DO UPDATE SET net_coins=poker_king_weekly_net_v2.net_coins+excluded.net_coins,updated_at=CURRENT_TIMESTAMP`,[pokerWeekKey(),memberId,visitNet])
+            ON CONFLICT(period_key,member_id) DO UPDATE SET net_coins=poker_king_weekly_net_v2.net_coins+excluded.net_coins,updated_at=CURRENT_TIMESTAMP`,[pokerWeekKey(),memberId,Math.max(0,visitNet)])
         }
         visitNet=0
       }

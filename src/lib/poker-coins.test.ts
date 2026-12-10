@@ -67,15 +67,15 @@ test('offline top-up checkpoints progress and new awards do not recount earlier 
   assert.equal((await readPokerRankings(db)).coins[0].coins,30)
 })
 
-test('each completed visit contributes its signed net once, including losses',async()=>{
+test('only profitable visits add to lifetime and weekly rankings',async()=>{
   const db=store(); await db.query("INSERT INTO members VALUES ('net','净赢玩家',100,NULL)")
   await executePokerFunding(db,'net','open1',{action:'offline-open'},'visit1')
   await executePokerFunding(db,'net','exit1',{action:'exit',offline:{balance:10,state:null,handCounts:{},wonCoins:30,netCoins:30}},'visit1')
   await executePokerFunding(db,'net','open2',{action:'offline-open'},'visit2')
   await executePokerFunding(db,'net','exit2',{action:'exit',offline:{balance:10,state:null,handCounts:{},wonCoins:0,netCoins:-10}},'visit2')
   await executePokerFunding(db,'net','repeat',{action:'exit',offline:{balance:10,state:null,handCounts:{},wonCoins:0,netCoins:-10}},'visit2')
-  assert.equal((await readPokerRankings(db)).coins[0].coins,20)
-  assert.equal((await readPokerRankings(db)).weeklyCoins[0].coins,20)
+  assert.equal((await readPokerRankings(db)).coins[0].coins,30)
+  assert.equal((await readPokerRankings(db)).weeklyCoins[0].coins,30)
 })
 
 test('weekly net champion can claim 2000 coins once after the Beijing Monday boundary',async()=>{

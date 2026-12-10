@@ -26,7 +26,7 @@ export const Route = createFileRoute('/api/coin-net-rankings')({ server: { handl
     if (!isNetBoard(result.game)) return Response.json({ error: '游戏无效' }, { status: 400, headers })
     try { const single = extraCashoutGame(result.game)
       if (single) { if (result.returned !== 0) await recordTenkaibbCashout(originalGameDb(),member,{sessionId:result.sessionId,amount:result.returned},single) }
-      else await recordJzcfResult(originalGameDb(), member, result, result.game + '-net-v1') }
+      else await recordJzcfResult(originalGameDb(), member, result, result.game + '-net-v1' + (result.settledProfit === true && ['coin-wlcc','coin-tarzanc'].includes(result.game) ? '-profit' : '')) }
     catch (error) { if (!(error instanceof RangeError)) throw error; return Response.json({ error: error.message }, { status: 400, headers }) }
     return Response.json({ ok: true }, { headers })
   },

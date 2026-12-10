@@ -22,10 +22,10 @@
     return uploading;
   }
   window.CoinNetRank = {
-    record(expectedMember, sessionId, invested, returned) {
+    record(expectedMember, sessionId, invested, returned, settledProfit=false) {
       if (!expectedMember || !sessionId || !Number.isSafeInteger(invested) || invested < 0 || !Number.isSafeInteger(returned) || returned < 0 || (single ? returned === 0 : invested === returned)) return;
       try {
-        localStorage.setItem(prefix + sessionId, JSON.stringify({ game, expectedMember, sessionId, invested, returned }));
+        localStorage.setItem(prefix + sessionId, JSON.stringify({ game, expectedMember, sessionId, invested, returned, settledProfit }));
         void flush();
       } catch { /* Wallet settlement must still finish when browser storage is full. */ }
     },

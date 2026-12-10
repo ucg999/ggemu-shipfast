@@ -3,11 +3,14 @@
  var gameId='wlcc';
  var endpoint='/api/raiden?game='+gameId;
  var BALANCE='game-adventure-coin-balance',JOURNAL=gameId+'-coin-pending-v1',QUEUE=gameId+'-coin-queue-v2',rawHeld=false;
- var netOwner=null,previousPaidOut=null;
+ var principal=0,netOwner=null,previousPaidOut=null;
  window.addEventListener('wlcc-counters',function(event){
   var amount=event.detail.paidOut;
   if(!Number.isSafeInteger(amount)||amount<0)return;
-  if(netOwner && previousPaidOut!==null && amount>previousPaidOut)window.CoinNetRank?.record(netOwner,crypto.randomUUID(),0,amount-previousPaidOut);
+  if(previousPaidOut!==null && amount>previousPaidOut){
+    var payout=amount-previousPaidOut,repaid=Math.min(principal,payout);principal-=repaid;
+    if(netOwner && payout>repaid)window.CoinNetRank?.record(netOwner,crypto.randomUUID(),0,payout-repaid,true);
+  }
   previousPaidOut=amount;
  });
  var accountError=false,rankOwner=null,rankFunded=false;
@@ -44,7 +47,7 @@
   var row=state.rows.find(function(item){return !item.delivered&&item.state==='queued'&&(!item.legacy||item.registered)&&(!item.memberId||member&&member.id===item.memberId);});
   if(!row)return;
   // Persist before the native edge. A reload never replays an ambiguous edge.
-  netOwner=row.netOwner||row.memberId||null;window.CoinNetRank?.record(netOwner,row.requestId,1,0);
+  if(window.__arcadeGame.rankCredit===0 || netOwner!==(row.netOwner||row.memberId||null))principal=0;principal++;netOwner=row.netOwner||row.memberId||null;
   row.delivered=true;state.rows=state.rows.filter(function(item){return !item.registered||!item.delivered;});save(state);nextDelivery=Date.now()+240;
   if(!rankFunded||window.__arcadeGame.rankCredit===0){rankOwner=row.memberId||null;rankFunded=true;}
   window.raidenCoinTicket=row.ticket||row.requestId;window.__arcadeGame.pulsePaidCoin();
