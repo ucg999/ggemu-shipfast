@@ -35,6 +35,6 @@ document.getElementById('open-ranks').addEventListener('click', async () => {
       li.append(textCell('rank-name', player.name), textCell('rank-score', player.net.toLocaleString('zh-CN') + ' 币'));
       rows.append(li);
     }
-    status.textContent = rankings.length ? '' : '暂无累计净赢记录';
+    status.textContent = rankings.length ? '' : '暂无排行记录';
   } catch { if (current === request) status.textContent = '排行榜暂时无法读取'; }
 });

@@ -19,12 +19,16 @@
   if(UcgMemberAccess.member?.id===pending.expectedMember&&Number.isSafeInteger(result.balance))UcgMemberAccess.member.coinBalance=result.balance;
   return result;
  }
+ const accountRow=funding.closest('.funding-options');
+ function syncAccount(){accountRow.hidden=!!UcgMemberAccess.member?.id;accountRow.style.display=accountRow.hidden?'none':'';funding.value='browser';}
+ window.addEventListener('ucg-member-access-changed',()=>{syncAccount();if(ready&&!busy&&!pending)show();});
+ window.addEventListener('ucg-member-logout',()=>{syncAccount();if(ready&&!busy&&!pending)show();});
  function show(message){
   feedback.textContent=message||('浏览币 '+read()+' · '+(UcgMemberAccess.member?'仅使用浏览币':'游客剩余 '+UcgCoinTrial.remaining('kof97boss')+' 局'));
   stakeButtons.forEach(button=>{button.disabled=busy||!!pending;button.setAttribute('aria-pressed',String(Number(button.dataset.stake)===stake));});funding.disabled=busy||!!pending;
  }
  stakeButtons.forEach(button=>button.addEventListener('click',()=>{if(!pending&&!busy){stake=Number(button.dataset.stake);show();}}));
- document.getElementById('wallet-login').onclick=()=>UcgMemberAccess.login().then(()=>{funding.value='browser';show();}).catch(error=>show(error.message));
+ document.getElementById('wallet-login').onclick=()=>UcgMemberAccess.login().then(()=>{syncAccount();show();}).catch(error=>show(error.message));
  async function recoverBrowser(){
   if(pending.phase==='debit'){
    const value=read(),after=pending.before-pending.stake;
@@ -155,7 +159,7 @@
  window.addEventListener('game-adventure-coin-balance-change',()=>{if(!busy)show();});
  async function init(){
   await UcgMemberAccess.check(false).catch(()=>null);
-  if(UcgMemberAccess.member)funding.value='member';
+  syncAccount();
   try{
    const stored=JSON.parse(localStorage.getItem(journal)||'null');pending=stored;
    if(pending&&!orochiReady())await finish(pending.outcome||recoveryOutcome());

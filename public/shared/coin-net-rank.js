@@ -33,7 +33,7 @@
   const dialog = document.createElement('dialog');
   dialog.setAttribute('aria-labelledby', 'coin-net-title');
   dialog.style.cssText = 'width:min(90vw,24rem);max-height:75vh;padding:1rem;border-radius:12px';
-  dialog.innerHTML = '<h2 id="coin-net-title">累计净赢前十</h2><p role="status"></p><ol></ol><form method="dialog"><button>关闭</button></form>';
+  dialog.innerHTML = '<h2 id="coin-net-title">排行榜</h2><p role="status"></p><ol></ol><form method="dialog"><button>关闭</button></form>';
   if (single) dialog.querySelector('h2').textContent = '单次最高退币前十';
   document.body.append(dialog);
   const status = dialog.querySelector('p'), list = dialog.querySelector('ol');
@@ -49,7 +49,7 @@
       if (!response.ok) throw Error();
       const { rankings } = await response.json();
       if (current !== generation) return;
-      status.textContent = rankings.length ? '' : single ? '暂无退币记录' : '暂无累计净赢记录';
+      status.textContent = rankings.length ? '' : single ? '暂无退币记录' : '暂无排行记录';
       for (const row of rankings) {
         const item = document.createElement('li');
         item.textContent = row.name + ' · ' + row.net.toLocaleString('zh-CN') + ' 币';

@@ -26,8 +26,4 @@
   layout();
  });
  window.addEventListener('resize',layout);document.addEventListener('fullscreenchange',layout);document.addEventListener('webkitfullscreenchange',layout);layout();
- const map={KeyW:'ArrowUp',KeyS:'ArrowDown',KeyA:'ArrowLeft',KeyD:'ArrowRight',KeyJ:'KeyZ',KeyK:'KeyX',KeyU:'KeyC',KeyI:'KeyV'};
- for(const type of ['keydown','keyup'])window.addEventListener(type,e=>{if(map[e.code]&&!e.target.closest('input,select,textarea')){e.preventDefault();window.dispatchEvent(new KeyboardEvent(type,{code:map[e.code],bubbles:true}));}});
- const bits=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'],held=new Set();
- function poll(){const pad=navigator.getGamepads?.()?.find(p=>p?.connected),next=new Set();if(pad){[12,13,14,15].forEach((b,i)=>{if(pad.buttons[b]?.pressed)next.add(bits[i]);});if(pad.axes[0]<-.4)next.add('ArrowLeft');if(pad.axes[0]>.4)next.add('ArrowRight');if(pad.axes[1]<-.4)next.add('ArrowUp');if(pad.axes[1]>.4)next.add('ArrowDown');['KeyZ','KeyX','KeyC','KeyV'].forEach((key,i)=>{if(pad.buttons[i]?.pressed)next.add(key);});}for(const k of held)if(!next.has(k))window.dispatchEvent(new KeyboardEvent('keyup',{code:k}));for(const k of next)if(!held.has(k))window.dispatchEvent(new KeyboardEvent('keydown',{code:k}));held.clear();next.forEach(k=>held.add(k));requestAnimationFrame(poll);}poll();
 })();
