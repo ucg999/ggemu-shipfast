@@ -4,7 +4,19 @@ const retry = document.querySelector('#start');
 const paidCoin = document.querySelector('#paid-coin');
 const activeKeys = new Map();
 
+let startingHand=false;
+async function startHand(){
+ const challenge=window.MahjongChallenge, native=window.sdmg641Native;
+ if(startingHand||!challenge||challenge.blocked()||!window.sdmg641Wallet?.canPlay())return;
+ if(!challenge.isIdle()){pulseKey('Digit1','1',true);return;}
+ startingHand=true;
+ try{const value=native.read(); const count=Math.max(0,Math.min(challenge.multiplier()-value.bet,value.credit));
+ for(let i=0;i<count;i++){if(challenge.blocked()||document.hidden)return;pulseKey('Digit3','3',true);await new Promise(r=>setTimeout(r,170));}
+ if(!challenge.blocked()&&!document.hidden)pulseKey('Digit1','1',true);
+ }finally{startingHand=false;}
+}
 function pulseKey(code, key, single=false) {
+  if(code==='Digit1'&&!single){void startHand();return;}
   if(code==='Digit3'&&!single&&window.MahjongChallenge){window.MahjongChallenge.bet(()=>pulseKey(code,key,true));return;}
   if(window.__arcadeGame.paused)return;
   if(window.sdmg641SessionClosing&&(code==='Digit3'||(code==='Digit1'&&!window.sdmg641Native?.read()?.bet)))return;
@@ -31,7 +43,7 @@ window.__arcadeGame = {
 const playCodes=new Set([...document.querySelectorAll('[data-code]')].map(el=>el.dataset.code));
 window.addEventListener('keydown',event=>{
   if(!event.isTrusted)return;
-  if(event.code==='Digit3'){event.preventDefault();event.stopImmediatePropagation();if(!event.repeat&&window.sdmg641Wallet?.canPlay())pulseKey('Digit3','3');return;}
+  if(event.code==='Digit1'||event.code==='Digit3'){event.preventDefault();event.stopImmediatePropagation();if(event.code==='Digit1'&&!event.repeat)void startHand();return;}
   if(playCodes.has(event.code))window.__arcadeGame.lastInput=performance.now();
   if(event.code==='Digit5'||event.code==='KeyW'||event.code==='Digit4'){
     event.preventDefault();event.stopImmediatePropagation();
@@ -58,7 +70,7 @@ function fail(error) {
 }
 
 async function loadGame() {
-  const wasmBinary=await ArcadeCoreCache.compile('./core.bin?v=sdmg641-2','3a3fe8ec4a77b3b52f2924343ba09dc4d6ced2938a5953080b2533a72d42b84d');
+  const wasmBinary=await ArcadeCoreCache.compile('./core.bin?v=sdmg641-2','3a3fe8ec4a77b3b52f2924343ba09dc4d6ced2938a5953080b2533a72d42b84d',{cacheBytes:true});
   window.Module = { arcadeRenderSize:ArcadePower.renderSize,
     canvas,
     instantiateWasm(imports, receiveInstance) {
@@ -73,10 +85,9 @@ async function loadGame() {
     async onRuntimeInitialized() {
       Module.FS=FS;Module.callMain=callMain;
       try {
-        loading.textContent = '正在下载游戏…';
-        const rom = await fetch('./sdmg2641c.zip?v=f3ee8ad7-20261205');
-        if (!rom.ok) throw new Error('ROM download failed');
-        Module.FS.writeFile('/sdmg2641c.zip', new Uint8Array(await rom.arrayBuffer()));
+        loading.textContent = '正在读取游戏…';
+        const bytes = await PairRomCache.load('sdmg2641c','b935698155c6ce632d7498bb06cb4be461740943a54b0127b58255d1cfcc68f0');
+        Module.FS.writeFile('/sdmg2641c.zip', bytes);
         const exitCode = Module.callMain([
           'sdmg2641c', '-rompath', '/', '-window', '-resolution', ArcadePower.resolution,
           '-video', 'soft', '-skip_gameinfo', '-noplugins', '-keyboardprovider', 'sdl', ...ArcadePower.arguments(),
@@ -100,7 +111,7 @@ async function loadGame() {
 loadGame().catch(fail);
 
 
-bindArcadeHoldBet(document.querySelector('[data-code="Digit3"]'),()=>pulseKey('Digit3','3'),()=>window.__arcadeGame.loaded&&!window.__arcadeGame.paused&&window.sdmg641Wallet?.canPlay());
+
 
 // Fit the original frame after measuring the controls, without stretching it.
 (() => {

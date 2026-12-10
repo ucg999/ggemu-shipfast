@@ -51,3 +51,16 @@ test('jzcf private ROM matches the verified source ZIP and is absent from public
  assert.equal(bytes.readUInt32LE(0),0x04034b50)
  assert.equal(existsSync(new URL('../../public/arcade-jzcf/jzcf.zip',import.meta.url)),false)
 })
+for (const [game,dir,hash] of [
+ ['ougonhaib1','ougonhai','f3ee8ad7fa07035af630a72c39fc9ecba7b8dfaf682935cdd2b4e82aeb06616e'],
+ ['sdmg2641c','sdmg2641c','b935698155c6ce632d7498bb06cb4be461740943a54b0127b58255d1cfcc68f0'],
+] as const) test(game+' private ROM and session-bound delivery',async()=>{
+ const bytes=Buffer.from(readFileSync(new URL('./private/'+game+'.base64',import.meta.url),'utf8'),'base64')
+ assert.equal(existsSync(new URL('../../public/arcade-'+dir+'/'+game+'.zip',import.meta.url)),false)
+ const grant=await protectedRom(request('/api/arcade-rom?game='+game,'POST',{'X-ROM-Game':game}),env,()=>bytes,now,game)
+ const {url}=await grant.json(),cookie=grant.headers.get('set-cookie')!.split(';')[0]
+ const received=await protectedRom(request(url,'GET',{Cookie:cookie}),env,()=>bytes,now,game)
+ assert.equal(createHash('sha256').update(new Uint8Array(await received.arrayBuffer())).digest('hex'),hash)
+ assert.equal((await protectedRom(request(url,'GET'),env,()=>bytes,now,game)).status,403)
+ assert.equal((await protectedRom(request(url,'GET',{Cookie:cookie}),env,()=>bytes,now+120001,game)).status,403)
+})

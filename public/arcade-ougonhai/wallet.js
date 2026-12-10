@@ -80,6 +80,21 @@
     }catch(error){if(!keepPaused)window.MahjongSave.release();throw error;}
     finally{busy=false;render();}
   };
+  wallet.cardState=()=>record.cards;
+  wallet.revivePending=()=>!!record.revivePending&&!record.round?.closed;
+  wallet.commitCards=async(cards,price=0,extras={})=>{
+    if(!ready||!owned||busy||initError||!record.round||record.round.closed||record.round.pending)throw Error('请等当前操作完成后再试');
+    while(saveBusy)await new Promise(r=>setTimeout(r,40));
+    if(![0,10].includes(price))throw Error('卡片费用无效');
+    busy=true;render();
+    try{await withBrowser(async()=>{const before=browserCoins(),previous=record;if(before<price)throw Error('购买需要10浏览币，当前余额不足');const candidate={...record,...extras,cards,cardFee:{before,price}};await persistPause(candidate);record=candidate;try{if(price)setBrowser(before-price);const paid={...candidate,cardFee:null};await persistPause(paid);record=paid;}catch(error){try{const balance=browserCoins();if(price&&balance===before-price)setBrowser(before);else if(balance!==before)throw Error('购卡费用待核对');await persistPause(previous);record=previous;}catch{initError=true;throw Error('购卡费用待核对，请保留此页面');}throw error;}});}finally{busy=false;render();}
+  };
+  wallet.useReviveCard=async(cards)=>{
+    if(!record.revivePending){const value=native.read();await wallet.commitCards(cards,0,{revivePending:{before:value.inserted,needsCoin:value.credit<1}});}
+    busy=true;render();
+    try{const pending=record.revivePending;if(pending.needsCoin&&native.read().inserted===pending.before){native.pulse('Digit5','5');await native.wait(()=>native.read()?.inserted!==pending.before&&native.read()?.credit>=1);}const candidate={...record,revivePending:null};await persistPause(candidate);record=candidate;notice.textContent='已使用复活卡，保留剩余得分和押分档位';}
+    finally{busy=false;render();}
+  };
   wallet.resumeSaved=async()=>{
     if(busy||saveBusy||!record.suspended||!window.MahjongSave.paused)throw Error('请稍后再试');
     busy=true;render();
@@ -139,7 +154,7 @@
         });
       }else{
         try{const data=await post({action:'deposit',requestId:pending.id,expectedMember:round.memberId});member.coinBalance=data.balance;pending.phase='paid';await persist();}
-        catch(error){if(error.message==='游戏币不足'){round.pending=null;if(!round.invested)round.closed=true;await persist();}throw error;}
+        catch(error){if(error.message==='游戏币不足'){round.pending=null;if(!round.invested)record.cards=null;record.revivePending=null;round.closed=true;await persist();}throw error;}
       }
     }
     const delta=()=>((native.read().inserted-pending.before+65536)%65536);
@@ -152,8 +167,9 @@
     round.pending=null;await checkpoint();notice.textContent='已投入 10 个'+(round.source==='browser'?'浏览器':'会员')+'游戏币';
   }
   wallet.forfeit=()=>challengeTransfer(0);
-  wallet.challengeCashout=()=>challengeTransfer(Math.min(5000,native.read()?.credit));
-  async function challengeTransfer(amount){
+  wallet.challengeCashout=()=>challengeTransfer(native.read()?.credit);
+  wallet.useRefundCard=()=>{if(!record.cards?.refunds||!native.read()?.credit)throw Error('当前没有可退分数');return challengeTransfer(native.read().credit,true);};
+  async function challengeTransfer(amount,card=false){
     if(!ready||!owned||busy||initError)throw Error('结算忙碌，请稍后重试');
     while(saveBusy)await new Promise(resolve=>setTimeout(resolve,40));
     busy=true;render();
@@ -162,7 +178,7 @@
       if(!round||round.closed)return;
       if(round.pending?.kind==='deposit')throw Error('请先完成投币');
       if(!round.pending){
-        if(!Number.isSafeInteger(amount)||amount<0||amount>5000||(amount>0&&amount<500))throw Error('达到500分才可退币');
+        if(!Number.isSafeInteger(amount)||amount<0||(!card&&amount>0&&amount<500))throw Error('达到500分才可退币');
         if(round.source==='member')await account(true);
         if((round.source==='browser'?browserCoins():member.coinBalance)+amount>999999)throw Error('游戏币余额空间不足');
         round.pending={kind:'refund',id:crypto.randomUUID(),phase:'clearing',amount};await persist();
@@ -183,7 +199,7 @@
         const data=await post({action:'cashout',challenge:true,requestId:pending.id,expectedMember:round.memberId,tickets:round.receipts,count:pending.amount});member.coinBalance=data.balance;
       }
       window.CoinNetRank?.record(round.rankMemberId,round.id||pending.id,round.invested,pending.amount);
-    round.closed=true;round.net=pending.amount-round.invested;round.pending=null;await persist();
+    record.cards=null;record.revivePending=null;round.closed=true;round.net=pending.amount-round.invested;round.pending=null;await persist();
       notice.textContent=amount===0?'挑战积分已清零，继续挑战请重新投10币':'已退回 '+amount+' 游戏币';
     }finally{busy=false;render();}
   }
@@ -252,6 +268,8 @@
     const saved=await new Promise((resolve,reject)=>{const request=db.transaction('state').objectStore('state').get('active');request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
     if(saved?.suspended){
       record=saved;
+      if(record.cardFee){await withBrowser(async()=>{const {before,price}=record.cardFee;const balance=browserCoins();if(balance===before&&price)setBrowser(before-price);else if(balance!==before-price)throw Error('购卡费用待核对');record.cardFee=null;await persistPause(record);});}
+
       await native.ready();
       await window.MahjongSave.restore(saved);
       void account().catch(()=>{accountStatus='账号连接失败';render();});

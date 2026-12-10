@@ -3,7 +3,7 @@
  const config=window.MahjongGameConfig,sdmg=location.pathname.includes('sdmg2641c'),wallet=()=>config?window[config.wallet]:sdmg?window.sdmg641Wallet:window.ougonWallet,native=()=>config?window[config.native]:sdmg?window.sdmg641Native:window.ougonNative;
  const failure=document.getElementById('challenge-failure'),status=document.getElementById('challenge-status');
  let multiplier=1,next=500,idle=true,betBusy=false,settling=false,failed=false,restarting=false;
- const effective=()=>Math.min(20,multiplier+(window.tenkaiCards?.snapshot().bonus||0));
+ const effective=()=>Math.min(config.betLimit,multiplier+(window.tenkaiCards?.snapshot().bonus||0));
  const renderBet=()=>{const label=document.getElementById('challenge-bet-label');if(label)label.textContent=sdmg?'×'+multiplier:'押'+effective()+'分';};
  const reset=()=>{window.sdmg641Streak?.reset();multiplier=1;next=500;renderBet();};
  function blocked(){return !!window.tenkaiCards?.blocked()||!!(window.MahjongSave?.paused||window.MahjongSave?.restoring)||restarting||betBusy||settling||failed||failure.open||!!document.getElementById('challenge-rules-dialog')?.open;}

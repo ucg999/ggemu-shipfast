@@ -1,3 +1,7 @@
+import sdmg2641cEncoded from '#/lib/private/sdmg2641c.base64?raw'
+let sdmg2641cBytes: Uint8Array | undefined
+import ougonhaib1Encoded from '#/lib/private/ougonhaib1.base64?raw'
+let ougonhaib1Bytes: Uint8Array | undefined
 import tenkaibbEncoded from '#/lib/private/tenkaibb.base64?raw'
 let tenkaibbRom: Uint8Array | undefined
 const loadTenkaibbRom = () => tenkaibbRom ??= Uint8Array.from(atob(tenkaibbEncoded), c => c.charCodeAt(0))
@@ -17,7 +21,7 @@ let dahuaxyRom:Uint8Array|undefined
 let rom:Uint8Array|undefined
 const load=()=>rom??=(Uint8Array.from(atob(encoded.trim()),c=>c.charCodeAt(0)))
 const configuration=()=>import.meta.env.DEV?{...env,ROM_ACCESS_SECRET:env.ROM_ACCESS_SECRET||process.env.ROM_ACCESS_SECRET}:env
-const handle=({request}:{request:Request})=>new URL(request.url).searchParams.get('game')==='tenkaibb'
+const handle=({request}:{request:Request})=>new URL(request.url).searchParams.get('game')==='sdmg2641c' ? protectedRom(request, configuration() as unknown as RomEnvironment, ()=>sdmg2641cBytes??=Uint8Array.from(atob(sdmg2641cEncoded),c=>c.charCodeAt(0)),Date.now(),'sdmg2641c') : new URL(request.url).searchParams.get('game')==='ougonhaib1' ? protectedRom(request, configuration() as unknown as RomEnvironment, ()=>ougonhaib1Bytes??=Uint8Array.from(atob(ougonhaib1Encoded),c=>c.charCodeAt(0)),Date.now(),'ougonhaib1') : new URL(request.url).searchParams.get('game')==='tenkaibb'
  ? protectedRom(request,configuration() as unknown as RomEnvironment,loadTenkaibbRom,Date.now(),'tenkaibb')
  : new URL(request.url).searchParams.get('game')==='cjddzsp'?protectedRom(request,configuration() as unknown as RomEnvironment,loadCjddzspRom,Date.now(),'cjddzsp'):new URL(request.url).searchParams.get('game')==='jzcf'?protectedRom(request,configuration() as unknown as RomEnvironment,()=>jzcfRom??=Uint8Array.from(atob(jzcfEncoded.trim()),c=>c.charCodeAt(0)),Date.now(),'jzcf'):new URL(request.url).searchParams.get('game')==='msaiche'?protectedRom(request,configuration() as unknown as RomEnvironment,()=>msaicheRom??=Uint8Array.from(atob(msaicheEncoded.trim()),c=>c.charCodeAt(0)),Date.now(),'msaiche'):new URL(request.url).searchParams.get('game')==='dahuaxy'?protectedRom(request,configuration() as unknown as RomEnvironment,()=>dahuaxyRom??=Uint8Array.from(atob(dahuaxyEncoded.trim()),c=>c.charCodeAt(0)),Date.now(),'dahuaxy'):protectedRom(request,configuration() as unknown as RomEnvironment,load)
 export const Route=createFileRoute('/api/arcade-rom')({server:{handlers:{GET:handle,POST:handle,HEAD:handle}}})

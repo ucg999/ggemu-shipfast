@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const game = document.currentScript.dataset.game;
+  const single = game === 'coin-ougonhai' || game === 'coin-sdmg2p';
   const prefix = 'coin-net-receipt:' + game + ':';
   let uploading;
 
@@ -22,7 +23,7 @@
   }
   window.CoinNetRank = {
     record(expectedMember, sessionId, invested, returned) {
-      if (!expectedMember || !sessionId || !Number.isSafeInteger(invested) || invested < 0 || !Number.isSafeInteger(returned) || returned < 0 || invested === returned) return;
+      if (!expectedMember || !sessionId || !Number.isSafeInteger(invested) || invested < 0 || !Number.isSafeInteger(returned) || returned < 0 || (single ? returned === 0 : invested === returned)) return;
       try {
         localStorage.setItem(prefix + sessionId, JSON.stringify({ game, expectedMember, sessionId, invested, returned }));
         void flush();
@@ -33,6 +34,7 @@
   dialog.setAttribute('aria-labelledby', 'coin-net-title');
   dialog.style.cssText = 'width:min(90vw,24rem);max-height:75vh;padding:1rem;border-radius:12px';
   dialog.innerHTML = '<h2 id="coin-net-title">累计净赢前十</h2><p role="status"></p><ol></ol><form method="dialog"><button>关闭</button></form>';
+  if (single) dialog.querySelector('h2').textContent = '单次最高退币前十';
   document.body.append(dialog);
   const status = dialog.querySelector('p'), list = dialog.querySelector('ol');
   let generation = 0;
@@ -47,7 +49,7 @@
       if (!response.ok) throw Error();
       const { rankings } = await response.json();
       if (current !== generation) return;
-      status.textContent = rankings.length ? '' : '暂无累计净赢记录';
+      status.textContent = rankings.length ? '' : single ? '暂无退币记录' : '暂无累计净赢记录';
       for (const row of rankings) {
         const item = document.createElement('li');
         item.textContent = row.name + ' · ' + row.net.toLocaleString('zh-CN') + ' 币';

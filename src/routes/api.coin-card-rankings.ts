@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { cardBoards, isNetBoard, type CardBoardId } from '#/lib/coin-card-rankings'
 import { readCommunityLeaders } from '#/lib/community-rankings.server'
-import { tenkaibbLeaders } from '#/lib/tenkaibb-rankings.server'
+import { extraCashoutGame, tenkaibbLeaders } from '#/lib/tenkaibb-rankings.server'
 import { jzcfSeason, jzcfTopTen } from '#/lib/jzcf-rankings.server'
 import { originalGameDb } from '#/lib/member-auth.server'
 import { pokeStores } from '#/lib/poke-arena.server'
@@ -16,6 +16,8 @@ async function leaders(id: CardBoardId): Promise<{ memberId: string; name: strin
     const rows = await readPokeMetricLeaders((await pokeStores()).game, 'pokemon_count', 3)
     return rows.map(row => ({memberId:row.member_id, name:row.nickname, value:Number(row.value)}))
   }
+  const single = extraCashoutGame(id)
+  if (single) return tenkaibbLeaders(originalGameDb(),3,single)
   if (id === 'coin-mjelctrb') return tenkaibbLeaders(originalGameDb(), 3, 'mjelctrb-single-cashout')
   if (id === 'coin-tenkaibb') return tenkaibbLeaders(originalGameDb(), 3)
   if (id === 'coin-jzcf' || isNetBoard(id)) {
@@ -35,7 +37,7 @@ export const Route = createFileRoute('/api/coin-card-rankings')({ server: { hand
   GET: async () => {
     const entries = await Promise.all((Object.keys(cardBoards) as CardBoardId[]).map(async id => {
       try {
-        const rows = await cachedPublicRanking('coin-card-top3:' + (id === 'coin-jzcf' ? jzcfSeason : id), 600, async () => {
+        const rows = await cachedPublicRanking('coin-card-top3:' + (id === 'coin-jzcf' ? jzcfSeason : extraCashoutGame(id) ?? id), 600, async () => {
           const list = await leaders(id)
           const numbers = await rankingPlayerNumbers(list.map(r => r.memberId)).catch(() => new Map<string, number>())
           return list.map(({memberId, name, value}) => ({name, value, playerNumber:numbers.get(memberId)}))

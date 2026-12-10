@@ -1,1 +1,1 @@
-window.MahjongGameConfig={driver:'tenkaibb',restartOnRetry:true,wallet:'tenkaiWallet',native:'tenkaiNative',session:'tenkaiRoundExit'};
+window.MahjongGameConfig={driver:'tenkaibb',betLimit:20,restartOnRetry:true,wallet:'tenkaiWallet',native:'tenkaiNative',session:'tenkaiRoundExit'};

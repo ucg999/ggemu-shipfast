@@ -1,5 +1,5 @@
 export const netBoards = {
-  'coin-ougonhai': { title: '累计净赢', unit: '币' },
+  'coin-ougonhai': { title: '单次最高退币', unit: '币' },
   'coin-wlcc': { title: '累计净赢', unit: '币' },
   'coin-klxyj104cn': { title: '累计净赢', unit: '币' },
   'coin-tswxp': { title: '累计净赢', unit: '币' },
@@ -16,7 +16,7 @@ export const netBoards = {
   'coin-kof97boss': { title: '累计净赢', unit: '币' },
   'coin-cjddzsp': { title: '累计净赢', unit: '币' },
   'coin-dahuaxy': { title: '累计净赢', unit: '币' },
-  'coin-sdmg2p': { title: '累计净赢', unit: '币' },
+  'coin-sdmg2p': { title: '单次最高退币', unit: '币' },
   'coin-fruit': { title: '累计净赢', unit: '币' },
 } as const
 export const isNetBoard = (id: string): id is keyof typeof netBoards => Object.hasOwn(netBoards, id)

@@ -56,6 +56,13 @@
       clearInterval(retryTimer);
       working = true; button.disabled = true; button.textContent = '正在修复…';
       try {
+        if ((dir === '/arcade-ougonhai/' || dir === '/arcade-sdmg2641c/') && state?.ready && window.__arcadeGame?.loaded) {
+          if (window.MahjongSave?.paused) {
+            document.getElementById('challenge-resume').click();
+            working = false; button.disabled = false; button.textContent = '修复重进';
+          } else location.reload();
+          return;
+        }
         const reuseMachine = dir === '/arcade-mjelctrb/' || dir === '/arcade-tenkaibb/';
         if (reuseMachine && state?.ready && window.__arcadeGame?.loaded) {
           if (window.MahjongSave?.paused) {

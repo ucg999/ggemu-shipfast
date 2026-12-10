@@ -658,17 +658,33 @@ export const searchLiveRooms = createServerFn({ method: 'GET' })
     limit: normalizeLimit(payload.limit),
   }))
   .handler(async ({ data }) => {
-    const result = await fetchJson<LiveRoomSearchResponse>(
-      '/api/live/rooms',
-      new URLSearchParams({
-        page: String(data.page),
-        limit: String(data.limit),
-      }),
+    const fetchPage = (page: number) => fetchJson<LiveRoomSearchResponse>(
+      '/api/live/rooms', new URLSearchParams({ page: String(page), limit: '100' }),
     )
-
+    const first = await fetchPage(1)
+    const rooms = [...first.items]
+    for (let page = 2; page <= first.pagination.pages; page++) {
+      rooms.push(...(await fetchPage(page)).items)
+    }
+    const hasGCoin = (game: { name?: string; is_gcoin_game?: unknown }) =>
+      Number(game.is_gcoin_game) === 1 || /\bgcoin\b/i.test((game.name ?? '').normalize('NFKC'))
+    // Confirmed upstream-only live game. Match its identity across localized titles.
+    const candidates = rooms.filter(({ game }) => game && !hasGCoin(game) && game._id !== '6b1437c165ffd66a835a16d3' && game.url_slug !== 'golden-pig-blessing-fruit-machine-html-2010')
+    const playable = new Set<string>()
+    const ids = [...new Set(candidates.map(r => r.game?._id || r.game?.url_slug).filter(Boolean))]
+    for (let offset = 0; offset < ids.length; offset += 8) {
+      await Promise.all(ids.slice(offset, offset + 8).map(async id => {
+        try {
+          const { data: game } = await fetchJson<GameDetailResponse>('/api/game/detail', new URLSearchParams({ id }))
+          if (game?.play_online === 1 && !hasGCoin(game)) playable.add(id)
+        } catch { /* Omit rooms with unavailable game details for this refresh. */ }
+      }))
+    }
+    const visible = [...new Map(candidates.filter(r => playable.has(r.game?._id || r.game?.url_slug)).map(r => [r.roomId, r])).values()]
+    const start = (data.page - 1) * data.limit
     return {
-      rooms: result.items,
-      pagination: result.pagination,
+      rooms: visible.slice(start, start + data.limit),
+      pagination: { page: data.page, limit: data.limit, total: visible.length, pages: Math.ceil(visible.length / data.limit) },
     } satisfies LiveRoomSearchResult
   })
 

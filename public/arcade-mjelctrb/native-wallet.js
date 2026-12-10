@@ -17,7 +17,7 @@
  read(){if(!window.Module?.ramPtr||Module.ramLength!==4096||frames<90)return null;const r=HEAPU8.subarray(Module.ramPtr,Module.ramPtr+4096),digits=Array.from(r.slice(0xd80,0xd84));if(digits.some(n=>n>9))return null;const phase=r[0x708],mode=r[0xc02];return{reserve,credit:reserve+digits.reduce((n,d)=>n*10+d,0),bet:phase===0?0:r[0xd84],rawBet:r[0xd84],inserted,paidOut,phase,mode,starts:new DataView(r.buffer,r.byteOffset,4096).getUint32(0xe3c,true)};},
  limitPendingBet(target){
    const value=native.read();
-   if(value?.mode!==2||value.phase!==1||value.bet<=target||!Number.isInteger(target)||target<1||target>20)return;
+   if(value?.mode!==2||value.phase!==1||value.bet<=target||!Number.isInteger(target)||target<1||target>(window.MahjongGameConfig?.betLimit??20))return;
    // Each pending bet point has already been deducted from the four credit digits.
    const credit=value.credit-reserve+value.bet-target;
    const displayed=Math.min(9999,credit);

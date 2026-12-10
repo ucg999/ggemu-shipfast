@@ -1,6 +1,10 @@
 import type { DatabaseLike } from './postgres-d1.server.ts'
 
-type CashoutGame = 'tenkaibb-single-cashout' | 'mjelctrb-single-cashout'
+export function extraCashoutGame(id: string) {
+  if (id === 'coin-ougonhai') return 'ougonhai-single-cashout'
+  if (id === 'coin-sdmg2p') return 'sdmg2p-single-cashout'
+}
+type CashoutGame = 'ougonhai-single-cashout' | 'sdmg2p-single-cashout' | 'tenkaibb-single-cashout' | 'mjelctrb-single-cashout'
 export async function recordTenkaibbCashout(db: DatabaseLike, member: {id: string; displayName: string}, receipt: {sessionId: string; amount: number}, game: CashoutGame = 'tenkaibb-single-cashout') {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(receipt.sessionId) ||
       !Number.isSafeInteger(receipt.amount) || receipt.amount < 1) throw new RangeError('退币记录无效')

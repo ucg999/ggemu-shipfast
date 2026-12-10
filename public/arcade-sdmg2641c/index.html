@@ -1,4 +1,4 @@
-<!doctype html><script src="/shared/mahjong-repair.js?v=1"></script><script src="/shared/arcade-core-cache.js?v=repair1"></script>
+<!doctype html><script src="/shared/mahjong-repair.js?v=pair-cache-1"></script><script src="/shared/mahjong-pair-rom-cache.js?v=protected-1"></script><script src="/shared/arcade-core-cache.js?v=repair1"></script>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -6,18 +6,18 @@
 <title>超级幸运满贯</title>
 
 <link rel="stylesheet" href="../raiden-online/assets/rank-design.css"><link rel="stylesheet" href="style.css?v=save-fee10-20261206-repair1">
-<script src="/shared/hourly-data.js?v=2"></script><script defer src="/shared/member-access.js?v=hourly-exit-1"></script><script defer src="/shared/member-game-gate.js?v=hourly-exit-1"></script><link rel="stylesheet" href="/shared/arcade-interface-lock.css?v=2"><script defer src="/shared/arcade-interface-lock.js?v=2"></script><script type="application/x-member-game" data-member-type="module" data-member-src="/shared/wanted-static-game.js?v=presence-1"></script><script src="/shared/browser-only-coins.js?v=compat-140-20261206"></script><script defer src="/shared/coin-net-rank.js?v=1" data-game="coin-sdmg2p"></script></head>
+<script src="/shared/hourly-data.js?v=2"></script><script defer src="/shared/member-access.js?v=hourly-exit-1"></script><script defer src="/shared/member-game-gate.js?v=hourly-exit-1"></script><link rel="stylesheet" href="/shared/arcade-interface-lock.css?v=2"><script defer src="/shared/arcade-interface-lock.js?v=2"></script><script type="application/x-member-game" data-member-type="module" data-member-src="/shared/wanted-static-game.js?v=presence-1"></script><script src="/shared/browser-only-coins.js?v=compat-140-20261206"></script><script defer src="/shared/coin-net-rank.js?v=single-1" data-game="coin-sdmg2p"></script></head>
 <body><main>
 
 <div class="game-screen"><canvas id="canvas" width="512" height="384" tabindex="0" aria-label="超级幸运满贯游戏画面"></canvas></div>
 
 <p id="account-status" role="status"></p><div class="load-state"><div id="loading-status" role="status">正在加载…</div><button id="start" hidden>重新加载</button></div>
 <nav aria-label="游戏操作">
-<section class="key-zone system-keys" aria-label="投退币与开局"><button type="button" id="coin-net-open" aria-haspopup="dialog">排行榜</button><button id="paid-coin">投币 · 10币</button>
+<section class="key-zone system-keys" aria-label="投退币与开局"><button id="paid-coin">投币 · 10币</button>
 
-<button data-code="Digit3" data-key="3">押注<span id="challenge-bet-label" class="challenge-bet-label">×1</span></button>
+
 <button id="challenge-help" class="challenge-help-button" type="button" aria-label="挑战说明与退币规则" title="挑战说明与退币规则" aria-haspopup="dialog">ⓘ</button><button id="exit-game">退出游戏</button>
-<button data-code="Digit1" data-key="1">开始</button></section>
+<button data-code="Digit1" data-key="1">开始 · <span id="challenge-bet-label">1分</span></button></section>
 <section class="key-zone action-keys" aria-label="麻将操作"><button data-code="Space" data-key=" ">吃</button>
 <button data-code="AltLeft" data-key="Alt">碰</button>
 <button data-code="ControlLeft" data-key="Control">杠</button>
@@ -39,16 +39,16 @@
 <button data-code="KeyN" data-key="n">N</button></section>
 <section class="key-zone action-keys gamble-keys" aria-label="比大小与摸牌"><button data-code="KeyC" data-key="c">比大小</button><button data-code="KeyK" data-key="k">大</button><button data-code="KeyM" data-key="m">小</button><button id="draw-tile" data-code="KeyN" data-key="n">摸牌</button></section>
 
-<section class="challenge-save-bar"><button id="repair-game" type="button">修复重进</button><button id="challenge-save" type="button" disabled>保存暂停 · 10币</button></section></nav>
+<section class="challenge-save-bar" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button id="repair-game" type="button">修复重进</button><button type="button" id="coin-net-open" aria-haspopup="dialog">排行榜</button><button id="challenge-save" type="button" disabled>保存暂停 · 10币</button></section></nav>
 
 </main>
-<dialog id="challenge-rules-dialog" aria-labelledby="challenge-rules-title"><h2 id="challenge-rules-title">挑战说明与退币规则</h2><p>中途离开可点击“保存暂停”，每次成功保存花费10浏览币；余额不足不能保存，保存失败不扣币。本浏览器重开后可继续原牌局，继续本局不再投币；失败或退币后的记录不能重复恢复。</p><p>未胡牌、流局或对手胡牌即挑战失败，本次所有得分、连续满贯和压分倍率清零。失败后可选择继续挑战或退出；继续挑战会清零重启并重新投入10浏览币，余额不足时提示。</p><p>游戏分数达到500分时，会弹窗提示退币或继续挑战；退币按1分兑换1游戏币退回原投币来源。初始压分×1，100分解锁×2，300分解锁×3，500分解锁×4并提示退币；选择继续后，1000分解锁×5，1500分解锁×6，此后每增加500分再加1档；每个500分档位提示一次；挑战封顶5000分，达到或超过后只能退币，最多退5000游戏币。</p><button id="challenge-rules-close" type="button">知道了</button></dialog><dialog id="challenge-failure" aria-labelledby="challenge-failure-title"><h2 id="challenge-failure-title">挑战失败</h2><p>本局未胡牌或对手胡牌，本次所有得分清零。</p><p id="challenge-status">正在清零并结算本次挑战…</p><button id="challenge-retry">继续挑战</button><button id="challenge-exit">退出游戏</button></dialog>
+<dialog id="challenge-rules-dialog" aria-labelledby="challenge-rules-title"><h2 id="challenge-rules-title">挑战说明与退币规则</h2><p>每100分选购一次：押注+1卡或退币卡。从500分档起，每次选卡都可选择复活卡。分数越过档位也可选卡。同一档位限选一张，每张10浏览币，也可跳过。</p><p>中途离开可点击“保存暂停”，每次成功保存花费10浏览币；余额不足不能保存，保存失败不扣币。本浏览器重开后可继续原牌局，继续本局不再投币；失败或退币后的记录不能重复恢复。</p><p>未胡牌、流局或对手胡牌即挑战失败，本次所有得分、连续满贯和压分倍率清零。失败后可选择继续挑战或退出；继续挑战会清零重启并重新投入10浏览币，余额不足时提示。</p><p>游戏分数达到500分时，会弹窗提示退币或继续挑战；退币按1分兑换1游戏币退回原投币来源。初始压分×1，100分解锁×2，300分解锁×3，500分解锁×4并提示退币；选择继续后，1000分解锁×5，1500分解锁×6，此后每增加500分再加1档；每个500分档位提示一次；挑战不设5000分上限。</p><button id="challenge-rules-close" type="button">知道了</button></dialog><dialog id="challenge-failure" aria-labelledby="challenge-failure-title"><h2 id="challenge-failure-title">挑战失败</h2><p>本局未胡牌或对手胡牌，本次所有得分清零。</p><p id="challenge-status">正在清零并结算本次挑战…</p><button id="challenge-retry">继续挑战</button><button id="challenge-exit">退出游戏</button></dialog>
 <dialog id="challenge-offer" aria-labelledby="challenge-offer-title"><h2 id="challenge-offer-title">可以退币了</h2><p>当前游戏内分数：<strong id="challenge-score">0</strong>分，可按1分=1游戏币退回原投币来源。</p><p id="challenge-next-rule">选择继续后，压分为<strong id="challenge-next-multiplier">2</strong>倍；未胡牌或对手胡牌会使本次所有得分清零。</p><p id="challenge-offer-status" role="status"></p><button id="challenge-cashout">退币</button><button id="challenge-continue">继续挑战</button></dialog><dialog id="portrait-notice" aria-labelledby="portrait-title"><div class="portrait-icon" aria-hidden="true">↻</div><h2 id="portrait-title">请转回竖屏游玩</h2><p>游戏已暂停，转回竖屏后继续。</p></dialog>
 <script type="application/x-member-game" data-member-src="portrait.js"></script>
 
 <script type="application/x-member-game" data-member-src="../shared/arcade-hold-bet.js"></script>
 <script type="application/x-member-game" data-member-src="../shared/arcade-low-power.js?v=save-fee10-20261206"></script>
-<script type="application/x-member-game" data-member-src="native-wallet.js?v=save-fee10-20261206"></script><script type="application/x-member-game" data-member-src="player.js?v=offer-only-20261206-repair1"></script><script type="application/x-member-game" data-member-src="/shared/mahjong-save.js?v=save-fee10-20261206"></script><script type="application/x-member-game" data-member-src="wallet.js?v=net-board-1"></script>
-<script type="application/x-member-game" data-member-src="/shared/mahjong-challenge.js?v=save-fee10-20261206"></script><script type="application/x-member-game" data-member-src="session.js?v=save-fee10-20261206"></script></body></html>
+<script type="application/x-member-game" data-member-src="native-wallet.js?v=save-fee10-20261206"></script><script type="application/x-member-game" data-member-src="player.js?v=protected-1"></script><script type="application/x-member-game" data-member-src="/shared/mahjong-save.js?v=save-fee10-20261206"></script><script type="application/x-member-game" data-member-src="wallet.js?v=pair-shop-1"></script>
+<script type="application/x-member-game" data-member-src="/shared/mahjong-pair-challenge.js?v=bet-limit-1"></script><script type="application/x-member-game" data-member-src="/shared/mahjong-pair-cards.js?v=bet-limit-1"></script><script type="application/x-member-game" data-member-src="session.js?v=save-fee10-20261206"></script></body></html>
 
 
