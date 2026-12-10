@@ -1,3 +1,4 @@
+import { loadMahjongGames, loadCuratedGames } from '#/lib/ggemu'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { CoinMachineWelcome } from '#/components/coin-machine-welcome'
 
@@ -11,7 +12,7 @@ import { PspDownloadLibrary } from '#/components/psp-download-library'
 import { FcCartridgeLibrary } from '#/components/fc-cartridge-library'
 import { GbCartridgeLibrary } from '#/components/gb-cartridge-library'
 import { GbaCartridgeLibrary, getGbaCartridgeCopy } from '#/components/gba-cartridge-library'
-import { CLASSIC_OLD_GAME_QUERIES, CLASSIC_OLD_GAMES, ARCADE_MAHJONG_NEW_GAMES, ARCADE_MAHJONG_GAME_QUERIES, normalizeArcadeMahjongGameName } from '#/lib/arcade-mahjong-games'
+import { CLASSIC_OLD_GAME_QUERIES, CLASSIC_OLD_GAMES, ARCADE_MAHJONG_GAME_QUERIES } from '#/lib/arcade-mahjong-games'
 import { PSP_LIBRARY_GAMES } from '#/lib/psp-library'
 import { SWITCH_LIBRARY_GAMES, SWITCH2_LIBRARY_GAMES } from '#/lib/switch-library'
 
@@ -303,27 +304,6 @@ async function loadModeGames(locale: Locale, platform: string) {
   const platforms = platform === 'web' ? ['FLASH', 'HTML5', 'DOS'] : [platform]
   const groups = await Promise.all(platforms.map((item) => loadAllPlatformPages(locale, item)))
   return dedupeGames(groups.flat())
-}
-
-async function loadMahjongGames(locale: Locale) {
-  return loadCuratedGames(locale, ARCADE_MAHJONG_GAME_QUERIES, ARCADE_MAHJONG_NEW_GAMES)
-}
-
-async function loadCuratedGames(locale: Locale, queries: readonly string[], additions: readonly PublicGame[]) {
-  const results = await Promise.all(queries.map(query => searchGames({
-    data: { locale, query, sort: 'popular', page: 1, limit: 10 },
-  })))
-
-  const selected = results.flatMap((result, index) => {
-    const query = normalizeArcadeMahjongGameName(queries[index])
-    const exact = result.games.find(game => normalizeArcadeMahjongGameName(game.name) === query)
-      ?? result.games.find(game => {
-        const identity = normalizeArcadeMahjongGameName(`${game.name ?? ''} ${game.keywords ?? ''}`)
-        return identity.includes(query) || query.includes(normalizeArcadeMahjongGameName(game.name))
-      })
-    return exact ? [exact] : []
-  })
-  return dedupeGames([...additions, ...selected])
 }
 
 async function loadAllPlatformPages(locale: Locale, platform: string) {

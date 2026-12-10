@@ -44,10 +44,20 @@
     if (bit !== 8) return true;
     try { return window.JzcfWallet.canStart() === true; } catch { return false; }
   };
+  let previousGuessMask = 0, guessRejected = false;
   const applyInputs = () => {
     let mask = 0;
     if (canPlay()) for (const bit of [...pointers.values()].map(item => item.bit).concat([...keys.values(), ...pulses.keys()])) mask |= 1 << bit;
     if (nativeSettling()) mask &= ~0x700;
+    const guess = mask & 0x600;
+    if (!guess) guessRejected = false;
+    if (guess && !previousGuessMask && window.Module?.jzcfWalletState?.collect) {
+      try { window.JzcfFairGuess.prepare(HEAPU8); }
+      catch (error) { status.textContent = error.message; guessRejected = true; }
+    }
+    if ((mask & 0x1800) && !guess && window.Module?.jzcfWalletState?.collect) window.JzcfFairGuess.restore(HEAPU8);
+    if (guessRejected) mask &= ~0x600;
+    previousGuessMask = guess;
     // Coin and payout use the wallet's atomic command bridge, never UI bits.
     if (window.Module) window.Module.jzcfInput = mask & 0x1fff;
     for (const button of buttons) button.classList.toggle('held', !!(mask & (1 << Number(button.dataset.bit))));

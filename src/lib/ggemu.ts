@@ -1,3 +1,4 @@
+import { ARCADE_MAHJONG_NEW_GAMES, ARCADE_MAHJONG_GAME_QUERIES, normalizeArcadeMahjongGameName } from './arcade-mahjong-games'
 import { createServerFn } from '@tanstack/react-start'
 
 import { SITE_ORIGIN } from './site-url'
@@ -652,6 +653,33 @@ function risingScore(game: PublicGame) {
   return (plays / views) * 10_000 + (likes / views) * 25_000 + Math.log10(views + 10) * 10
 }
 
+export async function loadMahjongGames(locale: Locale) {
+  return loadCuratedGames(locale, ARCADE_MAHJONG_GAME_QUERIES, ARCADE_MAHJONG_NEW_GAMES)
+}
+
+export async function loadCuratedGames(locale: Locale, queries: readonly string[], additions: readonly PublicGame[]) {
+  const results = await Promise.all(queries.map(query => searchGames({
+    data: { locale, query, sort: 'popular', page: 1, limit: 10 },
+  })))
+
+  const selected = results.flatMap((result, index) => {
+    const query = normalizeArcadeMahjongGameName(queries[index])
+    const exact = result.games.find(game => normalizeArcadeMahjongGameName(game.name) === query)
+      ?? result.games.find(game => {
+        const identity = normalizeArcadeMahjongGameName(`${game.name ?? ''} ${game.keywords ?? ''}`)
+        return identity.includes(query) || query.includes(normalizeArcadeMahjongGameName(game.name))
+      })
+    return exact ? [exact] : []
+  })
+  return dedupeGames([...additions, ...selected])
+}
+
+function localLiveGame(room: PublicGame, catalog: PublicGame[]) {
+  const title = (name?: string) => normalizeArcadeMahjongGameName(name?.normalize('NFKC').replace(/\bgcoin\b/gi, '').replace(/[【】()[\]（）]/g,''))
+  return catalog.find(g => (g._id && g._id === room._id) || (g.url_slug && g.url_slug === room.url_slug))
+    ?? catalog.find(g => !!title(g.name) && title(g.name) === title(room.name))
+}
+
 export const searchLiveRooms = createServerFn({ method: 'GET' })
   .validator((payload: LiveRoomSearchPayload) => ({
     page: normalizePage(payload.page),
@@ -669,21 +697,35 @@ export const searchLiveRooms = createServerFn({ method: 'GET' })
     const hasGCoin = (game: { name?: string; is_gcoin_game?: unknown }) =>
       Number(game.is_gcoin_game) === 1 || /\bgcoin\b/i.test((game.name ?? '').normalize('NFKC'))
     // Confirmed upstream-only live game. Match its identity across localized titles.
-    const candidates = rooms.filter(({ game }) => game && !hasGCoin(game) && game._id !== '6b1437c165ffd66a835a16d3' && game.url_slug !== 'golden-pig-blessing-fruit-machine-html-2010')
+    const candidates = rooms.filter(({ game }) => game && game._id !== '6b1437c165ffd66a835a16d3' && game.url_slug !== 'golden-pig-blessing-fruit-machine-html-2010')
+    let catalog: Promise<PublicGame[]> | undefined
+    const matchCatalog = async (game: PublicGame) => localLiveGame(game, await (catalog ??= loadMahjongGames('zh-CN')))
+    const localLinks = new Map<string,string>()
     const playable = new Set<string>()
     const ids = [...new Set(candidates.map(r => r.game?._id || r.game?.url_slug).filter(Boolean))]
     for (let offset = 0; offset < ids.length; offset += 8) {
       await Promise.all(ids.slice(offset, offset + 8).map(async id => {
         try {
           const { data: game } = await fetchJson<GameDetailResponse>('/api/game/detail', new URLSearchParams({ id }))
-          if (game?.play_online === 1 && !hasGCoin(game)) playable.add(id)
+          if (!game) return
+          const roomGame = candidates.find(r => (r.game._id || r.game.url_slug) === id)!.game
+          if (hasGCoin(game) || hasGCoin(roomGame)) {
+            const local = await matchCatalog({...roomGame, ...game}) ?? await matchCatalog(roomGame)
+            const link = local?.url_slug || local?._id
+            if (!link) return
+            localLinks.set(id, link)
+          } else if (game.play_online !== 1) return
+          playable.add(id)
         } catch { /* Omit rooms with unavailable game details for this refresh. */ }
       }))
     }
     const visible = [...new Map(candidates.filter(r => playable.has(r.game?._id || r.game?.url_slug)).map(r => [r.roomId, r])).values()]
     const start = (data.page - 1) * data.limit
     return {
-      rooms: visible.slice(start, start + data.limit),
+      rooms: visible.slice(start, start + data.limit).map(room => {
+        const local = localLinks.get(room.game._id || room.game.url_slug)
+        return local ? {...room, game: {...room.game, url_slug:local}} : room
+      }),
       pagination: { page: data.page, limit: data.limit, total: visible.length, pages: Math.ceil(visible.length / data.limit) },
     } satisfies LiveRoomSearchResult
   })
