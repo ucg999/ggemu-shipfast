@@ -79,6 +79,7 @@
    if(!accountReady)await account();if(!ownerOkay())throw Error('请登录本局原会员账号后返还游戏币');
    if(record.receipts?.length){const data=await post({action:'cashout',requestId:p.id,expectedMember:record.memberId,tickets:record.receipts,count:p.amount},closing);member.coinBalance=data.balance;}
   }
+  window.CoinNetRank?.record(record.rankMemberId,p.id,record.invested,p.amount);
   record=null;save();
  }
  async function recover(){
@@ -93,13 +94,13 @@
      const balance=read();if(balance===p.before){record.deposit=null;save();return;}
      if(balance!==p.before-p.amount)throw Error('上次浏览币转入尚未核对，请保留记录');
     }
-    record.credit=(record.credit||0)+p.amount;record.deposit=null;save();
+    record.credit=(record.credit||0)+p.amount;record.invested=(record.invested||0)+p.amount;record.deposit=null;save();
    });
    else {
     await account();if(!ownerOkay())throw Error('请登录上次游戏使用的会员账号');
     const data=await post({action:'deposit',requestId:p.id,expectedMember:record.memberId,count:p.requested});
     if(!record.receipts.includes(p.id))record.receipts.push(p.id);
-    record.credit=(record.credit||0)+data.amount;record.deposit=null;save();
+    record.credit=(record.credit||0)+data.amount;record.invested=(record.invested||0)+data.amount;record.deposit=null;save();
    }
   }
   await refund(true);
@@ -129,7 +130,7 @@
    if(closing)return;
    if(source==='member'&&member?.id!==targetMemberId)throw Error('账号已切换，请重新确认投币');
    if(!record){
-    record={id:id(),source,memberId:source==='member'?member.id:null,receipts:[],credit:native().credit,invested:0};save();
+    record={id:id(),source,rankMemberId:member?.id||null,memberId:source==='member'?member.id:null,receipts:[],credit:native().credit,invested:0};save();
    }
    if(!ownerOkay())throw Error('请登录本局原会员账号');
    if(record.source==='member'&&record.receipts.length>=256)throw Error('请先退币，再继续投币');

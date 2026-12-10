@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import type { FormEvent } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import {
   GameCardPreviewVideo,
@@ -14,6 +14,13 @@ import { getSearchPlaceholder } from './shared'
 import { getPlatformLabel } from '#/lib/platform-label'
 import { getGameCardDisplayName } from '#/lib/game-display-name'
 import type { Filters, HomeCopy } from './types'
+
+const emptyFilters: Filters = { query: '', platform: '', category: '', sort: 'newest' }
+
+function validFilters(value: Partial<Filters> | null): value is Filters {
+  return !!value && typeof value.query === 'string' && typeof value.platform === 'string'
+    && typeof value.category === 'string' && ['newest', 'popular', 'oldest', 'name_asc'].includes(value.sort ?? '')
+}
 
 export function HomeSearchOverlay({
   filterOptions,
@@ -33,32 +40,40 @@ export function HomeSearchOverlay({
   t: HomeCopy
 }) {
   const runSearch = useServerFn(searchGames)
-  const [filters, setFilters] = useState<Filters>({
-    query: '',
-    platform: '',
-    category: '',
-    sort: 'newest',
-  })
+  const memoryKey = JSON.stringify(['game-search', lang, initialQuery])
+  const [filters, setFilters] = useState<Filters>(emptyFilters)
+  const submitted = useRef<Filters | null>(null)
+  const request = useRef(0)
   const [result, setResult] = useState<GameSearchResult | null>(null)
   const [isSearching, setIsSearching] = useState(false)
   const searchGamesList = result?.games ?? []
   const searchPlaceholder = getSearchPlaceholder(t, gameTotal)
 
   useEffect(() => {
-    if (!isOpen || !initialQuery.trim()) return
+    if (!isOpen) return
+    let draft = { ...emptyFilters, query: initialQuery }
+    let lastSearch: Filters | null = initialQuery.trim() ? draft : null
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(memoryKey) ?? 'null')
+      if (validFilters(saved?.draft)) {
+        draft = saved.draft
+        lastSearch = validFilters(saved.submitted) ? saved.submitted : null
+      }
+    } catch { /* Storage is optional. */ }
+    setFilters(draft)
+    submitted.current = lastSearch
+    setResult(null)
+    setIsSearching(false)
+    if (lastSearch) void searchOverlayGames(lastSearch)
+    return () => { request.current++ }
+  }, [initialQuery, isOpen, memoryKey])
 
-    const nextFilters: Filters = {
-      category: '',
-      platform: '',
-      query: initialQuery,
-      sort: 'newest',
-    }
-
-    setFilters(nextFilters)
-    searchOverlayGames(nextFilters)
-  }, [initialQuery, isOpen])
+  function remember(draft: Filters) {
+    try { sessionStorage.setItem(memoryKey, JSON.stringify({ draft, submitted: submitted.current })) } catch {}
+  }
 
   async function searchOverlayGames(nextFilters: Filters) {
+    const id = ++request.current
     setIsSearching(true)
 
     try {
@@ -74,33 +89,37 @@ export function HomeSearchOverlay({
         },
       })
 
-      setResult(nextResult)
+      if (id === request.current) setResult(nextResult)
     } catch {
-      setResult({ games: [], pagination: { total: 0, page: 1, limit: 24, pages: 1 } })
+      if (id === request.current) setResult({ games: [], pagination: { total: 0, page: 1, limit: 24, pages: 1 } })
     } finally {
-      setIsSearching(false)
+      if (id === request.current) setIsSearching(false)
     }
   }
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    searchOverlayGames(filters)
+    submit(filters)
+  }
+
+  function submit(next: Filters) {
+    submitted.current = next
+    remember(next)
+    void searchOverlayGames(next)
   }
 
   function updateFilter<Key extends keyof Filters>(key: Key, value: Filters[Key]) {
-    setFilters((current) => ({
-      ...current,
-      [key]: value,
-    }))
+    const next = { ...filters, [key]: value }
+    setFilters(next)
+    remember(next)
   }
 
   function resetSearch() {
-    setFilters({
-      query: '',
-      platform: '',
-      category: '',
-      sort: 'newest',
-    })
+    request.current++
+    submitted.current = null
+    setFilters(emptyFilters)
+    remember(emptyFilters)
+    setIsSearching(false)
     setResult(null)
   }
 
@@ -152,7 +171,7 @@ export function HomeSearchOverlay({
                 onClick={() => {
                   const next = { ...filters, sort }
                   setFilters(next)
-                  void searchOverlayGames(next)
+                  submit(next)
                 }}>{label}</button>
             ))}
           </div>

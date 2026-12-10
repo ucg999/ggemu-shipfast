@@ -6,7 +6,7 @@
   <iframe id="screen" title="麻将胡了游戏画面" allow="autoplay" src="about:blank"></iframe>
   <p id="notice" role="status" aria-live="polite"></p>
 </main>
-<button id="open-funding" type="button" aria-haspopup="dialog" aria-controls="funding-dialog" title="点击金额选择投币">余币 <b id="funding-amount">0.00</b><span class="funding-add">＋投币</span></button>
+<button type="button" id="coin-net-open" style="position:fixed;z-index:30;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));font-size:14px" aria-haspopup="dialog">累计净赢榜</button><button id="open-funding" type="button" aria-haspopup="dialog" aria-controls="funding-dialog" title="点击金额选择投币">余币 <b id="funding-amount">0.00</b><span class="funding-add">＋投币</span></button>
 <dialog id="funding-dialog" aria-labelledby="funding-title" aria-describedby="funding-description">
   <header class="funding-header">
     <h1 id="funding-title">游戏币</h1>
@@ -38,12 +38,12 @@
     <button id="open-bets" type="button" disabled>投注设置</button>
     <button id="cashout" type="button" disabled>退币</button>
     <button id="exit-game" type="button" disabled>退币退出</button>
-    <button id="open-ranks" type="button" style="display:none">排行榜</button>
+    <script defer src="/shared/coin-net-rank.js?v=2" data-game="coin-mahjongways"></script><button id="open-ranks" type="button" style="display:none">排行榜</button>
   </div>
   <p id="funding-status" role="status" aria-live="polite"></p>
   <small class="funding-footnote">18+ · 禁止赌博 · 仅供娱乐</small>
 </dialog>
 <dialog id="ranks"><header class="rank-header"><strong>麻将胡了全国排行榜</strong><button id="close-ranks">关闭</button></header><div class="rank-tabs"><button data-rank="win" aria-pressed="true">胜利者</button><button data-rank="loss" aria-pressed="false">失败者</button><button data-rank="time" aria-pressed="false">游玩时间</button></div><p style="font-size:12px;opacity:.7">每次退币后统计本局净赢或净输，分别累计；含零头，打平不计。</p><p id="rank-status"></p><div id="rank-podium" class="rank-podium"></div><ol id="rank-rows"></ol><button id="refresh-ranks">手动刷新</button><p id="rank-sync-status"></p></dialog>
-<script type="application/x-member-game" data-member-src="/shared/arcade-rank-podium.js"></script><script type="application/x-member-game" data-member-src="screen-lock.js"></script><script type="application/x-member-game" data-member-src="wallet.js?v=browser-only-20261206"></script><script type="application/x-member-game" data-member-type="module" data-member-src="/shared/wanted-static-game.js?v=presence-1"></script><script defer src="/shared/pg-manual-wallet.js?v=manual-funding-2"></script>
+<script type="application/x-member-game" data-member-src="/shared/arcade-rank-podium.js"></script><script type="application/x-member-game" data-member-src="screen-lock.js"></script><script type="application/x-member-game" data-member-src="wallet.js?v=net-board-2"></script><script type="application/x-member-game" data-member-type="module" data-member-src="/shared/wanted-static-game.js?v=presence-1"></script><script defer src="/shared/pg-manual-wallet.js?v=manual-funding-2"></script>
 </body>
 </html>

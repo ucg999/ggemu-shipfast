@@ -153,8 +153,8 @@ export async function executePokeOffline(stores: PokeStores, memberId: string, n
   return pokeView(stores, memberId, nickname)
 }
 export async function pokeView(stores:PokeStores,memberId:string,nickname:string){const profile=await readPokeProfile(stores,memberId,nickname);return{state:upgradePokeState(JSON.parse(profile.state_json) as PokeState),balance:await pokeBalance(stores.wallet,memberId),version:profile.version,serverNow:Date.now()}}
+export const readPokeMetricLeaders = async(db:DatabaseLike,metric:'pokemon_count'|'wins'|'best_streak',limit:3|10)=>(await db.prepare(`SELECT member_id,nickname,${metric} AS value FROM poke_arena_rankings WHERE ${metric} > 0 ORDER BY ${metric} DESC, updated_at ASC, member_id ASC LIMIT ?`).bind(limit).all<{member_id:string;nickname:string;value:number}>()).results
 export async function readPokeRankings(db:DatabaseLike){
-  const read=async(metric:'pokemon_count'|'wins'|'best_streak')=>(await db.prepare(`SELECT member_id,nickname,${metric} AS value FROM poke_arena_rankings WHERE ${metric} > 0 ORDER BY ${metric} DESC, updated_at ASC, member_id ASC LIMIT 10`).all<{member_id:string;nickname:string;value:number}>()).results
   const petLevels=async()=>{
     const rows=(await db.prepare(`WITH pet_levels AS (
       SELECT p.member_id,p.nickname,p.updated_at,CASE WHEN owned.value=7 THEN 234 ELSE CAST(owned.value AS INTEGER) END AS pokemon_index,
@@ -171,5 +171,5 @@ export async function readPokeRankings(db:DatabaseLike){
     ORDER BY value DESC,updated_at ASC,member_id ASC,pokemon_index ASC LIMIT 10`).bind(POKEMON.length).all<{member_id:string;nickname:string;pokemon_index:number;value:number;seen_json:string}>()).results
     return rows.map(({seen_json,...row})=>({...row,pokemon_index:levelRankingForm(row.pokemon_index,row.value,JSON.parse(seen_json??'[]'))}))
   }
-  const [pokemon,wins,streak,level]=await Promise.all([read('pokemon_count'),read('wins'),read('best_streak'),petLevels()]);return{pokemon,wins,streak,level}
+  const [pokemon,wins,streak,level]=await Promise.all([readPokeMetricLeaders(db,'pokemon_count',10),readPokeMetricLeaders(db,'wins',10),readPokeMetricLeaders(db,'best_streak',10),petLevels()]);return{pokemon,wins,streak,level}
 }

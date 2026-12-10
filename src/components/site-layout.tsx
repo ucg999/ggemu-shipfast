@@ -24,6 +24,13 @@ const SITE_VISIT_COIN_SESSION_KEY = 'game-adventure-site-visit-coin-awarded'
 const DESKTOP_SIDEBAR_STATE_KEY = 'retro-games-desktop-sidebar-state'
 const SITE_VERSION = `V${packageVersion}`
 
+const languages = [
+  { code: 'zh-CN', label: '简体中文', short: '简' },
+  { code: 'zh-TW', label: '繁體中文', short: '繁' },
+  { code: 'ja', label: '日本語', short: '日' },
+  { code: 'en', label: 'English', short: 'EN' },
+] as const
+
 export function SiteLayout({
   children,
   brandAddon,
@@ -541,19 +548,16 @@ export function SiteLayout({
                 }}
               >
                 <i className="ri-global-line" />
-                <span className="sr-only">{locale === 'en' ? 'English' : '中文'}</span>
+                <span className="sr-only">{languages.find(language => language.code === locale)?.label}</span>
               </summary>
               <ul className="menu dropdown-content z-50 mt-3 w-36 rounded-box border border-base-300 bg-base-100 p-2 text-black shadow-xl">
-                <li>
-                  <button onClick={() => handleLocaleChange('zh-CN')} type="button">
-                    中
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => handleLocaleChange('en')} type="button">
-                    英
-                  </button>
-                </li>
+                {languages.map(({ code, label }) => (
+                  <li key={code}>
+                    <button type="button" lang={code} aria-pressed={locale === code} onClick={() => handleLocaleChange(code)}>
+                      {label}
+                    </button>
+                  </li>
+                ))}
               </ul>
             </details>
             {accountCheckin.member && <button
@@ -695,11 +699,11 @@ export function SiteLayout({
                 ))}
               </div>}
               <div role="group" aria-label={locale === 'en' ? 'Language' : '语言'} className="flex items-center rounded-xl bg-base-200 p-0.5">
-                {(['zh-CN', 'en'] as const).map(language => (
-                  <button key={language} type="button" lang={language} aria-pressed={locale === language}
+                {languages.map(({ code, label, short }) => (
+                  <button key={code} type="button" lang={code} title={label} aria-label={label} aria-pressed={locale === code}
                     className="min-h-10 rounded-lg px-1 text-sm aria-pressed:bg-base-100 aria-pressed:font-semibold aria-pressed:shadow-sm"
-                    onClick={() => handleLocaleChange(language)}>
-                    {language === 'en' ? 'English' : '中文'}
+                    onClick={() => handleLocaleChange(code)}>
+                    {short}
                   </button>
                 ))}
               </div>

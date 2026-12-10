@@ -37,7 +37,7 @@
 <button data-code="KeyL" data-key="l">L</button>
 <button data-code="KeyM" data-key="m">M</button>
 <button data-code="KeyN" data-key="n">N</button></section>
-<section class="key-zone extra-keys" aria-label="退出游戏与摸牌"><button id="open-ranks" style="display:none" disabled>排行榜</button><button id="challenge-help" class="challenge-help-button" type="button" aria-label="挑战说明与退币规则" title="挑战说明与退币规则" aria-haspopup="dialog">ⓘ</button><button id="exit-game">退出游戏</button><button id="draw-tile" data-code="KeyN" data-key="n">摸牌</button></section>
+<section class="key-zone extra-keys" aria-label="退出游戏与摸牌"><script defer src="/shared/coin-net-rank.js?v=2" data-game="coin-ougonhai"></script><button type="button" id="coin-net-open" aria-haspopup="dialog">累计净赢榜</button><button id="open-ranks" style="display:none" disabled>排行榜</button><button id="challenge-help" class="challenge-help-button" type="button" aria-label="挑战说明与退币规则" title="挑战说明与退币规则" aria-haspopup="dialog">ⓘ</button><button id="exit-game">退出游戏</button><button id="draw-tile" data-code="KeyN" data-key="n">摸牌</button></section>
 <section class="challenge-save-bar"><button id="repair-game" type="button">修复重进</button><button id="challenge-save" type="button" disabled>保存暂停 · 10币</button></section></nav>
 
 </main><dialog id="ranks" aria-labelledby="rank-title"><header class="rank-header"><h2 id="rank-title">黄金之牌全国排行榜</h2><button id="close-ranks" aria-label="关闭排行榜">关闭</button></header><div class="rank-tabs"><button data-rank="score" aria-pressed="true">累计赢游戏币数</button><button data-rank="time" aria-pressed="false">游玩时长榜</button></div><p id="rank-status" role="status"></p><div id="rank-podium" class="rank-podium"></div><ol id="rank-rows"></ol><button id="refresh-ranks">刷新</button><p>得分按本局最高净赢游戏币记录，投币不计得分。<span id="rank-sync-status" role="status"></span></p></dialog>
@@ -47,7 +47,7 @@
 
 <script type="application/x-member-game" data-member-src="../shared/arcade-hold-bet.js"></script>
 <script type="application/x-member-game" data-member-src="../shared/arcade-low-power.js?v=save-fee10-20261206"></script>
-<script type="application/x-member-game" data-member-src="native-wallet.js?v=save-fee10-20261206"></script><script type="application/x-member-game" data-member-src="player.js?v=offer-only-20261206-repair1"></script><script type="application/x-member-game" data-member-src="/shared/mahjong-save.js?v=save-fee10-20261206"></script><script type="application/x-member-game" data-member-src="wallet.js?v=save-fee10-20261206"></script><script type="application/x-member-game" data-member-src="../shared/arcade-rank-podium.js"></script><script type="application/x-member-game" data-member-src="info.js?v=browser-only-20261206"></script>
+<script type="application/x-member-game" data-member-src="native-wallet.js?v=save-fee10-20261206"></script><script type="application/x-member-game" data-member-src="player.js?v=offer-only-20261206-repair1"></script><script type="application/x-member-game" data-member-src="/shared/mahjong-save.js?v=save-fee10-20261206"></script><script type="application/x-member-game" data-member-src="wallet.js?v=net-board-2"></script><script type="application/x-member-game" data-member-src="../shared/arcade-rank-podium.js"></script><script type="application/x-member-game" data-member-src="info.js?v=browser-only-20261206"></script>
 <script type="application/x-member-game" data-member-src="/shared/mahjong-challenge.js?v=save-fee10-20261206"></script><script type="application/x-member-game" data-member-src="session.js?v=save-fee10-20261206"></script></body></html>
 
 

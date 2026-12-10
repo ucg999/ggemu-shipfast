@@ -3,6 +3,13 @@
  var gameId='wlcc';
  var endpoint='/api/raiden?game='+gameId;
  var BALANCE='game-adventure-coin-balance',JOURNAL=gameId+'-coin-pending-v1',QUEUE=gameId+'-coin-queue-v2',rawHeld=false;
+ var netOwner=null,previousPaidOut=null;
+ window.addEventListener('wlcc-counters',function(event){
+  var amount=event.detail.paidOut;
+  if(!Number.isSafeInteger(amount)||amount<0)return;
+  if(netOwner && previousPaidOut!==null && amount>previousPaidOut)window.CoinNetRank?.record(netOwner,crypto.randomUUID(),0,amount-previousPaidOut);
+  previousPaidOut=amount;
+ });
  var accountError=false,rankOwner=null,rankFunded=false;
  window.wlccRankOwner=()=>rankOwner;
  var member=null,accountReady=false,accountPromise=null,syncBusy=false,prepareBusy=false,nextDelivery=0,nextRetry=0,stockOwner=null,fundsEmpty=false;
@@ -37,6 +44,7 @@
   var row=state.rows.find(function(item){return !item.delivered&&item.state==='queued'&&(!item.legacy||item.registered)&&(!item.memberId||member&&member.id===item.memberId);});
   if(!row)return;
   // Persist before the native edge. A reload never replays an ambiguous edge.
+  netOwner=row.netOwner||row.memberId||null;window.CoinNetRank?.record(netOwner,row.requestId,1,0);
   row.delivered=true;state.rows=state.rows.filter(function(item){return !item.registered||!item.delivered;});save(state);nextDelivery=Date.now()+240;
   if(!rankFunded||window.__arcadeGame.rankCredit===0){rankOwner=row.memberId||null;rankFunded=true;}
   window.raidenCoinTicket=row.ticket||row.requestId;window.__arcadeGame.pulsePaidCoin();
@@ -57,7 +65,7 @@
   try{await lock(function(){
    var state=load();recover(state);var row={requestId:crypto.randomUUID(),memberId:member?member.id:null,funding:'browser',state:'queued',registered:false,delivered:false};
    if(read()>0){
-    row.memberId=null;row.registered=true;row.before=read();row.after=row.before-1;row.state='prepared';state.rows.push(row);save(state);write(row.after);row.state='queued';save(state);
+    row.netOwner=row.memberId;row.memberId=null;row.registered=true;row.before=read();row.after=row.before-1;row.state='prepared';state.rows.push(row);save(state);write(row.after);row.state='queued';save(state);
    }else{
     throw Error('浏览币不足，请到账号中转出会员币');
     var stock=member&&state.stock[member.id]||[];

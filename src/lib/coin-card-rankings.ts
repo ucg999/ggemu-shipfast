@@ -1,4 +1,28 @@
+export const netBoards = {
+  'coin-ougonhai': { title: '累计净赢', unit: '币' },
+  'coin-wlcc': { title: '累计净赢', unit: '币' },
+  'coin-klxyj104cn': { title: '累计净赢', unit: '币' },
+  'coin-tswxp': { title: '累计净赢', unit: '币' },
+  'coin-tarzanc': { title: '累计净赢', unit: '币' },
+  'coin-chessc2': { title: '累计净赢', unit: '币' },
+  'coin-xypmd': { title: '累计净赢', unit: '币' },
+  'coin-jbell': { title: '累计净赢', unit: '币' },
+  'coin-mahjongways': { title: '累计净赢', unit: '币' },
+  'coin-emojiriches': { title: '累计净赢', unit: '币' },
+  'coin-wildbandito': { title: '累计净赢', unit: '币' },
+  'coin-mgdh': { title: '累计净赢', unit: '币' },
+  'coin-lthyp': { title: '累计净赢', unit: '币' },
+  'coin-supermarketspree': { title: '累计净赢', unit: '币' },
+  'coin-kof97boss': { title: '累计净赢', unit: '币' },
+  'coin-cjddzsp': { title: '累计净赢', unit: '币' },
+  'coin-dahuaxy': { title: '累计净赢', unit: '币' },
+  'coin-sdmg2p': { title: '累计净赢', unit: '币' },
+  'coin-fruit': { title: '累计净赢', unit: '币' },
+} as const
+export const isNetBoard = (id: string): id is keyof typeof netBoards => Object.hasOwn(netBoards, id)
 export const cardBoards = {
+  ...netBoards,
+  'coin-poke-arena': { title: '宝可梦数量', unit: '只' },
   'coin-mjelctrb': { title: '单次最高退币', unit: '币' },
   'coin-tenkaibb': { title: '单次最高退币', unit: '币' },
   'coin-jzcf': { title: '累计净赢', unit: '币' },

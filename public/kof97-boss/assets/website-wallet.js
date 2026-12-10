@@ -34,6 +34,7 @@
   if(pending.phase==='credit'){
    const value=read(),after=pending.creditBefore+pending.award;
    if(value===pending.creditBefore)write(after);else if(value!==after)throw Error('奖励记录需核对，请保留浏览器数据');
+   window.CoinNetRank?.record(pending.expectedMember,pending.ticket,pending.stake,pending.award);
    const result={amount:pending.award,clears:pending.clears,multiplier:pending.award/pending.stake};
    if(pending.outcome==='win'&&pending.clears===6){save(prepareOrochi(pending,pending.award));result.orochiReady=true;}else save(null);return result;
   }
@@ -55,7 +56,7 @@
    let result;
    if(pending.funding==='member'){
     if(pending.phase==='debit')await api('start');
-    await flushProgress();result=await api('finish');if(pending.outcome==='win'&&pending.clears===6){save(prepareOrochi(pending,result.amount));result.orochiReady=true;}else save(null);
+    await flushProgress();result=await api('finish');window.CoinNetRank?.record(pending.expectedMember,pending.ticket,pending.stake,result.amount);if(pending.outcome==='win'&&pending.clears===6){save(prepareOrochi(pending,result.amount));result.orochiReady=true;}else save(null);
    }else await lock(async()=>{
     const recovered=await recoverBrowser();if(recovered){result=recovered;return;}
     await flushProgress();
@@ -74,7 +75,7 @@
  async function flushOrochiProgress(){
   if(!pending.progressRequest)return;
   if(pending.funding==='member'){
-   const progress=pending.progressRequest;await api('orochi-progress',progress);
+   const progress=pending.progressRequest;await api('orochi-progress',progress);window.CoinNetRank?.record(pending.expectedMember,progress.rankId,0,pending.stake);
    save({...pending,...progress,phase:'orochi-playing',risk:false,progressRequest:null});return;
   }
   await lock(async()=>{
@@ -85,6 +86,7 @@
    }
    const after=pending.creditBefore+pending.award,value=read();
    if(value===pending.creditBefore)write(after);else if(value!==after)throw Error('大蛇奖励记录需核对，请保留浏览器数据');
+   window.CoinNetRank?.record(pending.expectedMember,progress.rankId,0,pending.award);
    save({...pending,...progress,phase:'orochi-playing',risk:false,progressRequest:null,creditBefore:undefined,award:undefined});
   });
  }
@@ -135,7 +137,7 @@
     if(!Number.isInteger(clears)||clears<1||clears>35||clears!==pending.clears+1&&clears!==pending.clears)throw Error('大蛇挑战顺序不正确');
     if(opponent!==pending.order[clears-1])throw Error('挑战对手不匹配');
     if(clears===pending.clears&&!pending.progressRequest)return pending.stake;
-    busy=true;show();try{save({...pending,progressRequest:{clears,frames,opponent}});await flushOrochiProgress();show('已击败 '+clears+'/35，奖励 '+pending.stake+' 币已到账');return pending.stake;}finally{busy=false;show(feedback.textContent);}
+    busy=true;show();try{save({...pending,progressRequest:{clears,frames,opponent,rankId:crypto.randomUUID()}});await flushOrochiProgress();show('已击败 '+clears+'/35，奖励 '+pending.stake+' 币已到账');return pending.stake;}finally{busy=false;show(feedback.textContent);}
    }
    if(!Number.isInteger(clears)||clears<1||clears>6||clears!==pending.clears+1)throw Error('连胜记录顺序不正确');
    busy=true;show();try{save({...pending,progressRequest:{clears,frames}});await flushProgress();return pending.stake*multiplier(clears);}finally{busy=false;show();}

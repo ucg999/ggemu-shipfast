@@ -54,11 +54,13 @@
     // Retain a local receipt for normal retry and reload recovery.
     const key='lthyp-browser-return:'+refund.id;
     if(!localStorage.getItem(key)){setBrowser(browserBalance()+refund.amount);localStorage.setItem(key,'1');}
-    if(refund.rankEligible)window.lthypAccount?.settle?.(refund.id,record.rankMember,refund.amount-record.invested);record=null;save();
+    if(refund.rankEligible)window.lthypAccount?.settle?.(refund.id,record.rankMember,refund.amount-record.invested);window.CoinNetRank?.record(record.rankMember,refund.id,record.invested,refund.amount);
+    record=null;save();
    });
   }else{
    if(record.tickets.length)await post('cashout',{requestId:refund.id,tickets:record.tickets,count:refund.amount});
-   record=null;save();
+   window.CoinNetRank?.record(record.rankMember,refund.id,record.invested,refund.amount);
+    record=null;save();
   }
  }
  async function refund(){

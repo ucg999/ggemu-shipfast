@@ -58,6 +58,7 @@ import { Route as ApiArcadeRomRouteImport } from './routes/api.arcade-rom'
 import { Route as ApiCoinCardRankingsRouteImport } from './routes/api.coin-card-rankings'
 import { Route as ApiCoinChallengeCommunityRouteImport } from './routes/api.coin-challenge-community'
 import { Route as ApiCoinJackpotRouteImport } from './routes/api.coin-jackpot'
+import { Route as ApiCoinNetRankingsRouteImport } from './routes/api.coin-net-rankings'
 import { Route as ApiCoinPlaytimeRankingsRouteImport } from './routes/api.coin-playtime-rankings'
 import { Route as ApiCoinRankingsRouteImport } from './routes/api.coin-rankings'
 import { Route as ApiFcCartridgesRouteImport } from './routes/api.fc-cartridges'
@@ -351,6 +352,11 @@ const ApiCoinJackpotRoute = ApiCoinJackpotRouteImport.update({
   path: '/api/coin-jackpot',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCoinNetRankingsRoute = ApiCoinNetRankingsRouteImport.update({
+  id: '/api/coin-net-rankings',
+  path: '/api/coin-net-rankings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCoinPlaytimeRankingsRoute = ApiCoinPlaytimeRankingsRouteImport.update({
   id: '/api/coin-playtime-rankings',
   path: '/api/coin-playtime-rankings',
@@ -631,6 +637,7 @@ export interface FileRoutesByFullPath {
   '/api/coin-card-rankings': typeof ApiCoinCardRankingsRoute
   '/api/coin-challenge-community': typeof ApiCoinChallengeCommunityRoute
   '/api/coin-jackpot': typeof ApiCoinJackpotRoute
+  '/api/coin-net-rankings': typeof ApiCoinNetRankingsRoute
   '/api/coin-playtime-rankings': typeof ApiCoinPlaytimeRankingsRoute
   '/api/coin-rankings': typeof ApiCoinRankingsRoute
   '/api/fc-cartridges': typeof ApiFcCartridgesRoute
@@ -726,6 +733,7 @@ export interface FileRoutesByTo {
   '/api/coin-card-rankings': typeof ApiCoinCardRankingsRoute
   '/api/coin-challenge-community': typeof ApiCoinChallengeCommunityRoute
   '/api/coin-jackpot': typeof ApiCoinJackpotRoute
+  '/api/coin-net-rankings': typeof ApiCoinNetRankingsRoute
   '/api/coin-playtime-rankings': typeof ApiCoinPlaytimeRankingsRoute
   '/api/coin-rankings': typeof ApiCoinRankingsRoute
   '/api/fc-cartridges': typeof ApiFcCartridgesRoute
@@ -823,6 +831,7 @@ export interface FileRoutesById {
   '/api/coin-card-rankings': typeof ApiCoinCardRankingsRoute
   '/api/coin-challenge-community': typeof ApiCoinChallengeCommunityRoute
   '/api/coin-jackpot': typeof ApiCoinJackpotRoute
+  '/api/coin-net-rankings': typeof ApiCoinNetRankingsRoute
   '/api/coin-playtime-rankings': typeof ApiCoinPlaytimeRankingsRoute
   '/api/coin-rankings': typeof ApiCoinRankingsRoute
   '/api/fc-cartridges': typeof ApiFcCartridgesRoute
@@ -921,6 +930,7 @@ export interface FileRouteTypes {
     | '/api/coin-card-rankings'
     | '/api/coin-challenge-community'
     | '/api/coin-jackpot'
+    | '/api/coin-net-rankings'
     | '/api/coin-playtime-rankings'
     | '/api/coin-rankings'
     | '/api/fc-cartridges'
@@ -1016,6 +1026,7 @@ export interface FileRouteTypes {
     | '/api/coin-card-rankings'
     | '/api/coin-challenge-community'
     | '/api/coin-jackpot'
+    | '/api/coin-net-rankings'
     | '/api/coin-playtime-rankings'
     | '/api/coin-rankings'
     | '/api/fc-cartridges'
@@ -1112,6 +1123,7 @@ export interface FileRouteTypes {
     | '/api/coin-card-rankings'
     | '/api/coin-challenge-community'
     | '/api/coin-jackpot'
+    | '/api/coin-net-rankings'
     | '/api/coin-playtime-rankings'
     | '/api/coin-rankings'
     | '/api/fc-cartridges'
@@ -1182,6 +1194,7 @@ export interface RootRouteChildren {
   ApiCoinCardRankingsRoute: typeof ApiCoinCardRankingsRoute
   ApiCoinChallengeCommunityRoute: typeof ApiCoinChallengeCommunityRoute
   ApiCoinJackpotRoute: typeof ApiCoinJackpotRoute
+  ApiCoinNetRankingsRoute: typeof ApiCoinNetRankingsRoute
   ApiCoinPlaytimeRankingsRoute: typeof ApiCoinPlaytimeRankingsRoute
   ApiCoinRankingsRoute: typeof ApiCoinRankingsRoute
   ApiFcCartridgesRoute: typeof ApiFcCartridgesRoute
@@ -1560,6 +1573,13 @@ declare module '@tanstack/react-router' {
       path: '/api/coin-jackpot'
       fullPath: '/api/coin-jackpot'
       preLoaderRoute: typeof ApiCoinJackpotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/coin-net-rankings': {
+      id: '/api/coin-net-rankings'
+      path: '/api/coin-net-rankings'
+      fullPath: '/api/coin-net-rankings'
+      preLoaderRoute: typeof ApiCoinNetRankingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/coin-playtime-rankings': {
@@ -2020,6 +2040,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCoinCardRankingsRoute: ApiCoinCardRankingsRoute,
   ApiCoinChallengeCommunityRoute: ApiCoinChallengeCommunityRoute,
   ApiCoinJackpotRoute: ApiCoinJackpotRoute,
+  ApiCoinNetRankingsRoute: ApiCoinNetRankingsRoute,
   ApiCoinPlaytimeRankingsRoute: ApiCoinPlaytimeRankingsRoute,
   ApiCoinRankingsRoute: ApiCoinRankingsRoute,
   ApiFcCartridgesRoute: ApiFcCartridgesRoute,

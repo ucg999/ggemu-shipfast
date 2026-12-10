@@ -58,7 +58,7 @@ nav button:active{transform:translateY(3px);box-shadow:inset 0 2px 3px #0008}
 <button data-code="ArrowRight" data-key="ArrowRight" aria-label="向右">→</button>
 <button class="draw-discard" data-code="ControlLeft" data-key="Control">摸／舍</button>
 <div class="bottom-controls">
-<button id="open-ranks" style="display:none" type="button">排行榜</button>
+<script defer src="/shared/coin-net-rank.js?v=2" data-game="coin-wlcc"></script><button type="button" id="coin-net-open" aria-haspopup="dialog">累计净赢榜</button><button id="open-ranks" style="display:none" type="button">排行榜</button>
 <div class="size-controls" role="group" aria-label="比大小">
 <button data-code="ControlLeft" data-key="Control">大</button>
 <button data-code="AltLeft" data-key="Alt" aria-label="比倍（全比倍）">比倍</button>
@@ -86,7 +86,7 @@ nav button:active{transform:translateY(3px);box-shadow:inset 0 2px 3px #0008}
 </section>
 </dialog>
 </main>
-<script type="application/x-member-game" data-member-src="./wlcc-session-wallet.js?v=browser-only-20261206"></script><script type="application/x-member-game" data-member-src="./wlcc-wallet.js?v=browser-only-20261206"></script>
+<script type="application/x-member-game" data-member-src="./wlcc-session-wallet.js?v=browser-only-20261206"></script><script type="application/x-member-game" data-member-src="./wlcc-wallet.js?v=net-board-2"></script>
 <script type="application/x-member-game" data-member-src="../shared/arcade-rank-podium.js"></script><script type="application/x-member-game" data-member-src="../shared/arcade-hold-bet.js"></script><script type="application/x-member-game" data-member-src="../shared/arcade-low-power.js"></script><script type="application/x-member-game" data-member-src="./wlcc-player.js?v=guest5-1"></script>
 
 </html>

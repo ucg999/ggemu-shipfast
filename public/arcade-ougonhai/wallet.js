@@ -117,7 +117,7 @@
     if(!record.round||record.round.closed){
       const value=native.read();if(value.credit||value.bet)throw Error('游戏余分与结算记录不一致，请保留页面核对');
       let source='browser';if(source==='browser'&&browserCoins()<10)throw Error('浏览币不足，请到账号中将会员币转出为浏览币');
-      record.round={source,fun:true,offlineMember:false,baseMemberBalance:member?.coinBalance||0,memberId:source==='member'?member.id:null,rankMemberId:member?.id||null,invested:0,receipts:[],closed:false,pending:null};
+      record.round={id:crypto.randomUUID(),source,fun:true,offlineMember:false,baseMemberBalance:member?.coinBalance||0,memberId:source==='member'?member.id:null,rankMemberId:member?.id||null,invested:0,receipts:[],closed:false,pending:null};
     }
     const round=record.round;
     if(round.source==='member')await account(true);
@@ -182,7 +182,8 @@
       }else if(round.source==='member'){
         const data=await post({action:'cashout',challenge:true,requestId:pending.id,expectedMember:round.memberId,tickets:round.receipts,count:pending.amount});member.coinBalance=data.balance;
       }
-      round.closed=true;round.net=pending.amount-round.invested;round.pending=null;await persist();
+      window.CoinNetRank?.record(round.rankMemberId,round.id||pending.id,round.invested,pending.amount);
+    round.closed=true;round.net=pending.amount-round.invested;round.pending=null;await persist();
       notice.textContent=amount===0?'挑战积分已清零，继续挑战请重新投10币':'已退回 '+amount+' 游戏币';
     }finally{busy=false;render();}
   }
@@ -193,7 +194,8 @@
     for(const old of [...record.retired]){
       if(old.source!=='browser')continue;
       if(old.fun&&old.pending?.kind==='refund'&&old.pending.phase==='clearing'){old.pending.phase='crediting';await persist();}
-      if(old.fun&&!(old.pending?.kind==='refund'&&['crediting','credited'].includes(old.pending.phase))){record.retired=record.retired.filter(row=>row!==old);await persist();continue;}
+      if(old.fun&&!(old.pending?.kind==='refund'&&['crediting','credited'].includes(old.pending.phase))){window.CoinNetRank?.record(old.rankMemberId,old.id||old.pending?.id,old.invested,old.pending?.kind==='refund'&&['credited','crediting'].includes(old.pending.phase)?old.pending.amount:0);
+      record.retired=record.retired.filter(row=>row!==old);await persist();continue;}
       const pending=old.pending;
       if(pending?.kind==='refund'&&['crediting','credited'].includes(pending.phase)){
         if(pending.phase!=='credited')await withBrowser(async()=>{
@@ -210,13 +212,15 @@
           if(value===before-1)setBrowser(before);
         });
       }
+      window.CoinNetRank?.record(old.rankMemberId,old.id||old.pending?.id,old.invested,old.pending?.kind==='refund'&&['credited','crediting'].includes(old.pending.phase)?old.pending.amount:0);
       record.retired=record.retired.filter(row=>row!==old);await persist();
     }
   }
   async function retireMember(next){
     for(const old of [...(record.retired||[])]){
       if(old.source!=='member'||old.memberId!==next.id)continue;
-      if(old.fun){record.retired=record.retired.filter(row=>row!==old);await persist();continue;}
+      if(old.fun){window.CoinNetRank?.record(old.rankMemberId,old.id||old.pending?.id,old.invested,old.pending?.kind==='refund'&&['credited','crediting'].includes(old.pending.phase)?old.pending.amount:0);
+      record.retired=record.retired.filter(row=>row!==old);await persist();continue;}
       const pending=old.pending;
       if(!old.retirement){
         const crediting=pending?.kind==='refund'&&['crediting','credited'].includes(pending.phase);
@@ -239,6 +243,7 @@
         const data=await post({action:'cashout',challenge:!!old.fun,requestId:retirement.id,expectedMember:next.id,tickets:retirement.tickets,count:retirement.amount});
         next.coinBalance=data.balance;
       }
+      window.CoinNetRank?.record(old.rankMemberId,old.id||old.pending?.id,old.invested,old.pending?.kind==='refund'&&['credited','crediting'].includes(old.pending.phase)?old.pending.amount:0);
       record.retired=record.retired.filter(row=>row!==old);await persist();
     }
   }

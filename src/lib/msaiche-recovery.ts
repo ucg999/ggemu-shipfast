@@ -29,6 +29,15 @@ export function flushMsaicheReturn() {
    if(!response.ok)throw Error('会员退币尚未完成')
    syncMemberCoinBalance(record.memberId,(await response.json()).balance)
   }
+  if (record.rankMemberId && record.invested > 0 && record.invested !== refund.amount) {
+    const key = 'coin-net-receipt:coin-fruit:' + refund.id
+    const body = JSON.stringify({ game:'coin-fruit', expectedMember:record.rankMemberId, sessionId:refund.id, invested:record.invested, returned:refund.amount })
+    try {
+      localStorage.setItem(key, body)
+      void fetch('/api/coin-net-rankings', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body, keepalive:true })
+        .then(response => { if (response.ok) localStorage.removeItem(key) }).catch(() => {})
+    } catch { /* Recovery of the player's balance takes priority. */ }
+  }
   localStorage.setItem(KEY,'null')
   window.dispatchEvent(new CustomEvent(COIN_BALANCE_EVENT))
  }).catch(()=>{}).finally(()=>{pending=null}))

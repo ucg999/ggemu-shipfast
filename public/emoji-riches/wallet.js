@@ -118,6 +118,7 @@
       else {assertOwner();const result=record.offlineMember?await settleExitRecord(p,exiting):await post({action:'cashout',expectedMember:record.memberId,requestId:p.id,tickets:record.receipts,count:p.amount},exiting);member.coinBalance=result.balance;}
       currentPending(wallet,p);
       if(p.fraction>0&&fractions()[fractionOwner()]?.id!==p.id)writeFraction(readFraction()+p.fraction,p.id);
+      window.CoinNetRank?.record(record.rankMemberId,p.id,record.invested,p.amount);
       recordCashout(p);
       record=null;save();
       void window.emojiRichesSyncRanks();

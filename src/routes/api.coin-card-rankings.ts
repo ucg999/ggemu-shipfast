@@ -1,19 +1,25 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { cardBoards, type CardBoardId } from '#/lib/coin-card-rankings'
+import { cardBoards, isNetBoard, type CardBoardId } from '#/lib/coin-card-rankings'
 import { readCommunityLeaders } from '#/lib/community-rankings.server'
 import { tenkaibbLeaders } from '#/lib/tenkaibb-rankings.server'
 import { jzcfSeason, jzcfTopTen } from '#/lib/jzcf-rankings.server'
 import { originalGameDb } from '#/lib/member-auth.server'
+import { pokeStores } from '#/lib/poke-arena.server'
+import { readPokeMetricLeaders } from '#/lib/poke-arena-store'
 import { readPokerNetLeaders } from '#/lib/poker-coin-store'
 import { withPokerStore } from '#/lib/poker-coin.server'
 import { cachedPublicRanking } from '#/lib/edge-ranking-cache.server'
 import { rankingPlayerNumbers } from '#/lib/ranking-player-numbers.server'
 
 async function leaders(id: CardBoardId): Promise<{ memberId: string; name: string; value: number }[]> {
+  if (id === 'coin-poke-arena') {
+    const rows = await readPokeMetricLeaders((await pokeStores()).game, 'pokemon_count', 3)
+    return rows.map(row => ({memberId:row.member_id, name:row.nickname, value:Number(row.value)}))
+  }
   if (id === 'coin-mjelctrb') return tenkaibbLeaders(originalGameDb(), 3, 'mjelctrb-single-cashout')
   if (id === 'coin-tenkaibb') return tenkaibbLeaders(originalGameDb(), 3)
-  if (id === 'coin-jzcf') {
-    const rows = await jzcfTopTen(originalGameDb())
+  if (id === 'coin-jzcf' || isNetBoard(id)) {
+    const rows = await jzcfTopTen(originalGameDb(), isNetBoard(id) ? id + '-net-v1' : jzcfSeason)
     return rows.slice(0, 3).map(r => ({memberId:r.player_id, name:r.nickname, value:Number(r.net)}))
   }
   if (id === 'coin-poker-king') {

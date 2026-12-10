@@ -147,6 +147,7 @@
       });
     }else if(round.source==='member'){const data=await post({action:'cashout',requestId:pending.id,expectedMember:round.memberId,tickets:round.receipts,count:pending.amount});member.coinBalance=data.balance;}
     recordCashout(round,pending);
+    window.CoinNetRank?.record(round.rankMemberId,round.id||pending.id,round.invested,pending.amount);
     round.closed=true;round.net=pending.amount-round.invested;round.pending=null;await persist();
     void window.tswxpSyncRanks?.();
     notice.textContent='已退回 '+format(pending.amount)+' 个'+(round.source==='browser'?'浏览器':'会员')+'游戏币';
@@ -173,6 +174,7 @@
           if(value===before-pending.amount)setBrowser(before);
         });
       }
+      window.CoinNetRank?.record(old.rankMemberId,old.id||old.pending?.id,old.invested,old.pending?.kind==='refund'&&['credited','crediting'].includes(old.pending.phase)?old.pending.amount:0);
       record.retired=record.retired.filter(row=>row!==old);await persist();
     }
   }
@@ -202,6 +204,7 @@
         next.coinBalance=data.balance;
       }
       if(pending?.kind==='refund'&&['crediting','credited'].includes(pending.phase))recordCashout(old,pending);
+      window.CoinNetRank?.record(old.rankMemberId,old.id||old.pending?.id,old.invested,old.pending?.kind==='refund'&&['credited','crediting'].includes(old.pending.phase)?old.pending.amount:0);
       record.retired=record.retired.filter(row=>row!==old);await persist();
     }
   }
