@@ -22,3 +22,7 @@ test('coin game type keywords work in simplified and traditional Chinese', () =>
   for (const keyword of ['水果机','水果機'])
     expect(searchGameSections(keyword,'zh-CN').filter(g=>g.section==='coin').map(g=>g.title).sort()).toEqual(['金猪赐福','金钱豹'].sort())
 })
+
+test.each(['GTA6', 'gta6', 'GTA 6', 'GTA VI', '侠盗猎车手6', 'Grand Theft Auto VI'])('PC game alias %s opens the detail page', query => {
+  expect(searchGameSections(query, 'zh-CN').map(game => game.href)).toContain('/zh-CN/platform/pc/grand-theft-auto-vi')
+})

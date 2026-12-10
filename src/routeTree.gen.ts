@@ -101,6 +101,7 @@ import { Route as UsernameStatusStatusidRouteImport } from './routes/$username/s
 import { Route as GamesGameIdPlayRouteImport } from './routes/games/$gameId/play'
 import { Route as LocaleDealsSteamSteamAppIdRouteImport } from './routes/$locale.deals_.steam.$steamAppId'
 import { Route as LocaleGamesGameIdPlayRouteImport } from './routes/$locale.games.$gameId.play'
+import { Route as LocalePlatformPcGameIdRouteImport } from './routes/$locale.platform.pc.$gameId'
 import { Route as LocalePlatformPspGameIdRouteImport } from './routes/$locale.platform.psp.$gameId'
 import { Route as LocalePlatformSwitchGameIdRouteImport } from './routes/$locale.platform.switch.$gameId'
 import { Route as LocalePlatformSwitch2GameIdRouteImport } from './routes/$locale.platform.switch2.$gameId'
@@ -570,6 +571,11 @@ const LocaleGamesGameIdPlayRoute = LocaleGamesGameIdPlayRouteImport.update({
   path: '/play',
   getParentRoute: () => LocaleGamesGameIdRoute,
 } as any)
+const LocalePlatformPcGameIdRoute = LocalePlatformPcGameIdRouteImport.update({
+  id: '/platform/pc/$gameId',
+  path: '/platform/pc/$gameId',
+  getParentRoute: () => LocaleRoute,
+} as any)
 const LocalePlatformPspGameIdRoute = LocalePlatformPspGameIdRouteImport.update({
   id: '/platform/psp/$gameId',
   path: '/platform/psp/$gameId',
@@ -681,6 +687,7 @@ export interface FileRoutesByFullPath {
   '/games/$gameId/play': typeof GamesGameIdPlayRoute
   '/$locale/deals/steam/$steamAppId': typeof LocaleDealsSteamSteamAppIdRoute
   '/$locale/games/$gameId/play': typeof LocaleGamesGameIdPlayRoute
+  '/$locale/platform/pc/$gameId': typeof LocalePlatformPcGameIdRoute
   '/$locale/platform/psp/$gameId': typeof LocalePlatformPspGameIdRoute
   '/$locale/platform/switch/$gameId': typeof LocalePlatformSwitchGameIdRoute
   '/$locale/platform/switch2/$gameId': typeof LocalePlatformSwitch2GameIdRoute
@@ -777,6 +784,7 @@ export interface FileRoutesByTo {
   '/games/$gameId/play': typeof GamesGameIdPlayRoute
   '/$locale/deals/steam/$steamAppId': typeof LocaleDealsSteamSteamAppIdRoute
   '/$locale/games/$gameId/play': typeof LocaleGamesGameIdPlayRoute
+  '/$locale/platform/pc/$gameId': typeof LocalePlatformPcGameIdRoute
   '/$locale/platform/psp/$gameId': typeof LocalePlatformPspGameIdRoute
   '/$locale/platform/switch/$gameId': typeof LocalePlatformSwitchGameIdRoute
   '/$locale/platform/switch2/$gameId': typeof LocalePlatformSwitch2GameIdRoute
@@ -875,6 +883,7 @@ export interface FileRoutesById {
   '/games/$gameId/play': typeof GamesGameIdPlayRoute
   '/$locale/deals_/steam/$steamAppId': typeof LocaleDealsSteamSteamAppIdRoute
   '/$locale/games/$gameId/play': typeof LocaleGamesGameIdPlayRoute
+  '/$locale/platform/pc/$gameId': typeof LocalePlatformPcGameIdRoute
   '/$locale/platform/psp/$gameId': typeof LocalePlatformPspGameIdRoute
   '/$locale/platform/switch/$gameId': typeof LocalePlatformSwitchGameIdRoute
   '/$locale/platform/switch2/$gameId': typeof LocalePlatformSwitch2GameIdRoute
@@ -974,6 +983,7 @@ export interface FileRouteTypes {
     | '/games/$gameId/play'
     | '/$locale/deals/steam/$steamAppId'
     | '/$locale/games/$gameId/play'
+    | '/$locale/platform/pc/$gameId'
     | '/$locale/platform/psp/$gameId'
     | '/$locale/platform/switch/$gameId'
     | '/$locale/platform/switch2/$gameId'
@@ -1070,6 +1080,7 @@ export interface FileRouteTypes {
     | '/games/$gameId/play'
     | '/$locale/deals/steam/$steamAppId'
     | '/$locale/games/$gameId/play'
+    | '/$locale/platform/pc/$gameId'
     | '/$locale/platform/psp/$gameId'
     | '/$locale/platform/switch/$gameId'
     | '/$locale/platform/switch2/$gameId'
@@ -1167,6 +1178,7 @@ export interface FileRouteTypes {
     | '/games/$gameId/play'
     | '/$locale/deals_/steam/$steamAppId'
     | '/$locale/games/$gameId/play'
+    | '/$locale/platform/pc/$gameId'
     | '/$locale/platform/psp/$gameId'
     | '/$locale/platform/switch/$gameId'
     | '/$locale/platform/switch2/$gameId'
@@ -1876,6 +1888,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocaleGamesGameIdPlayRouteImport
       parentRoute: typeof LocaleGamesGameIdRoute
     }
+    '/$locale/platform/pc/$gameId': {
+      id: '/$locale/platform/pc/$gameId'
+      path: '/platform/pc/$gameId'
+      fullPath: '/$locale/platform/pc/$gameId'
+      preLoaderRoute: typeof LocalePlatformPcGameIdRouteImport
+      parentRoute: typeof LocaleRoute
+    }
     '/$locale/platform/psp/$gameId': {
       id: '/$locale/platform/psp/$gameId'
       path: '/platform/psp/$gameId'
@@ -1958,6 +1977,7 @@ interface LocaleRouteChildren {
   LocaleRankingsRankingIdRoute: typeof LocaleRankingsRankingIdRoute
   LocaleRankingsCoinsRoute: typeof LocaleRankingsCoinsRoute
   LocaleDealsSteamSteamAppIdRoute: typeof LocaleDealsSteamSteamAppIdRoute
+  LocalePlatformPcGameIdRoute: typeof LocalePlatformPcGameIdRoute
   LocalePlatformPspGameIdRoute: typeof LocalePlatformPspGameIdRoute
   LocalePlatformSwitchGameIdRoute: typeof LocalePlatformSwitchGameIdRoute
   LocalePlatformSwitch2GameIdRoute: typeof LocalePlatformSwitch2GameIdRoute
@@ -1998,6 +2018,7 @@ const LocaleRouteChildren: LocaleRouteChildren = {
   LocaleRankingsRankingIdRoute: LocaleRankingsRankingIdRoute,
   LocaleRankingsCoinsRoute: LocaleRankingsCoinsRoute,
   LocaleDealsSteamSteamAppIdRoute: LocaleDealsSteamSteamAppIdRoute,
+  LocalePlatformPcGameIdRoute: LocalePlatformPcGameIdRoute,
   LocalePlatformPspGameIdRoute: LocalePlatformPspGameIdRoute,
   LocalePlatformSwitchGameIdRoute: LocalePlatformSwitchGameIdRoute,
   LocalePlatformSwitch2GameIdRoute: LocalePlatformSwitch2GameIdRoute,

@@ -1155,10 +1155,11 @@ function DesktopUnifiedHeaderNavigation({
           <Link className={`${linkClass} ${isCartridgeLibraryNew('psp') ? 'library-update-highlight font-semibold' : ''}`} params={{ locale, platformId: 'psp' }} to="/$locale/platform/$platformId">PSP</Link>
           <Link className={`${linkClass} ${isCartridgeLibraryNew('switch') ? 'library-update-highlight font-semibold' : ''}`} params={{ locale, platformId: 'switch' }} to="/$locale/platform/$platformId">Switch</Link>
           <Link className={`${linkClass} whitespace-nowrap`} to="/$locale/platform/$platformId" params={{ locale: locale, platformId: 'switch2' }}>Switch 2</Link>
-          <Link className={`${linkClass} ${isCartridgeLibraryNew('fc-cartridges') ? 'library-update-highlight font-semibold' : ''}`} params={{ locale, platformId: 'fc-cartridges' }} to="/$locale/platform/$platformId">{locale === 'en' ? 'FC Cartridges' : locale === 'zh-TW' ? 'FC卡帶收藏' : 'FC卡带收藏'}</Link>
-          <Link className={linkClass} params={{ locale }} to="/$locale/arcade">{locale === 'en' ? 'Arcade Games' : locale === 'zh-TW' ? '街機遊戲' : locale === 'ja' ? 'アーケードゲーム' : '街机游戏'}</Link>
+          <Link className={`${linkClass} whitespace-nowrap`} to="/$locale/platform/$platformId" params={{ locale: locale, platformId: 'pc' }}>{locale === 'en' ? 'PC Games' : locale === 'zh-TW' ? 'PC遊戲' : locale === 'ja' ? 'PCゲーム' : 'PC游戏'}</Link>
         </div>
         <div className="desktop-unified-nav-secondary flex min-w-0 items-center gap-1">
+          <Link className={`${linkClass} ${isCartridgeLibraryNew('fc-cartridges') ? 'library-update-highlight font-semibold' : ''}`} params={{ locale, platformId: 'fc-cartridges' }} to="/$locale/platform/$platformId">{locale === 'en' ? 'FC Games' : locale === 'zh-TW' ? 'FC遊戲' : locale === 'ja' ? 'FCゲーム' : 'FC游戏'}</Link>
+          <Link className={linkClass} params={{ locale }} to="/$locale/arcade">{locale === 'en' ? 'Arcade Games' : locale === 'zh-TW' ? '街機遊戲' : locale === 'ja' ? 'アーケードゲーム' : '街机游戏'}</Link>
           <Link className={`${linkClass} text-amber-700`} params={{ locale }} to="/$locale/rankings/coins"><i className="ri-trophy-line mr-1" />{locale === 'en' ? 'Rankings' : '排行榜'}</Link>
           <Link className={`${linkClass} text-[#7a2f23]`} params={{ locale }} to="/$locale/wanted"><i className="ri-file-warning-line mr-1" />{locale === 'en' ? 'Wanted' : '悬赏令'}</Link>
           <Link className={`${linkClass} text-violet-700`} params={{ locale }} to="/$locale/wishlist"><i className="ri-magic-line mr-1" />{locale === 'en' ? 'Wish List' : locale === 'zh-TW' ? '願望單' : '愿望单'}<WishlistCountBadge /></Link>

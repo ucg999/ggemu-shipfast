@@ -71,6 +71,7 @@ function SwitchGameDetailPage() {
 }
 
 const DOWNLOAD_QR_LAYOUTS: Record<string, { width: number; height: number; x: number[]; y: number[]; size?: number[] }> = {
+  'grand-theft-auto-vi': { width: 922, height: 278, x: [85, 399, 711], y: [69, 71, 71], size: [118, 114, 114] },
   'switch2-125365': { width: 922, height: 274, x: [76, 391, 703], y: [68, 71, 71], size: [121, 115, 115] },
   'switch2-125363': { width: 940, height: 268, x: [91, 406, 718], y: [70, 73, 73], size: [121, 115, 115] },
   'switch2-125359': { width: 934, height: 265, x: [86, 401, 713], y: [64, 67, 67], size: [121, 115, 115] },
@@ -96,8 +97,8 @@ const DOWNLOAD_QR_LAYOUTS: Record<string, { width: number; height: number; x: nu
   'switch2-125351': { width: 918, height: 279, x: [70, 383, 695], y: [63, 63, 63] },
 }
 
-export function SwitchGameDetail({ game, lang, platform }: { game: SwitchLibraryGame; lang: ReturnType<typeof normalizeLocale>; platform: 'switch' | 'switch2' }) {
-  const platformName = platform === 'switch2' ? 'Switch 2' : 'Switch'
+export function SwitchGameDetail({ game, lang, platform }: { game: SwitchLibraryGame; lang: ReturnType<typeof normalizeLocale>; platform: 'switch' | 'switch2' | 'pc' }) {
+  const platformName = platform === 'pc' ? 'PC' : platform === 'switch2' ? 'Switch 2' : 'Switch'
   const qrLayout = DOWNLOAD_QR_LAYOUTS[game.id]
   const copy = getCopy(lang)
   useAutomaticGameLike(game.id)
@@ -105,14 +106,15 @@ export function SwitchGameDetail({ game, lang, platform }: { game: SwitchLibrary
   return <SiteLayout locale={lang} hideFooter>
       <main className="min-h-screen bg-base-200 px-3 py-5 sm:px-6 lg:px-8">
         <article className="mx-auto max-w-6xl">
-          {!isProStandalone ? <Link className="mb-4 inline-flex items-center gap-1 text-sm text-base-content/65" params={{ locale: lang, platformId: platform }} hash={'switch-card-' + game.id} to="/$locale/platform/$platformId">← {copy.back.replace('Switch', platformName)}</Link> : null}
+          {!isProStandalone ? <Link className="mb-4 inline-flex items-center gap-1 text-sm text-base-content/65" params={{ locale: lang, platformId: platform }} hash={platform === 'pc' ? undefined : 'switch-card-' + game.id} to="/$locale/platform/$platformId">← {copy.back.replace('Switch', platformName)}</Link> : null}
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-            <section className="min-w-0">
+            <section className={platform === 'pc' ? 'min-w-0 [container-type:inline-size]' : 'min-w-0'}>
               <header className="mb-7 w-full max-w-2xl text-center">
                 <h1 className="border-b border-dashed border-base-content/20 pb-4 text-4xl font-bold tracking-tight sm:text-5xl">{game.title}</h1>
+                {platform === 'pc' && game.shareVersion && <p className="mt-3 text-sm font-semibold sm:text-base">{game.shareVersion}</p>}
                 {game.foreignTitle ? <p className="mt-3 text-sm text-base-content/60">{game.foreignTitle}</p> : null}
                 <SwitchLibraryImage
-                  className="mt-5 aspect-[600/338] w-full rounded-lg"
+                  className={platform === 'pc' ? 'mt-5 aspect-[600/338] w-full rounded-lg lg:w-[min(calc(100%+3rem),100cqw)]' : 'mt-5 aspect-[600/338] w-full rounded-lg'}
                   src={game.cover}
                   alt={`${game.title} ${copy.screenshot} 1`}
                   eager
@@ -153,16 +155,16 @@ export function SwitchGameDetail({ game, lang, platform }: { game: SwitchLibrary
                 <div className="flex justify-between gap-4 py-3"><dt className="text-base-content/50">{copy.genre}</dt><dd className="text-right">{game.genre}</dd></div>
                 <div className="flex justify-between gap-4 py-3"><dt className="text-base-content/50">{copy.platform}</dt><dd>{platformName}</dd></div>
                 <div className="flex justify-between gap-4 py-3"><dt className="text-base-content/50">{copy.publisher}</dt><dd className="text-right">{game.publisher}</dd></div>
-                <div className="flex justify-between gap-4 py-3"><dt className="text-base-content/50">{copy.release}</dt><dd>{game.releaseDate}</dd></div>
+                {game.releaseDate && <div className="flex justify-between gap-4 py-3"><dt className="text-base-content/50">{copy.release}</dt><dd>{game.releaseDate}</dd></div>}
                 <div className="flex justify-between gap-4 py-3"><dt className="text-base-content/50">{copy.requiredSystem}</dt><dd className="text-right">{game.requiredSystem}</dd></div>
-                <div className="flex justify-between gap-4 py-3"><dt className="text-base-content/50">{copy.language}</dt><dd>{game.language}</dd></div>
+                {game.language && <div className="flex justify-between gap-4 py-3"><dt className="text-base-content/50">{copy.language}</dt><dd>{game.language}</dd></div>}
               </dl>
             </aside>
-            <div className="mt-4 flex flex-col gap-3">
+            {platform !== 'pc' && <div className="mt-4 flex flex-col gap-3">
               {game.videoUrl ? <a className="btn btn-outline" href={game.videoUrl} target="_blank" rel="noopener noreferrer">{copy.videoButton}</a> : <button className="btn btn-outline" disabled type="button">{copy.videoPending}</button>}
-            </div>
+            </div>}
 
-          {platform === 'switch2' ? (
+          {platform === 'switch2' || platform === 'pc' ? (
             game.downloadQrImage && qrLayout ? (
               <details className="mt-4 rounded-xl bg-base-100 p-3 shadow-sm">
                 <summary className="cursor-pointer text-center font-semibold">免费下载</summary>
@@ -183,7 +185,7 @@ export function SwitchGameDetail({ game, lang, platform }: { game: SwitchLibrary
                 </div>
               </details>
             ) : game.sourceUrl && <a className="btn btn-outline mt-4 w-full" href={game.sourceUrl} target="_blank" rel="noopener noreferrer">免费下载</a>
-          ) : <section className="mt-4 rounded-xl bg-base-100 p-5 shadow-sm">
+          ) : platform === 'switch' && <section className="mt-4 rounded-xl bg-base-100 p-5 shadow-sm">
             <div className="flex flex-col gap-3">
               <div className="text-sm leading-6 text-base-content/75">
                 <p>解压密码：进群可见</p>
@@ -206,6 +208,44 @@ export function SwitchGameDetail({ game, lang, platform }: { game: SwitchLibrary
               </div> : null}
             </div>
           </section>}
+          {platform === 'pc' && game.id === 'grand-theft-auto-vi' && (
+            <section className="mt-3 space-y-3 rounded-xl bg-base-100 p-4 text-xs leading-relaxed text-base-content/80" lang="zh-CN">
+              <h2 className="text-sm font-bold">12 月 10 日更新（启动器整合版 v0.2.8）</h2>
+              <ol className="list-decimal space-y-2 pl-4">
+                <li>LarpCity 升至 v1.3.0：分段着色器缓存，后续升级无需全量重编。修复运行 30 分钟后崩溃和补帧时车身闪烁的问题，加载速度提升至 4 倍。</li>
+                <li>新增 ReVictory v0.10.0，自带界面，启动器会自动将 exe 放入游戏目录。</li>
+                <li>移除 Foxhound，上游项目已停用。</li>
+              </ol>
+              <a className="block" href="/pc-library/grand-theft-auto-vi/launcher.png" target="_blank" rel="noopener noreferrer">
+                <img className="w-full rounded-lg" width="749" height="448" loading="lazy" src="/pc-library/grand-theft-auto-vi/launcher.png" alt="启动器整合版 v0.2.8 的 ReVictory 界面，点击查看原图" />
+              </a>
+              <p>首次进入游戏时，着色器加载约需 5 分钟。</p>
+              <h2 className="border-b border-base-300 pb-2 text-sm font-bold">网盘目录说明</h2>
+              <h3 className="font-semibold">GAME → 游戏本体</h3>
+              <p>建议优先下载 GAME 中的游戏本体文件。解压后得到的「Grand Theft Auto VI」文件夹就是完整的游戏本体。</p>
+              <h3 className="font-semibold">PLAY → Windows 移植启动器</h3>
+              <p>PLAY 中收录了不同开发团队制作的 Windows 移植启动器。下载并解压后，在启动器中选择 GAME 解压得到的「Grand Theft Auto VI」目录，即可尝试启动游戏。</p>
+              <h2 className="border-b border-base-300 pb-2 text-sm font-bold">如何使用移植启动器运行游戏？</h2>
+              <h3 className="font-semibold">第一步：解压游戏本体和启动器</h3>
+              <p>分别解压 GAME 游戏本体和 PLAY 中选择的移植启动器。</p>
+              <p>解压完成后，双击对应的「移植启动器.exe」运行程序。</p>
+              <h3 className="font-semibold">第二步：指定游戏本体目录</h3>
+              <p>将解压得到的「Grand Theft Auto VI」文件夹拖入启动器，也可以点击程序中的「选择目录」手动指定路径。</p>
+              <div className="space-y-1 border-l-2 border-success pl-3">
+                <h4 className="font-semibold">目录识别注意</h4>
+                <p>选择的游戏目录中应该能够直接看到 <code className="break-all">game_scarlett_master.exe</code> 文件，不要选择错误的上级目录。</p>
+              </div>
+              <h3 className="font-semibold">第三步：启动游戏</h3>
+              <p>当启动器提示「游戏目录可用」后，点击「开始游戏」即可尝试运行。</p>
+              <p>首次启动如果出现语言选择界面，可以选择「中文（简体）」。</p>
+              <div className="space-y-2 border-t border-base-300 pt-3">
+                <h3 className="font-semibold">最后说明</h3>
+                <p>以上帧率及运行进度均来自各个开发项目公开的测试记录，不同硬件、驱动版本和运行环境可能产生不同结果。</p>
+                <p>目前 GTA VI Windows 移植仍处于早期尝试阶段，部分版本能够进入序幕甚至初步探索游戏世界，但低帧率、画面异常、程序退出等问题依然存在。</p>
+                <p>建议先下载 GAME 游戏本体，再根据自己的显卡型号选择 PLAY 中的启动器。后续项目更新时，只需要替换启动器即可继续测试。</p>
+              </div>
+            </section>
+          )}
             </div>
           </div>
 

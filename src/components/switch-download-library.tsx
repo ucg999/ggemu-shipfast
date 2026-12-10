@@ -10,13 +10,17 @@ import updates from '#/lib/library-updates.json'
 import { requestMemberLogin, useMemberSession } from '#/lib/member-client'
 import { collectionApiUrl } from '#/lib/library-collection-client'
 
+import { getPcGames } from '#/lib/pc-library'
+import { PcGameCard } from './pc-library'
+
 export function SwitchDownloadLibrary({ lang }: { lang: Locale }) {
   return <DownloadLibrary lang={lang} platform="switch" />
 }
 
-export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 'switch' | 'switch2' | 'psp' }) {
-  const platformName = platform === 'psp' ? 'PSP' : platform === 'switch2' ? 'Switch 2' : 'Switch'
-  const library = platform === 'psp' ? PSP_LIBRARY_GAMES : platform === 'switch2' ? SWITCH2_LIBRARY_GAMES : SWITCH_LIBRARY_GAMES
+export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 'switch' | 'switch2' | 'psp' | 'pc' }) {
+  const platformName = platform === 'pc' ? 'PC' : platform === 'psp' ? 'PSP' : platform === 'switch2' ? 'Switch 2' : 'Switch'
+  const pcGames = useMemo(() => getPcGames(lang), [lang])
+  const library = platform === 'pc' ? pcGames : platform === 'psp' ? PSP_LIBRARY_GAMES : platform === 'switch2' ? SWITCH2_LIBRARY_GAMES : SWITCH_LIBRARY_GAMES
   const copy = { ...getCopy(lang), title: getCopy(lang).title.replace('Switch', platformName) }
   const member = useMemberSession()
   const likeCounts = useGameLikeCounts()
@@ -61,7 +65,7 @@ export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 's
     const filtered = library.filter((game) => {
       const values = searchField
         ? [game[searchField]]
-        : [game.title, game.foreignTitle ?? '', game.genre, game.publisher, game.releaseDate, game.language, game.requiredSystem, game.description, game.shareVersion ?? '', game.downloadStatus ?? '', platformName]
+        : [...('aliases' in game && Array.isArray(game.aliases) ? game.aliases : []), game.title, game.foreignTitle ?? '', game.genre, game.publisher, game.releaseDate, game.language, game.requiredSystem, game.description, game.shareVersion ?? '', game.downloadStatus ?? '', platformName]
       return values.some((value) => value.toLocaleLowerCase().includes(query))
     })
     return filtered.sort((a, b) => {
@@ -144,7 +148,7 @@ export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 's
   return (
     <SiteLayout locale={lang} hideFooter brandAddon={
       <nav className="ml-1 flex items-center gap-1" aria-label={lang === 'en' ? 'Choose game library' : '游戏库切换'}>
-        {(['psp', 'switch', 'switch2'] as const).map((libraryPlatform) => (
+        {(['psp', 'switch', 'switch2', 'pc'] as const).map((libraryPlatform) => (
           <Link
             key={libraryPlatform}
             to="/$locale/platform/$platformId"
@@ -152,7 +156,7 @@ export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 's
             aria-current={platform === libraryPlatform ? 'page' : undefined}
             className="whitespace-nowrap px-2 py-1.5 text-xs font-medium text-white sm:text-sm"
           >
-            {libraryPlatform === 'psp' ? 'PSP' : libraryPlatform === 'switch2' ? 'Switch 2' : 'Switch'}
+            {libraryPlatform === 'pc' ? 'PC' : libraryPlatform === 'psp' ? 'PSP' : libraryPlatform === 'switch2' ? 'Switch 2' : 'Switch'}
           </Link>
         ))}
       </nav>
@@ -166,7 +170,7 @@ export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 's
                 <Link className="btn btn-sm whitespace-nowrap" to="/$locale/platform/$platformId" params={{ locale: lang, platformId: 'switch2' }}>Switch 2</Link>
               )}
               <span className="text-xs font-normal text-base-content/55">{copy.gameCount(library.length)}</span>
-              {platform !== 'switch2' && (lang === 'zh-CN' || lang === 'zh-TW' || lang === 'en') ? (
+              {platform !== 'pc' && platform !== 'switch2' && (lang === 'zh-CN' || lang === 'zh-TW' || lang === 'en') ? (
                 <a
                   className="ml-2 whitespace-nowrap text-sm font-medium text-error hover:underline"
                   href={platform === 'psp' ? 'https://www.kdocs.cn/l/coH3Z1VLgop3' : 'https://www.kdocs.cn/l/cs8H4NUI4lC4'}
@@ -250,6 +254,7 @@ export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 's
           {games.length === 0 ? <p className="py-12 text-center text-base-content/60">{copy.empty}</p> : null}
           <div className={`grid gap-3 sm:gap-4 ${platform === 'psp' ? 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-7' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'}`}>
             {visibleGames.map((game, index) => {
+              if (platform === 'pc') return <PcGameCard lang={lang} key={game.id} game={game} />
               const pspCover = platform === 'psp' && 'boxCover' in game && typeof game.boxCover === 'string'
                 ? game.boxCover
                 : undefined

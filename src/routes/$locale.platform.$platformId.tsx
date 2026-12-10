@@ -16,6 +16,7 @@ import { CLASSIC_OLD_GAME_QUERIES, CLASSIC_OLD_GAMES, ARCADE_MAHJONG_GAME_QUERIE
 import { PSP_LIBRARY_GAMES } from '#/lib/psp-library'
 import { SWITCH_LIBRARY_GAMES, SWITCH2_LIBRARY_GAMES } from '#/lib/switch-library'
 
+
 const PAGE_SIZE = 100
 const PLATFORM_MODES = {
   psp: {
@@ -53,6 +54,7 @@ const PLATFORM_MODES = {
     subtitleKey: 'flashSubtitle',
     titleKey: 'flashTitle',
   },
+  pc: { apiPlatform: 'pc-library', descriptionKey: 'gbaDescription', seoTitleKey: 'gbaSeoTitle', subtitleKey: 'gbaSubtitle', titleKey: 'gbaTitle' },
   classic: {
     apiPlatform: 'classic-curated',
     descriptionKey: 'flashDescription',
@@ -197,6 +199,7 @@ function PlatformModePage() {
   const lang = normalizeLocale(locale)
   const copy = getModeCopy(lang, modeId)
 
+  if (modeId === 'pc') return <DownloadLibrary lang={lang} platform="pc" />
   if (modeId === 'switch2') return <DownloadLibrary lang={lang} platform="switch2" />
   if (modeId === 'switch') return <SwitchDownloadLibrary lang={lang} />
   if (modeId === 'psp') return <PspDownloadLibrary lang={lang} />
@@ -227,6 +230,10 @@ function getPlatformMode(value: string) {
 }
 
 function getModeCopy(locale: Locale, modeId: PlatformModeId | undefined) {
+  if (modeId === 'pc') {
+    const title = locale === 'en' ? 'PC Game Library' : locale === 'zh-TW' ? 'PC遊戲庫' : locale === 'ja' ? 'PCゲームライブラリ' : 'PC游戏库'
+    return { title, seoTitle: title, description: title, subtitle: title }
+  }
   if (modeId === 'classic') {
     const title = locale === 'en' ? 'Classic Games' : locale === 'zh-TW' ? '一些經典的老遊戲' : '一些经典的老游戏'
     const description = locale === 'en' ? 'Revisit classic PC games.' : '重温大富翁、扑克总督、全民斗地主等经典老游戏。'
@@ -295,7 +302,7 @@ function getGbCartridgeLibraryCopy(locale: Locale) {
 
 async function loadModeGames(locale: Locale, platform: string) {
   if (platform === 'classic-curated') return loadCuratedGames(locale, CLASSIC_OLD_GAME_QUERIES, CLASSIC_OLD_GAMES)
-  if (platform === 'switch-library' || platform === 'psp-library' || platform === 'fc-cartridge-library' || platform === 'gb-cartridge-library' || platform === 'gba-cartridge-library') return []
+  if (platform === 'pc-library' || platform === 'switch-library' || platform === 'psp-library' || platform === 'fc-cartridge-library' || platform === 'gb-cartridge-library' || platform === 'gba-cartridge-library') return []
   if (platform === 'mahjong-curated') return loadMahjongGames(locale)
   if (platform === 'coin') {
     return (await searchCoinModeGames({ data: { locale } })).games

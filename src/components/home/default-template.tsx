@@ -294,7 +294,7 @@ export function DefaultHomeTemplate(
           ) : null}
         </a>
       </nav>
-      <nav aria-label="PSP, Switch and Switch 2" className="grid w-full grid-cols-3 bg-blue-600 text-white lg:hidden">
+      <nav aria-label="PSP, Switch, Switch 2, PC" className="grid w-full grid-cols-4 bg-blue-600 text-white lg:hidden">
         <Link
           className="flex h-9 items-center justify-center border-r border-white/25 text-sm font-medium transition hover:bg-blue-700"
           params={{ locale: lang, platformId: 'psp' }}
@@ -310,6 +310,7 @@ export function DefaultHomeTemplate(
           <span className={isCartridgeLibraryNew('switch') ? 'text-yellow-300' : undefined}>Switch</span>
         </Link>
         <Link className="flex h-9 items-center justify-center whitespace-nowrap text-sm font-medium transition hover:bg-blue-700" to="/$locale/platform/$platformId" params={{ locale: lang, platformId: 'switch2' }}>Switch 2</Link>
+        <Link className="flex h-9 items-center justify-center whitespace-nowrap text-sm font-medium transition hover:bg-blue-700" to="/$locale/platform/$platformId" params={{ locale: lang, platformId: 'pc' }}>{lang === 'en' ? 'PC Games' : lang === 'zh-TW' ? 'PC遊戲' : lang === 'ja' ? 'PCゲーム' : 'PC游戏'}</Link>
       </nav>
       <nav className="grid w-full grid-cols-2 divide-x divide-yellow-700/25 bg-yellow-400 text-yellow-950 lg:hidden">
         <a href={`/${lang}/platform/mahjong`} className="flex min-h-12 items-center justify-center gap-1 px-2 py-3 text-sm font-black hover:bg-yellow-300 active:bg-yellow-500"><span aria-hidden="true" className="inline-flex h-7 w-5 shrink-0 items-center justify-center rounded-sm border border-green-800/30 bg-amber-50 text-base font-black leading-none text-green-700 shadow-sm">發</span>{lang === 'en' ? 'Arcade Mahjong' : lang === 'zh-TW' ? '街機麻將' : '街机麻将'}</a>
