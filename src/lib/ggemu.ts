@@ -1,5 +1,3 @@
-import { notFound } from '@tanstack/react-router'
-import { isHiddenGame } from './hidden-game'
 import { ARCADE_MAHJONG_NEW_GAMES, ARCADE_MAHJONG_GAME_QUERIES, normalizeArcadeMahjongGameName } from './arcade-mahjong-games'
 import { createServerFn } from '@tanstack/react-start'
 
@@ -308,10 +306,15 @@ async function fetchJson<T>(path: string, params: URLSearchParams) {
 
 async function fetchGames(params: URLSearchParams, includeCoinMode = true) {
   const result = await fetchJson<GameSearchResponse>('/api/games/search', params)
-  const games = result.data.filter(game => !isHiddenGame(game) && (includeCoinMode || !isCoinModeGame(game)))
+  const games = includeCoinMode
+    ? result.data
+    : result.data.filter((game) => !isCoinModeGame(game))
+
   return {
     games,
-    pagination: { ...result.pagination, total: Math.max(0, result.pagination.total - (result.data.length - games.length)) },
+    pagination: includeCoinMode
+      ? result.pagination
+      : { ...result.pagination, total: Math.max(0, result.pagination.total - (result.data.length - games.length)) },
   } satisfies GameSearchResult
 }
 
@@ -694,7 +697,7 @@ export const searchLiveRooms = createServerFn({ method: 'GET' })
     const hasGCoin = (game: { name?: string; is_gcoin_game?: unknown }) =>
       Number(game.is_gcoin_game) === 1 || /\bgcoin\b/i.test((game.name ?? '').normalize('NFKC'))
     // Confirmed upstream-only live game. Match its identity across localized titles.
-    const candidates = rooms.filter(({ game }) => game && !isHiddenGame(game) && game._id !== '6b1437c165ffd66a835a16d3' && game.url_slug !== 'golden-pig-blessing-fruit-machine-html-2010')
+    const candidates = rooms.filter(({ game }) => game && game._id !== '6b1437c165ffd66a835a16d3' && game.url_slug !== 'golden-pig-blessing-fruit-machine-html-2010')
     let catalog: Promise<PublicGame[]> | undefined
     const matchCatalog = async (game: PublicGame) => localLiveGame(game, await (catalog ??= loadMahjongGames('zh-CN')))
     const localLinks = new Map<string,string>()
@@ -704,7 +707,7 @@ export const searchLiveRooms = createServerFn({ method: 'GET' })
       await Promise.all(ids.slice(offset, offset + 8).map(async id => {
         try {
           const { data: game } = await fetchJson<GameDetailResponse>('/api/game/detail', new URLSearchParams({ id }))
-          if (!game || isHiddenGame(game)) return
+          if (!game) return
           const roomGame = candidates.find(r => (r.game._id || r.game.url_slug) === id)!.game
           if (hasGCoin(game) || hasGCoin(roomGame)) {
             const local = await matchCatalog({...roomGame, ...game}) ?? await matchCatalog(roomGame)
@@ -804,7 +807,6 @@ export const getGameDetail = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const params = new URLSearchParams({ id: data.id })
     const result = await fetchJson<GameDetailResponse>('/api/game/detail', params)
-    if (result.data && isHiddenGame(result.data)) throw notFound()
 
     return result.data
   })
@@ -817,7 +819,6 @@ export const getGameDetailPageData = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const params = new URLSearchParams({ id: data.id })
     const result = await fetchJson<GameDetailResponse>('/api/game/detail', params)
-    if (result.data && isHiddenGame(result.data)) throw notFound()
     const game = localizeCoinModeGame(result.data, data.locale)
     return {
       canonicalUrl: getAbsoluteGameUrl(SITE_ORIGIN, data.locale, game, data.id),
