@@ -1,3 +1,4 @@
+import { isHiddenGame } from '#/lib/hidden-game'
 import { PRIORITY_GAME_SEO, PRIORITY_GAME_SEO_UPDATED_AT } from '#/lib/priority-game-seo'
 import { createFileRoute } from '@tanstack/react-router'
 
@@ -145,7 +146,7 @@ async function fetchSitemapGames() {
   const firstPage = await fetchGamesPage(1)
   const pageCount = Math.min(firstPage.pagination.pages, SITEMAP_MAX_PAGES)
   const remainingPages = await fetchPagesInBatches(pageCount, fetchGamesPage)
-  const games = [firstPage, ...remainingPages].flatMap((result) => result.data)
+  const games = [firstPage, ...remainingPages].flatMap((result) => result.data).filter(game => !isHiddenGame(game))
 
   return dedupeGames(games)
 }

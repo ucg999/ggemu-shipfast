@@ -453,12 +453,6 @@ function LocalizedPlayGamePage() {
           src={wellbeing.blocked ? 'about:blank' : embedSrc}
           title={game.name ?? 'Retro game'}
         />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute right-2 top-2 z-20 grid h-8 min-w-10 place-items-center rounded bg-zinc-900/45 px-1 text-xs font-medium text-white/65 shadow-sm"
-      >
-        设置
-      </span>
       {showLoadingTrialPrompt ? (
         <section
           aria-label={getLoadingTrialPromptLabels(lang).title}
