@@ -27,3 +27,6 @@ preview.*.log
 
 # VPS runtime data
 /data/
+
+# XYDN plaintext remains local; only authenticated encrypted ROM is published.
+/src/lib/private/xydn.base64

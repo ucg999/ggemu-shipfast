@@ -6,9 +6,9 @@ const error=(status:number,message:string)=>Response.json({error:message},{statu
 const hex=(bytes:ArrayBuffer)=>Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('')
 async function key(secret:string){return crypto.subtle.importKey('raw',encoder.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign','verify'])}
 function session(request:Request){return request.headers.get('cookie')?.split(';').map(x=>x.trim()).find(x=>x.startsWith(cookieName+'='))?.slice(cookieName.length+1)}
-export async function protectedRom(request:Request,env:RomEnvironment,load:()=>Uint8Array,now=Date.now(),game:'tswxp'|'dahuaxy'|'msaiche'|'jzcf'|'cjddzsp'|'tenkaibb'|'ougonhaib1'|'sdmg2641c'='tswxp'){
+export async function protectedRom(request:Request,env:RomEnvironment,load:()=>Uint8Array|Promise<Uint8Array>,now=Date.now(),game:'xydn'|'tswxp'|'dahuaxy'|'msaiche'|'jzcf'|'cjddzsp'|'tenkaibb'|'ougonhaib1'|'sdmg2641c'='tswxp'){
  const url=new URL(request.url)
- if(['/arcade-tswxp/tswxp.zip','/arcade-dahuaxy/dahuaxy.zip','/arcade-msaiche/msaiche.zip','/arcade-jzcf/jzcf.zip'].includes(url.pathname))return error(404,'资源不存在')
+ if(['/arcade-xydn/xydn.zip','/arcade-tswxp/tswxp.zip','/arcade-dahuaxy/dahuaxy.zip','/arcade-msaiche/msaiche.zip','/arcade-jzcf/jzcf.zip'].includes(url.pathname))return error(404,'资源不存在')
  if(!['POST','GET'].includes(request.method))return error(405,'请求方式无效')
  if(!env.ROM_ACCESS_SECRET||env.ROM_ACCESS_SECRET.length<32)return error(503,'受保护资源尚未配置')
  if(request.headers.get('sec-fetch-site')!=='same-origin'||request.headers.get('sec-fetch-mode')==='navigate'||!['','empty'].includes(request.headers.get('sec-fetch-dest')||''))return error(403,'请从游戏页面加载')
@@ -25,5 +25,6 @@ export async function protectedRom(request:Request,env:RomEnvironment,load:()=>U
  if(!sid||!Number.isSafeInteger(expires)||expires<=now||expires>now+120000||!/^[0-9a-f]{64}$/.test(signature))return error(403,'加载凭证已失效，请重新进入游戏')
  const bytes=Uint8Array.from(signature.match(/../g)!,x=>parseInt(x,16))
  if(!await crypto.subtle.verify('HMAC',signingKey,bytes,encoder.encode(`${game}:${expires}:${sid}`)))return error(403,'加载凭证无效')
- return new Response(load().slice().buffer as ArrayBuffer,{headers:{...headers,'Content-Type':'application/octet-stream','Cross-Origin-Resource-Policy':'same-origin'}})
+ try{return new Response((await load()).slice().buffer as ArrayBuffer,{headers:{...headers,'Content-Type':'application/octet-stream','Cross-Origin-Resource-Policy':'same-origin'}})}
+ catch{return error(503,'游戏资源暂时不可用，请稍后重试')}
 }

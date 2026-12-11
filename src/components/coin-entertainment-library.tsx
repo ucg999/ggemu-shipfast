@@ -7,6 +7,7 @@ import { hourlyData } from '#/lib/hourly-data-client'
 import { CoinTodayRankingRail, CoinTotalRankingDialog, useCoinTimeRankings } from './coin-playtime-rankings'
 import { cardBoards, hasCardBoard, type CardRankings } from '#/lib/coin-card-rankings'
 import { PlayerAvatar } from './player-avatar'
+import { PspLikeButton } from './psp-like-button'
 
 export function CoinEntertainmentLibrary({ locale }: { locale: Locale }) {
   const [counts, setCounts] = useState<Record<string, number>>({})
@@ -73,11 +74,14 @@ export function CoinEntertainmentLibrary({ locale }: { locale: Locale }) {
           return <article key={game.id} className="relative overflow-hidden rounded-xl border border-base-content/15 bg-base-200 shadow-md">
             <a onClick={() => recordCoinGameClick(game.id)} onAuxClick={event => { if (event.button === 1) recordCoinGameClick(game.id) }} href={getCoinEntertainmentHref(game.id, locale)} aria-label={game.name} className="group block">
               <img src={cover} alt={game.name} className="aspect-[3/4] w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]" loading="lazy" />
-              <div className="flex min-w-0 items-center gap-2 px-2.5 py-2.5 sm:px-3">
-                <h2 className="min-w-0 flex-1 truncate text-xs font-medium sm:text-sm" title={game.name}>{game.name}</h2>
-                <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-rose-600" title="每点击一次游戏卡片，爱心加1" aria-label={`${game.name}点击次数：${counts[game.id] ?? '读取中'}`}><span aria-hidden="true">♥</span>{counts[game.id]?.toLocaleString() ?? '—'}</span>
-              </div>
             </a>
+              <div className={'flex min-w-0 items-center gap-2 px-2.5 py-2.5 sm:px-3' + (game.id === 'coin-xydn' ? ' psp-library-info' : '')}>
+                <a href={getCoinEntertainmentHref(game.id, locale)} onClick={() => recordCoinGameClick(game.id)} onAuxClick={event => { if (event.button === 1) recordCoinGameClick(game.id) }} className="flex min-w-0 flex-1 items-center gap-2">
+                <h2 className="min-w-0 flex-1 truncate text-xs font-medium sm:text-sm" title={game.name}>{game.name}</h2>
+                {game.id !== 'coin-xydn' && <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-rose-600" title="每点击一次游戏卡片，爱心加1" aria-label={`${game.name}点击次数：${counts[game.id] ?? '读取中'}`}><span aria-hidden="true">♥</span>{counts[game.id]?.toLocaleString() ?? '—'}</span>}
+                </a>
+                {game.id === 'coin-xydn' && <PspLikeButton className="psp-library-like" gameId={game.id} locale={locale} />}
+              </div>
             {board && <section className="border-t border-base-content/10 bg-base-100" aria-label={game.name + board.title + '前三名'}>
               {rows?.length ? <ol>
                 {rows.map((row, index) => <li key={index} className={'flex items-center gap-1 px-2 py-1 text-[11px] sm:gap-2 sm:px-3 sm:text-sm' + (index === 0 ? ' bg-amber-400/10' : '')}>

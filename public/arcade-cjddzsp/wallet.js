@@ -62,6 +62,7 @@
     try{await fn();}catch(error){notice.textContent=error.name==='TimeoutError'?'账号连接超时，请重试，不会重复扣币':error.message||'操作未完成，请重试';}finally{busy=false;render();}
   }
   async function deposit(finishing=false){
+    if(!finishing&&!record.round?.pending&&!native.read()?.bet&&window.UcgCoinTrial&&!window.UcgCoinTrial.check('cjddzsp'))return;
     if(record.round?.source==='member'&&!record.round.closed)throw Error('请先退币结清旧会员币牌局，再使用浏览币');
     if(window.cjddzspSessionClosing&&!finishing)return;
     if(!record.round?.pending&&!native.read()?.canDeposit)throw Error('请先完成本局并收分再投币');

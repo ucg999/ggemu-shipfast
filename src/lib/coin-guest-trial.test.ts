@@ -68,6 +68,8 @@ test('wlcc counts only a start confirmed by native debit; failed starts and coin
   t.key('Digit1');t.advance();t.api.wlccCredit(100)
   assert.equal(t.api.count('wlcc'),0)
   for(let i=0;i<5;i++){assert.equal(t.key('Digit1'),true);t.api.wlccCredit(99-i)}
+  assert.equal(t.key('KeyC'),true)
+  assert.equal(t.key('KeyM'),true)
   assert.equal(t.key('Digit1'),false)
   assert.equal(t.key('Digit4'),true)
 })
@@ -78,4 +80,36 @@ test('an unpaid native information screen is never a played round',()=>{
   t.window.chessc2Native={read:()=>state}
   t.key('Digit1');state={credit:100,bet:1};t.tick()
   assert.equal(t.api.count('chessc2'),0)
+})
+
+for(const [path,key,nativeName,idle,active] of [
+ ['arcade-xydn','xydn','cjddzsp',{credit:100,bet:10,stage:4},{credit:100,bet:10,stage:5}],
+ ['arcade-cjddzsp','cjddzsp','cjddzsp',{credit:100,bet:0,stage:4},{credit:90,bet:10,stage:5}],
+ ['arcade-tenkaibb','tenkai','tenkai',{credit:100,bet:1,phase:1,mode:2},{credit:99,bet:1,phase:2,mode:8}],
+ ['arcade-mjelctrb','mjelct','mjelct',{credit:100,bet:1,phase:1,mode:2},{credit:99,bet:1,phase:2,mode:8}],
+ ['arcade-sdmg2641c','sdmg2p','sdmg641',{credit:100,bet:0,phase:1},{credit:99,bet:0,phase:2}],
+] as const)test(`${path}: fifth hand finishes, sixth keyboard and touch wager are blocked`,()=>{
+ const t=setup('/'+path+'/index.html');let state:any=idle;
+ t.window[nativeName+'Native']={read:()=>state};t.window.cjddzspWallet={rankState:()=>({active:true})};
+ for(let i=0;i<5;i++){
+  state=idle;t.tick();assert.equal(t.key('Digit1'),true);assert.equal(t.api.count(key),i);
+  state=active;t.tick();t.tick();assert.equal(t.api.count(key),i+1);
+  assert.equal(t.api.allowInput('Digit1'),true);
+ }
+ state=idle;t.tick();assert.equal(t.key('Digit1'),false);assert.equal(t.api.allowInput('KeyZ'),false);assert.equal(t.api.allowInput('AltLeft'),false);
+ assert.equal(t.key('ControlRight'),true);
+ t.access.member={id:'member'};assert.equal(t.api.allowInput('Digit1'),true);
+})
+
+test('pending wager before Start is counted on debit; deposit and repeated input are not rounds',()=>{
+ const t=setup('/arcade-xypmd/index.html');let state={credit:100,bet:0};t.window.xypmdNative={read:()=>state};
+ t.tick();t.key('ArrowDown');state={credit:100,bet:10};t.tick();assert.equal(t.api.count('xypmd'),0);
+ t.key('Digit1');state={credit:90,bet:10};t.tick();t.tick();assert.equal(t.api.count('xypmd'),1);
+ t.key('Digit1');t.tick();assert.equal(t.api.count('xypmd'),1);
+})
+
+test('a restored fifth hand may finish without granting a sixth hand',()=>{
+ const t=setup('/arcade-tenkaibb/index.html');for(let i=0;i<5;i++)t.api.consume('tenkai');
+ let state={credit:99,bet:1,phase:2,mode:8};t.window.tenkaiNative={read:()=>state};t.tick();
+ assert.equal(t.api.allowInput('Digit1'),true);state={credit:99,bet:1,phase:1,mode:2};t.tick();assert.equal(t.api.allowInput('Digit1'),false);
 })

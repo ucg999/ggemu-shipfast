@@ -13,6 +13,13 @@ export function nativeGameLoadingPlugin() {
         if (!['GET', 'HEAD'].includes(req.method)) return next()
         let pathname
         try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname) } catch { return next() }
+        // Private server imports must never be downloadable through Vite's source/FS URLs.
+        const normalized = pathname.replaceAll('\\', '/')
+        if (/(?:^|\/)src\/lib\/private\/xydn(?:\.encrypted)?\.base64(?:$|\/)/i.test(normalized) || /^\/arcade-xydn\/.*\.(zip|base64)$/i.test(normalized)) {
+          res.statusCode = 404
+          res.setHeader('Cache-Control', 'no-store')
+          return res.end('Not found')
+        }
         if(['/arcade-tswxp/tswxp.zip','/arcade-dahuaxy/dahuaxy.zip'].includes(pathname)){res.statusCode=404;return res.end('Not found')}
         if (!/^\/(65|114|104)\/.+\.(js|json|css|png|jpg|jpeg|webp|mp3|ogg|woff2?|bin)$/.test(pathname)) return next()
         const file = path.resolve(root, '.' + pathname)

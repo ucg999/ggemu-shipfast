@@ -23,7 +23,7 @@
       script.onload=resolve;script.onerror=()=>reject(Error('试玩规则加载失败，请刷新重试'));document.head.append(script);
     });
     await new Promise((resolve,reject)=>{
-      const script=document.createElement('script');script.src='/shared/coin-guest-native.js?v=tenkaibb-1';
+      const script=document.createElement('script');script.src='/shared/coin-guest-native.js?v=guest5-audit2';
       script.onload=resolve;script.onerror=()=>reject(Error('试玩规则加载失败，请刷新重试'));document.head.append(script);
     });
     for(const original of document.querySelectorAll('script[data-member-src]')){
@@ -50,7 +50,7 @@
     catch{ /* Guest loading does not depend on the account service. */ }
     finally{checking=false;}
   }
-  for (const href of ['/shared/coin-guest-trial.js?v=guest5-1', '/shared/coin-guest-native.js?v=tenkaibb-1']) {
+  for (const href of ['/shared/coin-guest-trial.js?v=guest5-1', '/shared/coin-guest-native.js?v=guest5-audit2']) {
     const hint = document.createElement('link');
     hint.rel = 'preload';
     hint.as = 'script';

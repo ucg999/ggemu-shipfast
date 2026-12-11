@@ -1,4 +1,5 @@
 export const netBoards = {
+  'coin-xydn': { title: '排行榜', unit: '币' },
   'coin-ougonhai': { title: '单次最高退币', unit: '币' },
   'coin-wlcc': { title: '排行榜', unit: '币' },
   'coin-klxyj104cn': { title: '排行榜', unit: '币' },

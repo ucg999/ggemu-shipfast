@@ -2,6 +2,7 @@ import type { Locale } from './ggemu'
 
 // Prepend new releases; this order powers the latest-games view.
 export const COIN_ENTERTAINMENT_GAMES = [
+  { id: 'coin-xydn', name: '西游斗牛', poster: 'xydn-20261211', path: '/arcade-xydn/index.html' },
   { id: 'coin-tenkaibb', name: '天开眼', poster: 'tenkaibb-challenge5000-20261208', path: '/arcade-tenkaibb/index.html' },
   { id: 'coin-mjelctrb', name: '电子基盘', poster: 'mjelctrb-challenge-20261207', path: '/arcade-mjelctrb/index.html' },
   { id: 'coin-cjddzsp', name: '超级斗地主特别版', poster: 'cjddzsp', path: '/arcade-cjddzsp/index.html' },

@@ -1,8 +1,8 @@
 const wantedClockUrl='./wanted-game-playtime.js?v=requests1';
-const memberClockUrl='./member-static-playtime.js?v=live-1';
+const memberClockUrl='./member-static-playtime.js?v=xydn1';
 const { startWantedGameplayClock }=await import(/* @vite-ignore */ wantedClockUrl);
 const { startMemberGameplayClock }=await import(/* @vite-ignore */ memberClockUrl);
-const { getCoinPlaytimeGameId }=await import('./coin-game-playtime.js?v=ten-minutes');
+const { getCoinPlaytimeGameId }=await import('./coin-game-playtime.js?v=xydn1');
 
 const pathname = location.pathname;
 const arcade = () => window.__arcadeGame;
@@ -19,7 +19,7 @@ function start() {
   if (pathname.startsWith('/arcade-mjelctrb/')) { track(()=>running()&&!!window.mjelctWallet?.state().invested&&[8,16].includes(window.mjelctNative?.read()?.mode)); return; }
   if (pathname.startsWith('/arcade-mjelct3b/')) { track(()=>running()&&!!window.mjelctWallet?.state().invested&&window.mjelctNative?.read()?.phase===2); return; }
   if (pathname.startsWith('/arcade-sdmg2641c/')) { track(()=>false); return; }
-  if (pathname.startsWith('/arcade-cjddzsp/')) {
+  if (pathname.startsWith('/arcade-cjddzsp/') || pathname.startsWith('/arcade-xydn/')) {
     track(() => running() && Boolean(window.cjddzspWallet?.rankState?.().active) && window.cjddzspNative?.read?.()?.bet > 0);
   } else if (pathname.startsWith('/arcade-jzcf/')) {
     track(() => {
