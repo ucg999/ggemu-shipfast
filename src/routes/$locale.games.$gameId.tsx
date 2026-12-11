@@ -623,7 +623,16 @@ function GameInstallButton({
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null)
   const [isGuideOpen, setIsGuideOpen] = useState(false)
-  const [downloadOpen, setDownloadOpen] = useState(false)
+  const [downloadUrl, setDownloadUrl] = useState('')
+  async function authorizeDownload() {
+    try {
+      const response = await fetch('/api/member?action=ggemu-download&' + new URLSearchParams({ locale, game: gameSlug }), { cache: 'no-store', credentials: 'same-origin' })
+      if (response.status === 401) { requestMemberLogin(); setMessage(locale === 'en' ? 'Sign in to download games.' : '下载游戏需要登录会员账号。'); return }
+      if (!response.ok) throw new Error('Download unavailable')
+      const { url } = await response.json()
+      return url as string
+    } catch { setMessage(locale === 'en' ? 'Unable to verify membership. Please retry.' : '暂时无法验证会员身份，请重试。') }
+  }
   const [message, setMessage] = useState('')
 
   useEffect(() => {
@@ -679,7 +688,7 @@ function GameInstallButton({
     <>
       <button
         className="btn btn-outline gap-2 w-fit"
-        onClick={() => setDownloadOpen(true)}
+        onClick={async () => { const url = await authorizeDownload(); if (url) { setMessage(''); setDownloadUrl(url) } }}
         type="button"
       >
         <i className="ri-download-cloud-2-line text-xl" />
@@ -695,7 +704,7 @@ function GameInstallButton({
       {isGuideOpen ? (
         <InstallGuideModal labels={labels} onClose={() => setIsGuideOpen(false)} />
       ) : null}
-      {downloadOpen ? <GameDownloadGate locale={locale} gameSlug={gameSlug} onClose={() => setDownloadOpen(false)} onContinue={() => { setDownloadOpen(false); void handleInstall() }} /> : null}
+      {downloadUrl ? <GameDownloadGate authorizedUrl={downloadUrl} locale={locale} gameSlug={gameSlug} onClose={() => setDownloadUrl('')} onContinue={async () => { setDownloadUrl(''); if (await authorizeDownload()) void handleInstall() }} /> : null}
     </>
   )
 }

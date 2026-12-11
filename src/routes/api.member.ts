@@ -1,3 +1,4 @@
+import { authorizeGgemuDownload } from '#/lib/ggemu-download.server'
 import { withdrawMemberCoins } from '#/lib/member-browser-withdrawal.server'
 import { authorizeInvitationReservation, boundMembers, lockEmailBindings, verifyEmailLogin, ensureRegistrationEmailSchema, hashEmailVerificationCode, handleRecoveryEmail, normalizeRecoveryEmail } from '#/lib/member-recovery-email.server'
 import { BROWSER_COIN_TRANSFER_INTERVAL_MS, MAX_BROWSER_COIN_TRANSFER, MAX_MEMBER_COIN_BALANCE } from '../lib/member-coin-limits.ts'
@@ -64,6 +65,7 @@ export const Route = createFileRoute('/api/member')({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        if (new URL(request.url).searchParams.get('action') === 'ggemu-download') return authorizeGgemuDownload(request)
         const headers = new Headers({ 'Cache-Control': 'private, no-store' })
         const member = await readMemberFromRequest(request, headers)
         let details: Awaited<ReturnType<typeof getMemberAccountStatus>> | undefined
