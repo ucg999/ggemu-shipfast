@@ -1,3 +1,4 @@
+import { recordGameCardEntry } from './game-card-entry'
 import { PspLikeButton } from './psp-like-button'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -99,12 +100,12 @@ export function GbCartridgeLibrary({ lang }: { lang: Locale }) {
         </header>
         <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-4 lg:grid-cols-8">
           {visibleCartridges.map((cartridge, index) => <article className="psp-library-card group relative" key={cartridge.id}>
-            <button aria-label={play + ' ' + cartridge.title} className="block w-full" type="button" onClick={() => playCartridge(cartridge.id)}>
+            <button aria-label={play + ' ' + cartridge.title} className="block w-full" type="button" onClick={() => { recordGameCardEntry(`gb-${cartridge.id}`, 'psp'); playCartridge(cartridge.id) }}>
               <div className="gb-cartridge-cover psp-library-cover aspect-[5/6] w-full overflow-visible rounded-lg bg-transparent">
                 <img alt={`${cartridge.title} GB卡带`} className="h-full w-full object-contain transition duration-300 group-hover:scale-[1.025]" decoding="async" fetchPriority={index < 3 ? 'high' : 'auto'} loading={index < 3 ? 'eager' : 'lazy'} src={cartridge.cover} />
               </div>
             </button>
-            <div className="game-card-info psp-library-info bg-base-100 p-1.5 sm:p-2"><h2 className="truncate text-center text-sm font-semibold text-base-content sm:text-base" title={cartridge.title}><button className="max-w-full truncate" onClick={() => setPreviewing(cartridge.id)}>{cartridge.title}</button></h2><div className="mt-1 flex min-w-0 items-center gap-1.5 text-[10px] text-base-content/60 sm:text-xs"><span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-center">{cartridge.number} · {cartridge.releaseDate} · {cartridge.publisher}</span></div><PspLikeButton className="psp-library-like" gameId={`gb-${cartridge.id}`} locale={lang} /></div>
+            <div className="game-card-info psp-library-info bg-base-100 p-1.5 sm:p-2"><h2 className="truncate text-center text-sm font-semibold text-base-content sm:text-base" title={cartridge.title}><button className="max-w-full truncate" onClick={() => { recordGameCardEntry(`gb-${cartridge.id}`, 'psp'); setPreviewing(cartridge.id) }}>{cartridge.title}</button></h2><div className="mt-1 flex min-w-0 items-center gap-1.5 text-[10px] text-base-content/60 sm:text-xs"><span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-center">{cartridge.number} · {cartridge.releaseDate} · {cartridge.publisher}</span></div><PspLikeButton className="psp-library-like" gameId={`gb-${cartridge.id}`} locale={lang} /></div>
             <div className="pointer-events-none absolute inset-x-1 bottom-1 z-30 hidden rounded-lg bg-black/90 px-3 py-2 text-left text-xs leading-relaxed text-white shadow-xl group-hover:block"><strong className="block text-sm font-semibold">{cartridge.title}</strong><span className="block">{cartridge.number} · {cartridge.genre}</span><span className="block">{cartridge.releaseDate} · {cartridge.publisher}</span></div>
           </article>)}
         </div>

@@ -4,14 +4,15 @@ import fs from 'node:fs'
 import vm from 'node:vm'
 
 const source = fs.readFileSync('public/shared/hourly-data.js', 'utf8')
-function setup(storage = new Map<string, string>(), session = new Map<string, string>(), reply?: (request: Request) => object) {
+function setup(storage = new Map<string, string>(), session = new Map<string, string>(), reply?: (request: Request) => object, href = "https://test.local/", navigation = "navigate") {
   let clock = 10000000, requests: Request[] = [], fail = false
   const listeners = new Map<string, Function[]>()
   const store = { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) }
   const window: any = { fetch: async (input: Request | string, init?: RequestInit) => { requests.push(new Request(typeof input === 'string' ? new URL(input, 'https://test.local') : input, init)); return Response.json(reply?.(requests.at(-1)!) ?? { visits: 10, serverNow: clock }, { status: fail ? 503 : 200 }) }, addEventListener: (key: string, fn: Function) => listeners.set(key, [...(listeners.get(key) ?? []), fn]), dispatchEvent: (event: Event) => { for (const fn of listeners.get(event.type) ?? []) fn(event) } }
+  window.top = window; window.performance = { getEntriesByType: () => [{ type: navigation }] };
   class BrowserRequest extends Request { constructor(input: any, init?: RequestInit) { super(typeof input === 'string' ? new URL(input, 'https://test.local') : input, init) } }
   class Clock extends Date { static now() { return clock } }
-  vm.runInNewContext(source, { window, document: { addEventListener() {} }, navigator: { locks: { request: (_: string, fn: Function) => Promise.resolve().then(() => fn()) } }, localStorage: store, sessionStorage: { getItem: (key: string) => session.get(key) ?? null, setItem: (key: string, value: string) => session.set(key, value) }, location: { origin: 'https://test.local' }, Request: BrowserRequest, Response, Headers, URL, Date: Clock, crypto, Event, CustomEvent, setTimeout: () => 1, clearTimeout() {} })
+  vm.runInNewContext(source, { window, document: { addEventListener() {} }, navigator: { locks: { request: (_: string, fn: Function) => Promise.resolve().then(() => fn()) } }, localStorage: store, sessionStorage: { getItem: (key: string) => session.get(key) ?? null, setItem: (key: string, value: string) => session.set(key, value) }, location: { origin: 'https://test.local', href }, Request: BrowserRequest, Response, Headers, URL, Date: Clock, crypto, Event, CustomEvent, setTimeout: () => 1, clearTimeout() {} })
   return { window, requests, storage, advance: (ms: number) => { clock += ms }, fail: (next: boolean) => { fail = next } }
 }
 test('client reads reuse one hour, manual refresh bypasses and failure does not replace a valid snapshot', async () => {
@@ -117,4 +118,19 @@ test('live owner statistics bypass browser snapshots', async () => {
   for (const expected of [1, 2]) {
     assert.equal((await (await page.window.fetch('/api/owner-site-stats')).json()).today, expected)
   }
+})
+test('each real game reload enqueues exactly once, ordinary loads and library refreshes do not', () => {
+  for (const [path, kind, id] of [
+    ['/en/platform/pc/pc-demo','psp','pc-demo'], ['/zh-CN/platform/switch2/switch2-1','psp','switch2-1'],
+    ['/fc?cartridge=demo','psp','fc-demo'], ['/gb?cartridge=demo','psp','gb-demo'], ['/gba?cartridge=demo','arcade','demo'],
+    ['/arcade-xydn/index.html','psp','coin-xydn'], ['/arcade-online/dino/','arcade','dino'], ['/zh-CN/poker-king','arcade','coin-poker-king']
+  ]) {
+    const storage = new Map<string,string>(), href = 'https://test.local'+path
+    for (const [navigation,expected] of [['navigate',0],['reload',1],['reload',2],['back_forward',2]] as const) {
+      const t=setup(storage,new Map(),undefined,href,navigation)
+      assert.equal(t.window.UcgHourlyData.pending(kind,id),expected,path)
+    }
+  }
+  const t=setup(new Map(),new Map(),undefined,'https://test.local/zh-CN/platform/psp','reload')
+  assert.equal(t.storage.has('ucg-hourly-hearts-v1'),false)
 })

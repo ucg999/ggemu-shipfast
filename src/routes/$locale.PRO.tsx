@@ -1,5 +1,6 @@
 import {useAccountCheckin} from '#/lib/use-account-checkin'
-import { CoinGameVisitHeart, recordCoinGameClick } from '#/components/coin-game-visits'
+import { recordGameCardEntry } from '#/components/game-card-entry'
+import { RaidenVisitCount } from '#/components/raiden-visit-count'
 import { getCoinEntertainmentHref } from '#/lib/coin-entertainment-games'
 import { getLibraryImage } from '#/lib/library-image'
 import { Link, createFileRoute } from '@tanstack/react-router'
@@ -714,6 +715,8 @@ function ThemeMode() {
           <div className={`kt-game-list${switchPlatform || pspPlatform ? ' kt-download-list' : ''}${pspPlatform ? ' kt-psp-download-list' : ''}`} aria-label={english ? 'Game list' : '游戏列表'} aria-busy={loading}>
             {loading ? <p role="status">{english ? 'Loading games…' : '正在加载游戏…'}</p> : error ? <p role="alert">{english ? 'Could not load games.' : '游戏加载失败。'} <button onClick={() => setRetry(v => v + 1)}>{english ? 'Retry' : '重试'}</button></p> : !result?.games.length ? <p>{english ? 'No games found' : '没有找到游戏'}</p> : result.games.map((game, index) => {
               const id = game.url_slug || game._id
+              const arcadeHeart = platform.name === 'arcade-companions' || Boolean(getCoinEntertainmentHref(id, lang))
+              const heartKind = arcadeHeart && id !== 'coin-xydn' ? 'arcade' : (arcadeHeart || pspPlatform || switchPlatform) ? 'psp' : null
               const favorite = favoriteGames.some(item => (item.url_slug || item._id) === id)
               return <div key={id} data-active-game={index === gameIndex} className={`kt-game-row ${index === gameIndex ? 'is-selected' : ''}`}>
                 <a
@@ -721,19 +724,20 @@ function ThemeMode() {
                   data-start-game
                   href={(platform.name === 'arcade-companions' ? arcadeLibrary.find(game => game.id === id)?.href : undefined) ?? getCoinEntertainmentHref(id, lang) ?? (switchPlatform ? `/${lang}/platform/switch/${id}#PRO` : pspPlatform ? `/${lang}/platform/psp/${id}#PRO` : `/${lang}/games/${id}#PRO`)}
                   onFocus={() => setGameIndex(index)}
-                  onAuxClick={event => { if (event.button !== 1) return; if (platform.name === 'arcade-companions') recordCoinGameClick(id); if (fromHome) void addPspGameLike('home-console-mode').catch(() => {}) }}
+                  onAuxClick={event => { if (event.button !== 1) return; if (heartKind) recordGameCardEntry(id, heartKind); if (fromHome) void addPspGameLike('home-console-mode').catch(() => {}) }}
                   onClick={() => {
-                    if (platform.name === 'arcade-companions') recordCoinGameClick(id)
+                    if (heartKind) recordGameCardEntry(id, heartKind)
                     if (fromHome) void addPspGameLike('home-console-mode').catch(() => {})
                     rememberGameDetailReturnPath(lang, fromHome ? `/${lang}#home-console` : `/${lang}/PRO?platform=${encodeURIComponent(getThemePlatformReturnKey(platform))}`)
                   }}
                 >
                   <span className="kt-game-number">{String((page - 1) * 24 + index + 1).padStart(3, '0')}</span>
                   <ThemeGameCardPreview game={game} eager={index < 6} />
-                  <strong className={platform.name === 'arcade-companions' ? 'kt-arcade-title-line' : pspPlatform ? 'kt-psp-title-line' : undefined}><span>{game.name}</span>{platform.name === 'arcade-companions' ? <CoinGameVisitHeart game={id} title={game.name} inline /> : null}</strong>
+                  <strong className={platform.name === 'arcade-companions' ? 'kt-arcade-title-line' : pspPlatform ? 'kt-psp-title-line' : undefined}><span>{game.name}</span></strong>
                   {(switchPlatform || pspPlatform) ? <small className="kt-game-meta">{formatThemeLibraryCardMeta(game)}</small> : null}
                 </a>
-                {(pspPlatform || switchPlatform) ? <PspLikeButton className={`kt-download-like ${pspPlatform ? 'kt-psp-like' : ''}`} gameId={id} locale={lang} /> : null}
+                {heartKind === 'arcade' && <RaidenVisitCount game={id} title={game.name} />}
+                {heartKind === 'psp' ? <PspLikeButton className={`kt-download-like ${pspPlatform ? 'kt-psp-like' : ''}`} gameId={id} locale={lang} /> : null}
                 {allGames && <button className={`kt-favorite ${favorite ? 'is-favorite' : ''}`} aria-label={english ? (favorite ? 'Remove from favorites' : 'Add to favorites') : (favorite ? '取消收藏' : '收藏游戏')} aria-pressed={favorite} onClick={() => toggleFavorite(game)}>{favorite ? '♥' : '♡'}</button>}
               </div>
             })}

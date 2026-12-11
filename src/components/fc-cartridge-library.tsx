@@ -1,3 +1,4 @@
+import { recordGameCardEntry } from './game-card-entry'
 import { PspLikeButton } from './psp-like-button'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -514,7 +515,7 @@ export function FcCartridgeLibrary({ lang }: { lang: Locale }) {
           <div className="grid grid-cols-3 gap-2.5 sm:gap-4 lg:grid-cols-7">
             {cartridges.map((cartridge, index) => (
               <article className="psp-library-card group relative" key={cartridge.id}>
-                <button aria-label={play + ' ' + cartridge.title} className="block w-full" onClick={() => playCartridge(cartridge.id)} type="button">
+                <button aria-label={play + ' ' + cartridge.title} className="block w-full" onClick={() => { recordGameCardEntry(`fc-${cartridge.id}`, 'psp'); playCartridge(cartridge.id) }} type="button">
                   <div className="fc-cartridge-cover psp-library-cover aspect-[3/2] w-full overflow-hidden rounded-lg bg-transparent">
                     <img
                       alt={`${cartridge.title} FC卡带`}
@@ -527,7 +528,7 @@ export function FcCartridgeLibrary({ lang }: { lang: Locale }) {
                   </div>
                 </button>
                 <div className="game-card-info psp-library-info bg-base-100 p-1.5 sm:p-2">
-                  <h2 className="truncate text-center text-sm font-semibold text-base-content sm:text-base" title={cartridge.title}><button className="max-w-full truncate" onClick={() => setPreviewing(cartridge.id)}>{cartridge.title}</button></h2>
+                  <h2 className="truncate text-center text-sm font-semibold text-base-content sm:text-base" title={cartridge.title}><button className="max-w-full truncate" onClick={() => { recordGameCardEntry(`fc-${cartridge.id}`, 'psp'); setPreviewing(cartridge.id) }}>{cartridge.title}</button></h2>
                   <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[10px] text-base-content/60 sm:text-xs">
                     <div className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-center">
                       <span>{cartridge.number}</span>{cartridge.edition !== '原版' ? <> · <span className={`font-semibold ${cartridge.edition === '国产' ? 'text-green-600' : 'text-error'}`}>{cartridge.edition === '国产' ? copy.domestic : copy.modified}</span></> : null}{' · '}<time>{cartridge.releaseDate}</time>{' · '}<span>{cartridge.publisher}</span>

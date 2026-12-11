@@ -1,7 +1,6 @@
 import { Link, createFileRoute, notFound, useRouterState } from '@tanstack/react-router'
 import { SiteLayout } from '#/components/site-layout'
 import { PspDiscCollectionButton } from '#/components/psp-disc-collection-button'
-import { useAutomaticGameLike } from '#/components/psp-like-button'
 import { SwitchLibraryImage } from '#/components/switch-library-image'
 import { normalizeLocale } from '#/lib/i18n'
 import { PSP_LIBRARY_GAMES } from '#/lib/psp-library'
@@ -65,7 +64,6 @@ function PspGameDetailPage() {
   const game = Route.useLoaderData()
   const lang = normalizeLocale(Route.useParams().locale)
   const copy = getCopy(lang)
-  useAutomaticGameLike(game.id)
   const isProStandalone = useRouterState({ select: state => state.location.hash === 'PRO' || state.location.hash === '#PRO' })
   return <SiteLayout locale={lang} hideFooter>
       <main className="min-h-screen bg-base-200 px-3 py-5 sm:px-6 lg:px-8">

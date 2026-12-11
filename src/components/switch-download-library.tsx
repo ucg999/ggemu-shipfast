@@ -1,3 +1,4 @@
+import { gameCardLinkEvents } from './game-card-entry'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from '@tanstack/react-router'
 import { SiteLayout } from '#/components/site-layout'
@@ -260,7 +261,8 @@ export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 's
                 : undefined
               return (
               <article id={platform !== 'psp' ? 'switch-card-' + game.id : undefined} className={`group relative ${platform === 'psp' ? 'psp-library-card' : 'overflow-hidden rounded-xl bg-base-100'}`} key={game.id}>
-              <Link onClick={() => {
+              <Link {...gameCardLinkEvents(game.id, 'psp')} onClick={() => {
+                gameCardLinkEvents(game.id, 'psp').onClick()
                 if (platform === 'psp') return
                 try {
                   sessionStorage.setItem(storageKey, JSON.stringify({ gameId: game.id, page, sortField, reverse, randomIds, searchQuery, searchField }))

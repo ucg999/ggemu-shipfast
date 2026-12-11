@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import type { Locale } from '#/lib/ggemu'
 import { fetchWithTimeoutRetry } from '#/lib/fetch-with-timeout-retry'
@@ -66,15 +66,6 @@ export async function addPspGameLike(gameId: string) {
   serverLikes[gameId] = data.likeCount
   publish({ ...(cachedLikes ?? {}), [gameId]: data.likeCount })
   return data
-}
-
-export function useAutomaticGameLike(gameId: string) {
-  const recordedGameId = useRef('')
-  useEffect(() => {
-    if (recordedGameId.current === gameId) return
-    recordedGameId.current = gameId
-    void addPspGameLike(gameId).catch(() => {})
-  }, [gameId])
 }
 
 export function PspLikeButton({ gameId, locale, className = '', labelSubject, icon = 'heart' }: { gameId: string; locale: Locale; className?: string; labelSubject?: string; icon?: 'heart' | 'thumb' }) {

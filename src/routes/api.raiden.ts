@@ -26,6 +26,7 @@ import { saveRaidenScore } from '#/lib/raiden-rankings'
 import { assertSameOrigin, getMemberFromRequest, memberDb, sha256 } from '#/lib/member-auth.server'
 import type { DatabaseLike } from '#/lib/postgres-d1.server'
 import { raidenWeek, reserveRaidenCoins, activateRaidenCoin, purchaseRaidenCoin, saveRaidenWeekly, settleRaidenWeeks, claimRaidenWeekly } from '#/lib/raiden-weekly'
+import { mdMinitoolGames } from '#/lib/md-minitool-games'
 import gbaCatalog from '../../public/gba-web-player/catalog.json'
 
 const arcadeVisitGames = new Set<string>(arcadeLibrary.map(game => game.id))
@@ -37,7 +38,7 @@ type RankingCache = { at:number; week:string; scores:unknown[]; times:unknown[];
 const caches = new Map<string,RankingCache>()
 function gameScope(request:Request, allowGba = false){
  const game = new URL(request.url).searchParams.get('game') || 'raiden'
- if(!games.has(game) && !(allowGba && (coinVisitGames.has(game) || arcadeVisitGames.has(game) || gbaCatalog.some(entry => entry.id === game))))throw Response.json({error:'游戏不存在'},{status:404})
+ if(!games.has(game) && !(allowGba && (coinVisitGames.has(game) || arcadeVisitGames.has(game) || mdMinitoolGames.some(entry => entry.id === game) || gbaCatalog.some(entry => entry.id === game))))throw Response.json({error:'游戏不存在'},{status:404})
  return {game, prefix:game==='raiden'?'':`arcade:${game}:`, periodPrefix:game==='raiden'?'':game+':'}
 }
 async function rankingDb():Promise<DatabaseLike>{
@@ -206,7 +207,7 @@ export const Route = createFileRoute('/api/raiden')({ server: { handlers: {
       assertSameOrigin(request)
       const body = await request.json() as { action?:string;challenge?:boolean;rankVersion?:number;winsCents?:number;lossesCents?:number;replaceTickets?:string[];tickets?:string[];ticket?:string;count?:number;requestId?:string;funding?:'browser'|'member';expectedMember?:string|null;period?:string;guest?: string; device?: string; elapsedMs?: number; score?: number;coinTicket?:string;weeklyScore?:number }
       const requestedGame = new URL(request.url).searchParams.get('game') || 'raiden'
-      if ((browserOnlyArcadeGames.has(requestedGame) || gbaCatalog.some(game => game.id === requestedGame)) && body.action !== 'heart') {
+      if ((browserOnlyArcadeGames.has(requestedGame) || gbaCatalog.some(game => game.id === requestedGame)) && body.action !== 'heart' && body.action !== 'visit') {
         if (body.action === 'claim-week') return Response.json({ error: '街机周榜已暂停' }, { status: 410 })
         if (['coin-stock', 'coin-reserve', 'coin-activate', 'coin'].includes(body.action ?? '') && body.funding !== 'browser') {
           return Response.json({ error: '请刷新游戏，街机投币已改用浏览币' }, { status: 409 })

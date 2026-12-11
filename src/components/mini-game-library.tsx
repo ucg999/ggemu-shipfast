@@ -1,5 +1,6 @@
+import { gameCardLinkEvents } from './game-card-entry'
 import { useEffect, useRef, useState } from 'react'
-import { RaidenVisitCount, recordCardEntry } from '#/components/raiden-visit-count'
+import { RaidenVisitCount } from '#/components/raiden-visit-count'
 import { miniLibraryGames } from '#/lib/game-section-search'
 import './mini-game-library.css'
 import { MiniTaskCenter } from './mini-task-center'
@@ -97,12 +98,12 @@ export function MiniGameLibrary({ games: provided, title = '小工具游戏', ar
           <ul className="mini-game-grid">{games.map((game, index) => (
             <li className="mini-game-card" key={game.id}>
               <div className="mini-game-art">
-              <a className="mini-game-cover" href={game.href} aria-label={`游玩${game.title}`} onClick={() => void recordCardEntry(game.id)}>
+              <a className="mini-game-cover" href={game.href} aria-label={`游玩${game.title}`} {...gameCardLinkEvents(game.id, 'arcade')}>
                 <img src={game.cover} alt="" width="288" height="384" loading={index < 6 ? 'eager' : 'lazy'} decoding="async" />
               </a>
               <button className="mini-favorite" type="button" aria-label={`${favorites.includes(game.id) ? '取消收藏' : '收藏'}${game.title}`} aria-pressed={favorites.includes(game.id)} onClick={() => { setFavoriteError(''); void toggleMiniFavorite(game.id).catch(() => setFavoriteError('收藏保存失败，请检查浏览器存储后重试。')) }}>{favorites.includes(game.id) ? '★' : '☆'}</button>
               </div>
-              <div className="mini-game-info"><h2><a href={game.href} onClick={() => void recordCardEntry(game.id)} title={game.title}>{game.title}</a></h2><RaidenVisitCount game={game.id} title={game.title} /></div>
+              <div className="mini-game-info"><h2><a href={game.href} {...gameCardLinkEvents(game.id, 'arcade')} title={game.title}>{game.title}</a></h2><RaidenVisitCount game={game.id} title={game.title} /></div>
               {arcade&&<div className="mini-game-companion"><button type="button" aria-label={`我需要陪玩：${game.title}`} onClick={()=>window.dispatchEvent(new CustomEvent('ucg-companion-open',{detail:{game:game.id}}))}>我需要陪玩</button></div>}
             </li>
           ))}</ul>
