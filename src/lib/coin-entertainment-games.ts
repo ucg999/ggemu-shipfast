@@ -1,7 +1,7 @@
 import type { Locale } from './ggemu'
 
 // Prepend new releases; this order powers the latest-games view.
-export const COIN_ENTERTAINMENT_GAMES = [
+const COIN_ENTERTAINMENT_CATALOG = [
   { id: 'coin-xydn', name: '西游斗牛', poster: 'xydn-20261211', path: '/arcade-xydn/index.html' },
   { id: 'coin-tenkaibb', name: '天开眼', poster: 'tenkaibb-challenge5000-20261208', path: '/arcade-tenkaibb/index.html' },
   { id: 'coin-mjelctrb', name: '电子基盘', poster: 'mjelctrb-challenge-20261207', path: '/arcade-mjelctrb/index.html' },
@@ -31,6 +31,9 @@ export const COIN_ENTERTAINMENT_GAMES = [
   { id: 'coin-ghost-hunter', name: '幽灵捕手', poster: 'ghost-hunter', route: 'ghost-hunter' },
   { id: 'coin-fruit', name: '金钱豹', poster: 'msaiche', path: '/arcade-msaiche/index.html' },
 ] as const
+
+const offlineCoinGames = new Set<string>(["coin-xydn"])
+export const COIN_ENTERTAINMENT_GAMES = COIN_ENTERTAINMENT_CATALOG.filter(game => !offlineCoinGames.has(game.id))
 
 export function getCoinEntertainmentHref(id: string | undefined, locale: Locale) {
   const game = COIN_ENTERTAINMENT_GAMES.find(game => game.id === id)
