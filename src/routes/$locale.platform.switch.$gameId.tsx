@@ -70,6 +70,11 @@ function SwitchGameDetailPage() {
 }
 
 const DOWNLOAD_QR_LAYOUTS: Record<string, { width: number; height: number; x: number[]; y: number[]; size?: number[] }> = {
+  'dynasty-warriors-3-remastered': { width: 913, height: 270, x: [58, 373, 685], y: [58, 61, 61], size: [132, 126, 126] },
+  'hinokami-chronicles-2': { width: 925, height: 267, x: [69, 384, 696], y: [63, 66, 66], size: [132, 126, 126] },
+  'modern-warfare-4': { width: 910, height: 265, x: [72, 387, 699], y: [60, 63, 63], size: [132, 126, 126] },
+  'borderlands-4': { width: 932, height: 272, x: [79, 394, 706], y: [64, 67, 67], size: [132, 126, 126] },
+  'onimusha-way-of-the-sword': { width: 916, height: 269, x: [71, 386, 698], y: [60, 63, 63], size: [132, 126, 126] },
   'grand-theft-auto-vi': { width: 922, height: 278, x: [85, 399, 711], y: [69, 71, 71], size: [118, 114, 114] },
   'switch2-125365': { width: 922, height: 274, x: [76, 391, 703], y: [68, 71, 71], size: [121, 115, 115] },
   'switch2-125363': { width: 940, height: 268, x: [91, 406, 718], y: [70, 73, 73], size: [121, 115, 115] },
@@ -206,13 +211,102 @@ export function SwitchGameDetail({ game, lang, platform }: { game: SwitchLibrary
               </div> : null}
             </div>
           </section>}
+          {platform === 'pc' && game.id === 'dynasty-warriors-3-remastered' && (
+            <section className="mt-4 rounded-xl bg-base-100 p-4 shadow-sm" lang="zh-CN">
+              <h2 className="border-l-4 border-sky-500 pl-2 font-bold">系统需求</h2>
+              <div className="mt-3 grid grid-cols-1 gap-3">
+                {[
+                  ['最低配置要求', 'Intel Core i7-8700 / AMD Ryzen 7 2700X', 'GeForce GTX 1060、Radeon RX 5600 XT 或 Intel Arc A380（均需 6 GB 显存）', '低画质，30 FPS'],
+                  ['推荐配置要求', 'Intel Core i7-10700K / AMD Ryzen 7 3700X', 'GeForce RTX 3060（8 GB）或 Radeon RX 6700 XT（12 GB）', '高画质，60 FPS'],
+                ].map(([title, cpu, gpu, target]) => (
+                  <div key={title} className="rounded-lg border border-base-300 p-3 text-xs leading-relaxed">
+                    <h3 className="mb-2 border-b border-base-300 pb-1 font-bold">{title}</h3>
+                    <ul className="list-disc space-y-1 pl-4">
+                      <li>系统：Windows 11，64 位处理器和操作系统</li>
+                      <li>处理器：{cpu} 或以上</li><li>内存：16 GB RAM</li><li>显卡：{gpu} 或以上</li>
+                      <li>DirectX 12，宽带互联网连接</li><li>存储空间：60 GB 可用空间</li>
+                      <li>声卡：支持 48000 Hz / 16 bit 立体声播放</li>
+                      <li>启用画质提升功能时，目标为 1920 × 1080、{target}。</li>
+                    </ul>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-xs">配置以 Windows 11 的系统需求为准。高于 Full HD 的分辨率或超宽屏可能需要更多显存。</p>
+            </section>
+          )}
+          {platform === 'pc' && game.id === 'modern-warfare-4' && (
+            <section className="mt-4 rounded-xl bg-base-100 p-4 shadow-sm" lang="zh-CN">
+              <h2 className="border-l-4 border-sky-500 pl-2 font-bold">系统需求</h2>
+              <div className="mt-3 grid grid-cols-1 gap-3">
+                {[
+                  ['最低配置要求', 'Windows 10', 'AMD Ryzen 5 1400 / Intel Core i5-6600', '8 GB', 'AMD Radeon RX 470 / NVIDIA GeForce GTX 970 或 GTX 1060 / Intel Arc A580'],
+                  ['推荐配置要求', 'Windows 11', 'AMD Ryzen 5 3600 / Intel Core i7-8700K', '16 GB', 'AMD Radeon RX 6600 XT / NVIDIA GeForce RTX 3060 / Intel Arc B580'],
+                ].map(([title, os, cpu, ram, gpu]) => (
+                  <div key={title} className="min-w-0 rounded-lg border border-base-300 p-3 text-xs leading-relaxed">
+                    <h3 className="mb-2 border-b border-base-300 pb-1 font-bold">{title}</h3>
+                    <ul className="list-disc space-y-1 pl-4">
+                      <li>需要 64 位处理器和操作系统</li>
+                      <li>操作系统：{os} 64 位（最新更新）</li>
+                      <li>处理器：{cpu}</li><li>内存：{ram} RAM</li><li>显卡：{gpu}</li>
+                      <li>网络：宽带互联网连接</li><li>存储空间：发布时需在 SSD 上预留 115 GB</li>
+                      <li>声卡：兼容 DirectX</li>
+                    </ul>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-xs leading-relaxed">Windows 试用版、Beta 版或 Insider 预览版可能不受支持。</p>
+            </section>
+          )}
+          {platform === 'pc' && game.id === 'borderlands-4' && (
+            <section className="mt-4 rounded-xl bg-base-100 p-4 shadow-sm" lang="zh-CN">
+              <h2 className="border-l-4 border-sky-500 pl-2 font-bold">系统需求</h2>
+              <div className="mt-3 grid grid-cols-1 gap-3">
+                {[
+                  ['最低配置要求', 'Intel Core i7-9700 / AMD Ryzen 7 2700X', '16 GB', 'NVIDIA GeForce RTX 2070 / AMD Radeon RX 5700 XT / Intel Arc A580', '处理器需要 8 个 CPU 核心，显卡需要 8 GB 显存。'],
+                  ['推荐配置要求', 'Intel Core i7-12700 / AMD Ryzen 7 5800X', '32 GB', 'NVIDIA GeForce RTX 3080 / AMD Radeon RX 6800 XT / Intel Arc B580', ''],
+                ].map(([title, cpu, ram, gpu, note]) => (
+                  <div key={title} className="min-w-0 rounded-lg border border-base-300 p-3 text-xs leading-relaxed">
+                    <h3 className="mb-2 border-b border-base-300 pb-1 font-bold">{title}</h3>
+                    <ul className="list-disc space-y-1 pl-4">
+                      <li>需要 64 位处理器和操作系统</li>
+                      <li>操作系统：Windows 10 / Windows 11</li>
+                      <li>处理器：{cpu}</li><li>内存：{ram} RAM</li><li>显卡：{gpu}</li>
+                      <li>存储空间：需要 100 GB 可用空间，必须使用 SSD。</li>
+                      {note && <li>附注：{note}</li>}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          {platform === 'pc' && game.id === 'onimusha-way-of-the-sword' && (
+            <section className="mt-4 rounded-xl bg-base-100 p-4 shadow-sm" lang="zh-CN">
+              <h2 className="border-l-4 border-sky-500 pl-2 font-bold">系统需求</h2>
+              <div className="mt-3 grid grid-cols-1 gap-3">
+                {[
+                  ['最低配置要求', 'Intel Core i5-8400 / AMD Ryzen 3 3100', 'GeForce GTX 1660（6 GB）/ Radeon RX 5500 XT（8 GB）', '低', 30],
+                  ['推荐配置要求', 'Intel Core i5-10400 / AMD Ryzen 5 3600', 'GeForce RTX 2060 Super（8 GB）/ Radeon RX 6600（8 GB）', '中', 60],
+                ].map(([title, cpu, gpu, quality, fps]) => (
+                  <div key={title} className="min-w-0 rounded-lg border border-base-300 p-3 text-xs leading-relaxed">
+                    <h3 className="mb-2 border-b border-base-300 pb-1 font-bold">{title}</h3>
+                    <ul className="list-disc space-y-1 pl-4">
+                      <li>需要 64 位处理器和操作系统</li>
+                      <li>操作系统：Windows 11</li><li>处理器：{cpu}</li><li>内存：16 GB RAM</li>
+                      <li>显卡：{gpu}</li><li>DirectX 版本：12</li><li>存储空间：50 GB 可用空间（必须使用 SSD）</li>
+                    </ul>
+                    <p className="mt-2">使用超分辨率时，1080p、{quality}画质下的目标为 {fps} 帧/秒。高负载场景中帧率可能下降。</p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-xs leading-relaxed">附注：内容及规格可能在不另行通知的情况下变更。超分辨率技术支持 NVIDIA DLSS 4.5 和 AMD FSR 3.1，以上帧率在 DLSS 4.0 / FSR 3.1 状态下测得。同时录制视频、直播或运行其他应用时，建议根据使用情况增加内存容量。</p>
+            </section>
+          )}
           {platform === 'pc' && game.id === 'grand-theft-auto-vi' && (
             <section className="mt-3 space-y-3 rounded-xl bg-base-100 p-4 text-xs leading-relaxed text-base-content/80" lang="zh-CN">
-              <h2 className="text-sm font-bold">12 月 10 日更新（启动器整合版 v0.2.8）</h2>
+              <h2 className="text-sm font-bold">12 月 11 日更新（启动器整合版 v0.2.10）</h2>
               <ol className="list-decimal space-y-2 pl-4">
-                <li>LarpCity 升至 v1.3.0：分段着色器缓存，后续升级无需全量重编。修复运行 30 分钟后崩溃和补帧时车身闪烁的问题，加载速度提升至 4 倍。</li>
-                <li>新增 ReVictory v0.10.0，自带界面，启动器会自动将 exe 放入游戏目录。</li>
-                <li>移除 Foxhound，上游项目已停用。</li>
+                <li>Darner 已更新至 12 月 10 日版，修复了 F1 菜单。启动时可选 Series X、Series S 或预编译着色器模式。进入游戏后，按 F1 可调整画面设置。</li>
+                <li>LarpCity 新增独立的正式版和测试版入口。推荐使用稳定的正式版 v1.3.0。想尝试新修复的玩家可选测试版 v1.3.1-rc.4，比正式版多 167 项修复。</li>
               </ol>
               <a className="block" href="/pc-library/grand-theft-auto-vi/launcher.png" target="_blank" rel="noopener noreferrer">
                 <img className="w-full rounded-lg" width="749" height="448" loading="lazy" src="/pc-library/grand-theft-auto-vi/launcher.png" alt="启动器整合版 v0.2.8 的 ReVictory 界面，点击查看原图" />
