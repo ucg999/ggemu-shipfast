@@ -17,11 +17,20 @@
       if (!viewport) { viewport = doc.createElement('meta'); viewport.name = 'viewport'; doc.head.append(viewport); }
       const viewportParts = (originalViewport || 'width=device-width,initial-scale=1').split(',').filter(part => !/^\s*(?:maximum-scale|minimum-scale|user-scalable)\s*=/i.test(part));
       viewport.setAttribute('content', [...viewportParts, 'maximum-scale=1', 'user-scalable=no'].join(','));
-      const on = (name, handler) => {
-        doc.addEventListener(name, handler, { capture: true, passive: false });
-        handlers.push([name, handler]);
+      const on = (name, handler, target = doc) => {
+        target.addEventListener(name, handler, { capture: true, passive: false });
+        handlers.push([name, handler, target]);
       };
       const element = event => event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
+      const settingsKeys = new Set(['Tab','F2','F3','F4','F6','F7','F8','F9','F10','F11','F12','Backquote']);
+      for (const name of ['keydown','keyup']) on(name, event => {
+        if (!settingsKeys.has(event.code)) return;
+        if (event.code !== 'Tab' && event.cancelable) event.preventDefault();
+        event.stopImmediatePropagation();
+      }, doc.defaultView || doc);
+      const protectFrame = frame => { try { if (frame.contentDocument) window.UcgArcadeInterfaceLock.install(frame.contentDocument); } catch {} };
+      for (const frame of doc.querySelectorAll?.('iframe') || []) protectFrame(frame);
+      on('load', event => { if (element(event)?.tagName === 'IFRAME') protectFrame(element(event)); });
       const block = event => {
         if (element(event)?.closest(editable)) return;
         if (event.cancelable) event.preventDefault();
@@ -40,7 +49,7 @@
         released = true;
         const entry = installed.get(doc);
         if (!entry || --entry.count > 0) return;
-        for (const [name, handler] of entry.handlers) doc.removeEventListener(name, handler, true);
+        for (const [name, handler, target] of entry.handlers) target.removeEventListener(name, handler, true);
         if (!entry.previous) root.classList.remove('ucg-arcade-interface-lock');
         if (entry.createdViewport) entry.viewport.remove();
         else if (entry.originalViewport === null) entry.viewport.removeAttribute('content');

@@ -38,11 +38,12 @@ const now = Date.parse('2026-12-03T04:00:00Z')
 const batchId = '00000000-0000-4000-8000-000000000001'
 function submit(intervals: { start: number; end: number }[], memberId = 'a', gameId = 'coin-tarzanc') { return { memberId, gameId, batchId, intervals } }
 
-test('offline XYDN does not accept new playtime submissions', async t => {
+test('restored XYDN accepts playtime once without duplicate credit', async t => {
   const { db, sqlite } = setup()
   t.after(() => sqlite.close())
   const report = submit([{ start: now - 60000, end: now }], 'a', 'coin-xydn')
-  await assert.rejects(recordCoinGamePlaytime(db, 'a', report, now), CoinPlaytimeError)
+  assert.equal((await recordCoinGamePlaytime(db, 'a', report, now)).addedMs,60000)
+  assert.equal((await recordCoinGamePlaytime(db, 'a', report, now)).addedMs,0)
 })
 
 test('retries and concurrent overlapping games/devices count only their union, crediting the account once and preserving wanted totals', async () => {

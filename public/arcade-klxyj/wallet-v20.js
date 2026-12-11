@@ -1,6 +1,6 @@
 (() => {
   'use strict';
- const POINTS_PER_COIN=50;
+ const POINTS_PER_COIN=1;
   const native=window.klxyj104cnNative, endpoint='/api/raiden?game=klxyj104cn';
   const balanceKey='game-adventure-coin-balance', coin=document.getElementById('paid-coin'),cashout=document.getElementById('cashout'),notice=document.getElementById('account-status');
   let accountStatus='正在登录';

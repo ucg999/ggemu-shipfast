@@ -1,7 +1,7 @@
 'use strict';
 const canvas=document.querySelector('#canvas'),status=document.querySelector('#status'),retry=document.querySelector('#retry');
 let ready=false;const keys=new Map();
-const cumulativeWins=window.createArcadeWins('tarzanc',50);
+const cumulativeWins=window.createArcadeWins('tarzanc',1);
 window.tarzanWins=cumulativeWins;
 window.tarzanGame={loaded:false,credit:0,win:0,best:0,played:false,lastInput:0};
 function resumeAudio(){if(!tarzanGame.paused&&!document.hidden&&window.jsmame_web_audio)jsmame_web_audio.get_context()?.resume().catch(()=>{});}
@@ -63,6 +63,18 @@ window.tarzanDeliverCoins=async function(amount){
   return amount;
  }}throw Error('游戏入分未确认，请勿重复投币');}
  finally{HEAPU8[at]=100;HEAPU8[at+1]=0;window.tarzanDeliverCoins.busy=false;}
+};
+
+window.tarzanClearReturnedCredits=async function(){
+ if(!ready||!Module.ramPtr||tarzanGame.bet||tarzanGame.win)throw Error('请先完成本局并收分');
+ // The browser refund receipt is already credited; clear only its idle native balance.
+ // Use the same verified credit mirrors as the custom coin delivery adapter.
+ const memory=new DataView(HEAPU8.buffer),base=Module.ramPtr,credit=tarzanGame.credit;
+ if(memory.getUint32(base+0xadc,true)!==credit||memory.getUint32(base+0xae0,true)!==credit)throw Error('原机余分账目待核对，请重试');
+ for(const offset of [0xadc,0xae0])memory.setUint32(base+offset,0,true);
+ tarzanGame.credit=0;
+ await new Promise(r=>setTimeout(r,150));
+ if(tarzanGame.credit!==0)throw Error('原机清退尚未确认，请重试');
 };
 
 

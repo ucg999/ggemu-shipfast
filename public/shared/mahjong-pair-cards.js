@@ -5,9 +5,9 @@
  revive.innerHTML='<h2>使用复活卡继续？</h2><p>保留本次剩余得分和押分档位，消耗1张复活卡。若余分为零，补1分开局，不再扣浏览币。</p><button id="card-use-life">使用复活卡</button><button id="card-end">结束挑战并清零</button><p id="card-revive-error" role="status"></p>';
  document.body.append(shop,revive);for(const dialog of [shop,revive])dialog.addEventListener('cancel',e=>e.preventDefault());
  const inventory=document.createElement('p');inventory.id='card-inventory';document.getElementById('account-status').after(inventory);
- const useRefund=document.createElement('button');
- useRefund.textContent='使用退币卡并结束挑战';
- document.getElementById('account-status').after(useRefund);
+ const fixedRefundButton=document.getElementById('use-refund-card');
+ const useRefund=fixedRefundButton||document.createElement('button');
+ if(!fixedRefundButton){useRefund.textContent='使用退币卡并结束挑战';document.getElementById('account-status').after(useRefund);}
  useRefund.onclick=async()=>{
    if(api.blocked()||!state.refunds)return;if(!window.MahjongChallenge.isIdle()||window.MahjongChallenge.blocked()){document.getElementById('account-status').textContent='请在本局结束后使用退币卡';return;}
    busy=true;render();
@@ -16,7 +16,7 @@
    finally{busy=false;render();}
  };
  const native=()=>location.pathname.includes('sdmg2641c')?window.sdmg641Native:window.ougonNative,wallet=()=>location.pathname.includes('sdmg2641c')?window.sdmg641Wallet:window.ougonWallet;
- function render(){const life=document.getElementById('card-life');life.hidden=state.next<500;life.disabled=busy||life.hidden||!!state.revives;useRefund.hidden=!state.refunds;useRefund.disabled=busy;document.getElementById('card-refund').disabled=busy||!!state.refunds;inventory.hidden=!state.bonus&&!state.revives&&!state.refunds;inventory.textContent='押注加成 +'+state.bonus+' · 复活卡 '+state.revives+'/1 · 退币卡 '+state.refunds+'/1';window.MahjongChallenge?.refreshBet();document.getElementById('card-bet').disabled=busy||window.MahjongChallenge?.multiplier()>=window.MahjongChallenge.betLimit;document.getElementById('card-skip').disabled=busy;document.getElementById('card-use-life').disabled=busy;document.getElementById('card-end').disabled=busy;}
+ function render(){const life=document.getElementById('card-life');life.hidden=state.next<500;life.disabled=busy||life.hidden||!!state.revives;useRefund.hidden=fixedRefundButton?false:!state.refunds;useRefund.disabled=busy||!!fixedRefundButton&&!state.refunds;document.getElementById('card-refund').disabled=busy||!!state.refunds;inventory.hidden=!state.bonus&&!state.revives&&!state.refunds;inventory.textContent='押注加成 +'+state.bonus+' · 复活卡 '+state.revives+'/1 · 退币卡 '+state.refunds+'/1';window.MahjongChallenge?.refreshBet();document.getElementById('card-bet').disabled=busy||window.MahjongChallenge?.multiplier()>=window.MahjongChallenge.betLimit;document.getElementById('card-skip').disabled=busy;document.getElementById('card-use-life').disabled=busy;document.getElementById('card-end').disabled=busy;}
  function validate(value){if(value?.version!==1||!Number.isSafeInteger(value.next)||value.next<100||value.next%100||!Number.isInteger(value.bonus)||value.bonus<0||value.bonus>19||![0,1].includes(value.revives))throw Error('挑战卡存档信息不完整');if(value.refunds!==undefined&&![0,1].includes(value.refunds))throw Error('退币卡存档无效');return{refunds:0,...value};}
  const api=window.pairCards={
   snapshot:()=>({...state}),blocked:()=>busy||shop.open||revive.open,
@@ -29,4 +29,3 @@
  };
  document.getElementById('card-life').onclick=()=>void api.choose('life');document.getElementById('card-refund').onclick=()=>void api.choose('refund');document.getElementById('card-bet').onclick=()=>void api.choose('bet');document.getElementById('card-skip').onclick=()=>void api.choose('skip');document.getElementById('card-use-life').onclick=()=>void api.useRevive();document.getElementById('card-end').onclick=()=>{if(busy)return;revive.close();window.MahjongChallenge.fail(true);};render();
 })();
-

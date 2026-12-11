@@ -9,7 +9,7 @@
   if(at(0x100)!==0x40002||!window.cjddzspWallet?.canPlay())return null;
   const credit=at(0x174),stakes=[at(0x11000),at(0x11004),at(0x11008)],total=stakes[0]+stakes[1];
   if(!Number.isSafeInteger(credit)||credit>999999||at(0x178)!==credit||at(0x17c)!==credit||stakes.some(n=>n>999999)||at(0x1a0)!==total||at(0x1100c)!==total)return null;
-  const multiplier=memory.getUint16(base+0x11026,true);if(![1,3].includes(multiplier))return null;const limit=Math.max(0,Math.floor(credit/multiplier));return{base,memory,credit,stakes,total,limit,multiplier};
+  const multiplier=memory.getUint16(base+0x11026,true);if(![1,3].includes(multiplier))return null;const limit=Math.min(500,Math.max(0,Math.floor(credit/multiplier)));return{base,memory,credit,stakes,total,limit,multiplier};
  }
  function place(bit){
   const index=positions.get(bit),state=read();

@@ -89,3 +89,5 @@ dialog::backdrop{background:#000b}.rank-header{display:flex;align-items:center;j
 .challenge-save-bar{display:grid;grid-template-columns:1fr}.challenge-save-bar button{font-size:15px;min-height:38px}#challenge-paused{width:min(90vw,420px)}#challenge-paused p{font-size:14px;line-height:1.7}#challenge-paused button{margin:5px;padding:8px 14px}
 
 .challenge-save-bar{grid-template-columns:1fr 1fr;gap:6px}#repair-game{font-size:13px;min-height:32px}
+
+.system-keys{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px minmax(0,1fr) minmax(0,1.1fr);gap:6px}.system-keys button{min-width:0;padding:6px 3px;font-size:clamp(11px,3.1vw,14px);white-space:nowrap}#challenge-help{width:32px}

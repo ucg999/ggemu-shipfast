@@ -32,7 +32,7 @@ const COIN_ENTERTAINMENT_CATALOG = [
   { id: 'coin-fruit', name: '金钱豹', poster: 'msaiche', path: '/arcade-msaiche/index.html' },
 ] as const
 
-const offlineCoinGames = new Set<string>(["coin-xydn"])
+const offlineCoinGames = new Set<string>()
 export const COIN_ENTERTAINMENT_GAMES = COIN_ENTERTAINMENT_CATALOG.filter(game => !offlineCoinGames.has(game.id))
 
 export function getCoinEntertainmentHref(id: string | undefined, locale: Locale) {

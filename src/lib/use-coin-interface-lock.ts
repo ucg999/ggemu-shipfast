@@ -10,10 +10,10 @@ function loadLock() {
   if (window.UcgArcadeInterfaceLock) return Promise.resolve(window.UcgArcadeInterfaceLock)
   return loading ??= new Promise<InterfaceLock>((resolve, reject) => {
     const css = document.createElement('link')
-    css.rel = 'stylesheet'; css.href = '/shared/arcade-interface-lock.css?v=2'
+    css.rel = 'stylesheet'; css.href = '/shared/arcade-interface-lock.css?v=settings3'
     document.head.append(css)
     const script = document.createElement('script')
-    script.src = '/shared/arcade-interface-lock.js?v=2'; script.dataset.manual = 'true'
+    script.src = '/shared/arcade-interface-lock.js?v=settings3'; script.dataset.manual = 'true'
     script.onload = () => window.UcgArcadeInterfaceLock ? resolve(window.UcgArcadeInterfaceLock) : reject(new Error('Interface lock unavailable'))
     script.onerror = () => { loading = null; reject(new Error('Interface lock unavailable')) }
     document.head.append(script)

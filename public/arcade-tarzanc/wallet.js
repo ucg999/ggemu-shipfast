@@ -1,6 +1,6 @@
 (()=>{
  'use strict';
- const POINTS_PER_COIN=50;
+ const POINTS_PER_COIN=1;
  function startWallet(){
  const endpoint='/api/raiden?game=tarzanc',coin=document.querySelector('#paid-coin'),out=document.querySelector('#cashout'),notice=document.querySelector('#account-status'),runtime=crypto.randomUUID();
  let busy=false,owner=null,member=null,accountPromise=null,preparing=null,syncing=null,stockLoaded=false,autoPrepare=false,fundsEmpty=false,nextRetry=0;
@@ -15,7 +15,7 @@
  const writeBrowser=n=>{localStorage.setItem(browserKey,String(n));window.dispatchEvent?.(new CustomEvent('game-adventure-coin-balance-change',{detail:n}));};
  async function clearReturned(row,storageKey){
   if(row.phase!=='clearing')return;
-  if(tarzanGame.credit>0)pulse('Digit4','4');
+  if(tarzanGame.credit>0)await window.tarzanClearReturnedCredits();
   const until=performance.now()+120000;while(tarzanGame.credit>0&&performance.now()<until)await sleep(100);
   if(tarzanGame.credit>0)throw Error('游戏币已返还，游戏仍在清退余分，请勿继续押注，点退币继续');
   localStorage.removeItem(storageKey);

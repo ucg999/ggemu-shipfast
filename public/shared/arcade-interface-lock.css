@@ -15,3 +15,4 @@
   user-select: text;
   -webkit-touch-callout: default;
 }
+.ucg-arcade-interface-lock [data-emulator-settings],.ucg-arcade-interface-lock [data-action="emulator-settings"],.ucg-arcade-interface-lock #emulator-settings,.ucg-arcade-interface-lock button[aria-label="模拟器设置"]{display:none!important}
