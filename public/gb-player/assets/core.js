@@ -3,7 +3,7 @@
 var WIDTH = 160;
 var HEIGHT = 144;
 var activeGameId = 'kof-96';
-var currentRomBase64 = '';
+var currentRomString = '';
 var FRAME_MS = 8;
 var emulator = null;
 var ready = false;
@@ -266,11 +266,16 @@ capsules: [{ id: 'select', label: 'SELECT' }, { id: 'start', label: 'START' }]
 },
 video: function () { return { w: WIDTH, h: HEIGHT }; },
 source: function () { return offscreen; },
-boot: function (romBase64, api) {
+boot: function (rom, api) {
 try {
 activeGameId = String(api.gameId || 'kof-96').replace(/[^a-z0-9_-]/gi, '-');
-currentRomBase64 = romBase64;
-var instance = createEmulator(window.atob(romBase64));
+if (typeof rom === 'string') currentRomString = window.atob(rom);
+else {
+  var chunks = [];
+  for (var i = 0; i < rom.length; i += 0x8000) chunks.push(String.fromCharCode.apply(null, rom.subarray(i, i + 0x8000)));
+  currentRomString = chunks.join('');
+}
+var instance = createEmulator(currentRomString);
 instance.start();
 resumeCore();
 instance.run();
@@ -294,6 +299,7 @@ applyCheats();
 accumulated -= FRAME_MS;
 steps++;
 }
+return steps > 0;
 },
 setSpeed: function (value) { speedMultiplier = value === 4 ? 4 : value === 2 ? 2 : 1; },
 setButton: function (id, pressed) {
@@ -328,8 +334,8 @@ setMuted: function (value) {
 if (audioServer) { audioServer.changeVolume(value ? 0 : 1); audioServer.resetBuffer(); }
 },
 reset: function () {
-if (!currentRomBase64) return;
-var instance = createEmulator(window.atob(currentRomBase64));
+if (!currentRomString) return;
+var instance = createEmulator(currentRomString);
 instance.start();
 resumeCore();
 instance.run();

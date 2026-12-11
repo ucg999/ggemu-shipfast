@@ -4,6 +4,21 @@ function toggleSound(){if(window.GENESIS_AUDIO_CONTEXT)window.GENESIS_AUDIO_CONT
 document.getElementById('screen-sound').onclick=toggleSound;
 document.getElementById('orientation').onclick=function(){release();document.body.classList.toggle('manual-landscape');this.textContent=document.body.classList.contains('manual-landscape')?'竖屏':'横屏';};
 document.getElementById('save').onclick=function(){if(!window.GENESIS_GAME_BOOTED)return status('游戏尚未启动');if(window.GENESIS_PICO_STATE_SAVE()){var ptr=window.GENESIS_PICO_GET_STATE_BUFFER(),size=window.GENESIS_PICO_GET_STATE_SIZE();savedState=window.GENESIS.HEAPU8.slice(ptr,ptr+size);status('已保存本次即时存档');}else status('存档失败');};
-function boot(){try{var rom=new Uint8Array(window.GBA_ROM_LENGTH),offset=0;window.GBA_ROM_CHUNKS.forEach(function(chunk){var text=atob(chunk);for(var i=0;i<text.length;i++)rom[offset++]=text.charCodeAt(i);});window.GBA_ROM_CHUNKS=null;embedGenesis({container:'game',name:'The Story of Thor',rom:rom.buffer,soundEnabled:true,showMobileControls:false,player1:{up:'UnmappedUp',down:'UnmappedDown',left:'UnmappedLeft',right:'UnmappedRight',start:'UnmappedStart',mode:'UnmappedMode',a:'UnmappedA',b:'UnmappedB',c:'UnmappedC',x:'UnmappedX',y:'UnmappedY',z:'UnmappedZ'},cbStarted:function(){document.getElementById('status').textContent='光之继承者 · MD';}});}catch(e){document.getElementById('status').textContent='启动失败：'+e.message;}}
+async function boot(){try{var rom=new Uint8Array(window.GBA_ROM_LENGTH),offset=0;var sliceStart = performance.now();
+for (var index = 0; index < window.GBA_ROM_CHUNKS.length; index++) {
+  var chunk = window.GBA_ROM_CHUNKS[index];
+  if (typeof rom.setFromBase64 === 'function') offset += rom.subarray(offset).setFromBase64(chunk).written;
+  else {
+    var text = atob(chunk);
+    for (var i = 0; i < text.length; i++) rom[offset++] = text.charCodeAt(i);
+  }
+  window.GBA_ROM_CHUNKS[index] = null;
+  if (performance.now() - sliceStart >= 8) {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    sliceStart = performance.now();
+  }
+}
+if (offset !== rom.length) throw new Error('游戏数据不完整');
+window.GBA_ROM_CHUNKS=null;embedGenesis({container:'game',name:'The Story of Thor',rom:rom.buffer,soundEnabled:true,showMobileControls:false,player1:{up:'UnmappedUp',down:'UnmappedDown',left:'UnmappedLeft',right:'UnmappedRight',start:'UnmappedStart',mode:'UnmappedMode',a:'UnmappedA',b:'UnmappedB',c:'UnmappedC',x:'UnmappedX',y:'UnmappedY',z:'UnmappedZ'},cbStarted:function(){document.getElementById('status').textContent='光之继承者 · MD';}});}catch(e){document.getElementById('status').textContent='启动失败：'+e.message;}}
 if(window.picoRuntimeReady)boot();else window.onPicoReady=boot;
 })();

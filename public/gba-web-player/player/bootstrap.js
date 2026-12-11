@@ -7,6 +7,11 @@ async function loadGame() {
   if (!game) throw new Error('未找到这款游戏');
   document.title = game.storageTitle || game.title + ' - 纯 JS GBA';
   window.GBA_GAME = game;
+  const romHint = document.createElement('link');
+  romHint.rel = 'preload';
+  romHint.as = 'image';
+  romHint.href = '../cartridges/' + game.rom;
+  document.head.appendChild(romHint);
   await Promise.all([import('../save-store.js?v=20261112-1'), import('./assets/save-card.js?v=web2')]);
   await import('/shared/member-save-gate.js?v=1');
   if (game.id === 'sangokushi-eiketsuden-cn-pc101') {

@@ -518,7 +518,7 @@ return;
 }
 }
 if (framesRun >= MAX_FRAME_CATCH_UP) frameAccumulator = Math.min(frameAccumulator, FC_FRAME_INTERVAL);
-renderUI();
+if (framesRun > 0) renderUI();
 animationFrameId = requestAnimationFrame(renderFrame);
 }
 let runtimeErrorCount = 0;

@@ -50,6 +50,13 @@
     catch{ /* Guest loading does not depend on the account service. */ }
     finally{checking=false;}
   }
+  for (const href of ['/shared/coin-guest-trial.js?v=guest5-1', '/shared/coin-guest-native.js?v=tenkaibb-1']) {
+    const hint = document.createElement('link');
+    hint.rel = 'preload';
+    hint.as = 'script';
+    hint.href = href;
+    document.head.appendChild(hint);
+  }
   for(const original of document.querySelectorAll('script[data-member-src]')){
     const preload=document.createElement('link');preload.rel=original.dataset.memberType==='module'?'modulepreload':'preload';preload.as='script';preload.href=original.dataset.memberSrc;document.head.append(preload);
   }

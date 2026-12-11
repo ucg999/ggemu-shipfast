@@ -454,9 +454,8 @@ animationRunning = false;
 return;
 }
 if (core.tick) {
-try { core.tick(); } catch (e) { console.error(e); }
-}
-renderUI();
+try { if (core.tick() !== false) renderUI(); } catch (e) { console.error(e); }
+} else renderUI();
 animationFrameId = requestAnimationFrame(renderFrame);
 }
 function startRenderLoop() {
@@ -697,7 +696,8 @@ const GB_CARTRIDGES = [
 let availableCartridges = [];
 let cartridgeIndex = 0;
 let switchingCartridge = false;
-let initialCartridgeResolved = false;
+let cartridgeSelected = false;
+const requestedCartridge = GB_CARTRIDGES.find(item => item.id === new URLSearchParams(location.search).get('cartridge'));
 const lastCartridgeKey = 'ucg999-gb-last-cartridge';
 const bootVideo = document.createElement('video');
 const bootLayer = document.createElement('div');
@@ -746,18 +746,8 @@ const requested = new URLSearchParams(location.search).get('cartridge');
 const requestedIndex = availableCartridges.findIndex(function (cartridge) { return cartridge.id === requested; });
 cartridgeIndex = requestedIndex >= 0 ? requestedIndex : 0;
 renderCartridges();
-if (!initialCartridgeResolved) {
-initialCartridgeResolved = true;
-const requestedCartridge = requestedIndex >= 0 ? availableCartridges[requestedIndex] : null;
-if (requestedCartridge) window.setTimeout(function () { void switchCartridge(requestedCartridge.id); }, 250);
-}
 }
 
-function bytesToBase64(bytes) {
-let binary = '';
-for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode.apply(null, bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
-return btoa(binary);
-}
 
 async function loadCartridgeRom(cartridge) {
 if (!cartridge.rom) return window.ROM_DATA;
@@ -772,7 +762,7 @@ response = await fetch(cartridge.rom, { cache: 'force-cache' });
 }
 if (!response.ok && remoteUrl !== cartridge.rom) response = await fetch(cartridge.rom, { cache: 'force-cache' });
 if (!response.ok) throw new Error('ROM ' + response.status);
-return bytesToBase64(new Uint8Array(await response.arrayBuffer()));
+return new Uint8Array(await response.arrayBuffer());
 }
 
 function syncBootVideoBounds() {
@@ -825,14 +815,14 @@ if (switchingCartridge) return;
 const cartridge = availableCartridges.find(function (item) { return item.id === cartridgeId; });
 if (!cartridge) return;
 switchingCartridge = true;
+cartridgeSelected = true;
 if (button) button.classList.add('is-inserting');
 showToast('正在插入《' + cartridge.title + '》');
 try {
-const romPromise = loadCartridgeRom(cartridge);
+
 setCartridgeScreen(false);
 if (core.setPaused) core.setPaused(true);
-await playBootVideo(cartridge.system);
-const rom = await romPromise;
+const [rom] = await Promise.all([loadCartridgeRom(cartridge), playBootVideo(cartridge.system)]);
 core.boot(rom, { gameId: cartridge.id, toast: showToast, onReady: function () { renderUI(); startRenderLoop(); } });
 applyStoredCheats(cartridge.id);
 try { localStorage.setItem(lastCartridgeKey, cartridge.id); } catch (storageError) {}
@@ -975,12 +965,17 @@ videoButton.textContent = '停止';
 showToast('开始录像');
 recordingTimeout = setTimeout(stopVideoRecord, 60000);
 });
-if (typeof window.ROM_DATA !== 'string' || window.ROM_DATA.length === 0) {
-alert('ROM_DATA 缺失或为空,请用 build_rom.js 重新打包');
-return;
-}
 resize();
 bindControls();
+if (requestedCartridge) {
+  void switchCartridge(requestedCartridge.id);
+  return;
+}
+const defaultRomScript = document.createElement('script');
+defaultRomScript.src = './assets/rom.js';
+defaultRomScript.onerror = () => showToast('默认游戏读取失败，请重新选择卡带');
+defaultRomScript.onload = () => {
+if (cartridgeSelected) return;
 core.boot(window.ROM_DATA, {
 gameId: 'kof-96',
 toast: showToast,
@@ -990,6 +985,8 @@ startRenderLoop();
 }
 });
 applyStoredCheats('kof-96');
+};
+document.head.appendChild(defaultRomScript);
 })();
 
 document.addEventListener('contextmenu', event => {

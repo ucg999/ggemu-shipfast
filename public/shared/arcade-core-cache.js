@@ -9,7 +9,7 @@
   const module=await WebAssembly.compileStreaming(stream);
   if(binary){
    // Some browsers cannot persist compiled modules; keep their original bytes instead.
-   await save(module).then(()=>binary.body.cancel()).catch(async()=>{const bytes=await new Response(binary.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();await save({bytes});}).catch(()=>{});
+   void save(module).then(()=>binary.body.cancel()).catch(async()=>{const bytes=await new Response(binary.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();await save({bytes});}).catch(()=>{});
   }else void save(module).catch(()=>{});
   return module;
  }
