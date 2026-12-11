@@ -1,3 +1,4 @@
+import { MEMBER_PLAYTIME_SCHEMA } from './member-playtime.server.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -15,7 +16,7 @@ if (!(sqlite.prepare('PRAGMA table_info(members)').all() as { name: string }[]).
 sqlite.exec(`CREATE TABLE IF NOT EXISTS member_coin_transactions (
   member_id TEXT NOT NULL, amount INTEGER NOT NULL, balance_after INTEGER NOT NULL,
   reason TEXT NOT NULL, idempotency_key TEXT NOT NULL, UNIQUE(member_id,idempotency_key))`)
-COIN_PLAYTIME_SCHEMA.forEach(sql => sqlite.exec(sql))
+MEMBER_PLAYTIME_SCHEMA.concat(COIN_PLAYTIME_SCHEMA).forEach(sql => sqlite.exec(sql))
 function prepare(sql: string, values: unknown[] = []): DatabaseStatement {
   return {
     bind: (...next) => prepare(sql, next),

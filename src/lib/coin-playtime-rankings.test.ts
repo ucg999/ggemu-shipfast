@@ -1,3 +1,4 @@
+import { MEMBER_PLAYTIME_SCHEMA } from './member-playtime.server.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
@@ -14,7 +15,7 @@ function setup() {
     CREATE TABLE member_playtime_totals(member_id TEXT PRIMARY KEY,total_ms INTEGER);
     INSERT INTO wanted_weekly_fair_time VALUES ('a',777);
     INSERT INTO member_playtime_totals VALUES ('a',999999);`)
-  COIN_PLAYTIME_SCHEMA.forEach(sql => sqlite.exec(sql))
+  MEMBER_PLAYTIME_SCHEMA.concat(COIN_PLAYTIME_SCHEMA).forEach(sql => sqlite.exec(sql))
   const prepare = (source: string, values: unknown[] = []): DatabaseStatement => ({
     bind: (...next) => prepare(source, next),
     first: async <T>() => (sqlite.prepare(source).get(...values as never[]) as T) ?? null,
@@ -37,7 +38,7 @@ const now = Date.parse('2026-12-03T04:00:00Z')
 const batchId = '00000000-0000-4000-8000-000000000001'
 function submit(intervals: { start: number; end: number }[], memberId = 'a', gameId = 'coin-tarzanc') { return { memberId, gameId, batchId, intervals } }
 
-test('retries and concurrent overlapping games/devices count only their union, without changing the wanted or account totals', async () => {
+test('retries and concurrent overlapping games/devices count only their union, crediting the account once and preserving wanted totals', async () => {
   const { db, sqlite } = setup()
   const first = submit([{ start: now - 180000, end: now - 60000 }])
   assert.deepEqual(await recordCoinGamePlaytime(db, 'a', first, now), { totalMs: 120000, addedMs: 120000 })
@@ -51,7 +52,7 @@ test('retries and concurrent overlapping games/devices count only their union, w
   assert.equal(ranks.todayEntries[0].playtimeMs, 240000)
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM coin_game_playtime_intervals').get()!.n, 1)
   assert.equal(sqlite.prepare('SELECT raw_minutes FROM wanted_weekly_fair_time').get()!.raw_minutes, 777)
-  assert.equal(sqlite.prepare('SELECT total_ms FROM member_playtime_totals').get()!.total_ms, 999999)
+  assert.equal(sqlite.prepare('SELECT total_ms FROM member_playtime_totals').get()!.total_ms, 1239999)
 })
 
 test('Shanghai midnight splits only newly covered time and today rolls over while permanent totals remain', async () => {

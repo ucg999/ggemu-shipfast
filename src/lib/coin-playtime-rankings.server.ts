@@ -1,3 +1,4 @@
+import { mergeMemberPlaytime } from './member-playtime.server.ts'
 import type { DatabaseLike } from './postgres-d1.server.ts'
 import { COIN_ENTERTAINMENT_GAMES } from './coin-entertainment-games.ts'
 import { mergePlayIntervals, validatePlayIntervals, type PlayInterval } from './member-level.ts'
@@ -71,6 +72,7 @@ export async function recordCoinGamePlaytime(db: DatabaseLike, memberId: string,
   const overlap = intervals.map(() => '(end_ms >= ? AND start_ms <= ?)').join(' OR ')
   const bounds = intervals.flatMap(interval => [interval.start, interval.end])
   return db.transaction(async tx => {
+    await mergeMemberPlaytime(tx, memberId, intervals)
     // The summary row serializes concurrent submissions across games and devices.
     const total = await tx.prepare(`INSERT INTO coin_game_playtime_totals(member_id,total_ms) VALUES (?,0)
       ON CONFLICT(member_id) DO UPDATE SET total_ms=coin_game_playtime_totals.total_ms

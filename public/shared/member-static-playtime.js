@@ -64,7 +64,7 @@ export function startMemberGameplayClock(isPlaying, getOwner, onIdentity) {
    else coinTime.activity.reset();
   }else{
    if(playing&&Array.from(navigator.getGamepads?.()||[]).some(pad=>pad&&(pad.buttons.some(button=>button.pressed)||pad.axes.some(axis=>Math.abs(axis)>.2))))lastInput=now;
-   playing=playing&&now-lastInput<=120000;
+   playing=playing&&now-lastInput<=180000;
   }
   try{
    const current=storage(lock);

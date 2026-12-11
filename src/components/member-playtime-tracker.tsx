@@ -163,7 +163,7 @@ export function MemberPlaytimeTracker() {
           if (!lock || lock.tabId === tabId || Date.now() - lock.at > 5000) localStorage.setItem(LOCK, JSON.stringify({ tabId, at: Date.now() }))
         } catch { return false }
       }
-      return Boolean(coinGameId) || Date.now() - lastInput <= 120_000
+      return Boolean(coinGameId) || Date.now() - lastInput <= 180_000
     }
     const tick = () => {
       const now = Date.now()
