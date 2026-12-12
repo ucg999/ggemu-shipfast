@@ -1,5 +1,5 @@
 import { recordGameCardEntry } from './game-card-entry'
-import { PspLikeButton } from './psp-like-button'
+import { PspLikeButton, useGameLikeCounts } from './psp-like-button'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { Locale } from '#/lib/ggemu'
@@ -411,7 +411,8 @@ const FC_CARTRIDGE_UPDATED_AT: Record<string, string> = {
 export function FcCartridgeLibrary({ lang }: { lang: Locale }) {
   const copy = getCopy(lang)
   const play = { en: 'Play', ja: '遊ぶ', 'zh-CN': '开始游戏', 'zh-TW': '開始遊戲' }[lang]
-  const [sortField, setSortField] = useState<'name' | 'random' | 'updatedAt' | 'releaseDate'>('updatedAt')
+  const likeCounts = useGameLikeCounts()
+  const [sortField, setSortField] = useState<'popular' | 'name' | 'random' | 'updatedAt' | 'releaseDate'>('popular')
   const [reverse, setReverse] = useState(false)
   const [searchField, setSearchField] = useState<'genre' | 'publisher' | null>(null)
   const [query, setQuery] = useState('')
@@ -441,15 +442,16 @@ export function FcCartridgeLibrary({ lang }: { lang: Locale }) {
         && (!keyword || values.some(value => value.toLocaleLowerCase().includes(keyword)))
     })
     const result = [...filtered]
-    if (sortField === 'random') result.sort(() => Math.random() - 0.5)
+    if (sortField === 'popular') result.sort((a, b) => (likeCounts['fc-' + b.id] ?? 0) - (likeCounts['fc-' + a.id] ?? 0))
+    else if (sortField === 'random') result.sort(() => Math.random() - 0.5)
     else if (sortField === 'name') result.sort((a, b) => a.title.localeCompare(b.title, lang))
     else if (sortField === 'updatedAt') result.sort((a, b) => Date.parse(FC_CARTRIDGE_UPDATED_AT[b.id]) - Date.parse(FC_CARTRIDGE_UPDATED_AT[a.id]))
     else result.sort((a, b) => a.releaseDate.localeCompare(b.releaseDate) || a.number.localeCompare(b.number))
     return reverse ? result.reverse() : result
-  }, [lang, modifiedOnly, query, reverse, searchField, selectedInitial, sortField])
+  }, [likeCounts, lang, modifiedOnly, query, reverse, searchField, selectedInitial, sortField])
 
   const filters = [
-    ['name', copy.gameName], ['random', copy.random], ['updatedAt', copy.updatedAt], ['genre', copy.genre], ['publisher', copy.publisher],
+    ['popular', lang === 'en' ? 'Most popular' : '最受欢迎'], ['name', copy.gameName], ['random', copy.random], ['updatedAt', copy.updatedAt], ['genre', copy.genre], ['publisher', copy.publisher],
     ['releaseDate', copy.releaseDate], ['modified', copy.modifiedFilter],
   ] as const
 

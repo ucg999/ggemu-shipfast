@@ -18,7 +18,7 @@ function coinKeywords(id: string) {
 const sections = {
   pc: ['PC游戏', 'PC遊戲', 'PC Games', 'PCゲーム'],
   coin: ['赚币游戏', '賺幣遊戲', 'Earn Coins Games', 'コインゲーム', '赚币区 賺幣區 赚游戏币'],
-  companion: ['陪玩游戏', '陪玩遊戲', 'Companion Games', 'AIコンパニオンゲーム', 'AI陪玩 陪玩小姐姐'],
+  companion: ['改版街机游戏（可陪玩）', '改版街機遊戲（可陪玩）', 'Modified Arcade Games (Companions Available)', 'AIコンパニオンゲーム', '陪玩游戏 陪玩遊戲 Companion Games AI陪玩 陪玩小姐姐'],
   mini: ['小红书游戏', '小紅書遊戲', 'Mini Games', 'ミニゲーム', '小工具游戏 小工具遊戲 Xiaohongshu RedNote'],
 }
 const norm = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[\s\p{P}]+/gu, '')

@@ -31,7 +31,7 @@
 
   var companionDialog = document.getElementById('cheats-dialog');
   var rows = Array.from(companionDialog.querySelectorAll('.companion-row'));
-  if (rows.length && !['dino', 'dinodw'].includes(document.documentElement.dataset.arcadeGame)) {
+  if (rows.length && !['dino', 'dinodw', 'dino-shooting'].includes(document.documentElement.dataset.arcadeGame)) {
     var options = document.createElement('div');
     options.className = 'companion-choices';
     options.setAttribute('role', 'group');
@@ -61,7 +61,7 @@
   }
 
   var gameId = document.documentElement.dataset.arcadeGame;
-  var scoreEdges = { dino: [128, 256, 384], dinodw: [128, 256, 384], ffight: [128, 384], captcomm: [96, 192, 288, 384], wof: [128, 256, 384], knights: [128, 256, 384] }[gameId];
+  var scoreEdges = { 'dino-shooting': [128, 256, 384], dino: [128, 256, 384], dinodw: [128, 256, 384], ffight: [128, 384], captcomm: [96, 192, 288, 384], wof: [128, 256, 384], knights: [128, 256, 384] }[gameId];
   var labels = [];
   var nameBand = document.querySelector('.screen-top-band');
   var desktopBand = document.createElement('div');

@@ -8,9 +8,10 @@ import { hourlyData } from '#/lib/hourly-data-client'
 import { CoinTodayRankingRail, CoinTotalRankingDialog, useCoinTimeRankings } from './coin-playtime-rankings'
 import { cardBoards, hasCardBoard, type CardRankings } from '#/lib/coin-card-rankings'
 import { PlayerAvatar } from './player-avatar'
-import { PspLikeButton } from './psp-like-button'
+
 
 export function CoinEntertainmentLibrary({ locale }: { locale: Locale }) {
+
   const [counts, setCounts] = useState<Record<string, number>>({})
   const [sort, setSort] = useState<'popular' | 'latest'>('popular')
   const [rankingOpen, setRankingOpen] = useState(false)
@@ -38,23 +39,35 @@ export function CoinEntertainmentLibrary({ locale }: { locale: Locale }) {
   }, [])
   useEffect(() => {
     let alive = true
+    const confirmed: Record<string, number> = {}
+    const update = () => {
+      if (!alive) return
+      setCounts(Object.fromEntries(COIN_ENTERTAINMENT_GAMES.map(game => [
+        game.id,
+        Math.max(confirmed[game.id] ?? 0, hourlyData()?.confirmed('arcade', game.id) ?? 0) + (hourlyData()?.pending('arcade', game.id) ?? 0),
+      ])))
+    }
     const refresh = async () => {
       const rows = await Promise.all(COIN_ENTERTAINMENT_GAMES.map(async game => {
         try {
           const response = await fetch(`/api/raiden?game=${game.id}&visits=1`, { cache: 'no-store' })
           if (!response.ok) return null
           const data = await response.json()
+          if (Number.isSafeInteger(data.visits)) confirmed[game.id] = data.visits
           return Number.isSafeInteger(data.visits) ? [game.id, Math.max(data.visits, hourlyData()?.confirmed('arcade', game.id) ?? 0) + (hourlyData()?.pending('arcade', game.id) ?? 0)] as const : null
         } catch { return null }
       }))
       if (alive) setCounts(previous => ({ ...previous, ...Object.fromEntries(rows.filter(row => row !== null)) }))
     }
     void refresh()
+    window.addEventListener('ucg-heart-queued', update)
+    window.addEventListener('ucg-hearts-synced', update)
     const timer = window.setInterval(refresh, 3_600_000)
-    return () => { alive = false; clearInterval(timer) }
+    return () => { alive = false; clearInterval(timer); window.removeEventListener('ucg-heart-queued', update); window.removeEventListener('ucg-hearts-synced', update) }
   }, [])
   const games = [...COIN_ENTERTAINMENT_GAMES]
-  if (sort === 'popular') games.sort((a, b) => (counts[b.id] ?? 0) - (counts[a.id] ?? 0))
+  const heartCount = (id: string) => counts[id] ?? 0
+  if (sort === 'popular') games.sort((a, b) => heartCount(b.id) - heartCount(a.id))
   return <SiteLayout locale={locale}>
     <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <h1 className="mb-5 text-2xl font-black sm:text-4xl">{getCoinEntertainmentTitle(locale)}</h1>
@@ -73,15 +86,14 @@ export function CoinEntertainmentLibrary({ locale }: { locale: Locale }) {
           const board = hasCardBoard(game.id) ? cardBoards[game.id] : undefined
           const rows = hasCardBoard(game.id) ? cardRanks?.[game.id] : undefined
           return <article key={game.id} className="relative overflow-hidden rounded-xl border border-base-content/15 bg-base-200 shadow-md">
-            <a {...gameCardLinkEvents(game.id, game.id === 'coin-xydn' ? 'psp' : 'arcade')} href={getCoinEntertainmentHref(game.id, locale)} aria-label={game.name} className="group block">
+            <a {...gameCardLinkEvents(game.id, 'arcade')} href={getCoinEntertainmentHref(game.id, locale)} aria-label={game.name} className="group block">
               <img src={cover} alt={game.name} className="aspect-[3/4] w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]" loading="lazy" />
             </a>
               <div className={'flex min-w-0 items-center gap-2 px-2.5 py-2.5 sm:px-3' + (game.id === 'coin-xydn' ? ' psp-library-info' : '')}>
-                <a href={getCoinEntertainmentHref(game.id, locale)} {...gameCardLinkEvents(game.id, game.id === 'coin-xydn' ? 'psp' : 'arcade')} className="flex min-w-0 flex-1 items-center gap-2">
+                <a href={getCoinEntertainmentHref(game.id, locale)} {...gameCardLinkEvents(game.id, 'arcade')} className="flex min-w-0 flex-1 items-center gap-2">
                 <h2 className="min-w-0 flex-1 truncate text-xs font-medium sm:text-sm" title={game.name}>{game.name}</h2>
                 </a>
-                {game.id !== 'coin-xydn' && <RaidenVisitCount game={game.id} title={game.name} />}
-                {game.id === 'coin-xydn' && <PspLikeButton className="psp-library-like" gameId={game.id} locale={locale} />}
+                <RaidenVisitCount game={game.id} title={game.name} />
               </div>
             {board && <section className="border-t border-base-content/10 bg-base-100" aria-label={game.name + board.title + '前三名'}>
               {rows?.length ? <ol>

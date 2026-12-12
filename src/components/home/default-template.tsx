@@ -12,7 +12,7 @@ import {
 import { useRecentPlayedGames } from './recent-played-games'
 import type { HomeTemplateProps } from './types'
 import type { PublicGame } from '#/lib/ggemu'
-import { getGameDetail, getRandomPlayableGame, searchGames, searchLiveRooms } from '#/lib/ggemu'
+import { getHomeMahjongGames, getGameDetail, getRandomPlayableGame, searchGames, searchLiveRooms } from '#/lib/ggemu'
 import { getI18n } from '#/lib/i18n'
 import { getPlatformLabel } from '#/lib/platform-label'
 import { setDailyGameCoinMultiplier } from '#/lib/coin-wallet'
@@ -50,6 +50,15 @@ export function DefaultHomeTemplate(
     () => dedupeVideoGames([...visibleHomeGames, ...visibleLatestGames, ...visibleMostPlayedGames]),
     [visibleHomeGames, visibleLatestGames, visibleMostPlayedGames],
   )
+  const [mahjongGames, setMahjongGames] = useState<PublicGame[]>([])
+  const loadHomeMahjong = useServerFn(getHomeMahjongGames)
+  useEffect(() => {
+    let active = true
+    void loadHomeMahjong({ data: { locale: lang } }).then(games => {
+      if (active) setMahjongGames(games.filter(game => !isHiddenHomeGame(game)))
+    }).catch(() => {})
+    return () => { active = false }
+  }, [lang, loadHomeMahjong])
   const [showMobileRecent, setShowMobileRecent] = useState(false)
   const [rankingRows, setRankingRows] = useState<{ weekly: PublicGame[]; rising: PublicGame[] }>({ weekly: [], rising: [] })
   const loadRanking = useServerFn(searchGames)
@@ -90,30 +99,32 @@ export function DefaultHomeTemplate(
   const [featuredPopularGame, setFeaturedPopularGame] = useState<PublicGame | null>(() =>
     [...visibleHomeGames, ...visibleMostPlayedGames, ...visibleLatestGames].find(isKof97PlusGame) ?? null,
   )
-  const [heroHour, setHeroHour] = useState(() => Math.floor(Date.now() / 3_600_000))
+  const [heroRotationSlot, setHeroRotationSlot] = useState(() => Math.floor(Date.now() / 600_000))
   useEffect(() => {
     let timer: number
-    function syncHour() {
+    function syncRotation() {
       window.clearTimeout(timer)
       const now = Date.now()
-      setHeroHour(Math.floor(now / 3_600_000))
-      timer = window.setTimeout(syncHour, 3_600_000 - now % 3_600_000)
+      setHeroRotationSlot(Math.floor(now / 600_000))
+      timer = window.setTimeout(syncRotation, 600_000 - now % 600_000)
     }
-    syncHour()
-    window.addEventListener('pageshow', syncHour)
-    document.addEventListener('visibilitychange', syncHour)
+    syncRotation()
+    window.addEventListener('pageshow', syncRotation)
+    document.addEventListener('visibilitychange', syncRotation)
     return () => {
       window.clearTimeout(timer)
-      window.removeEventListener('pageshow', syncHour)
-      document.removeEventListener('visibilitychange', syncHour)
+      window.removeEventListener('pageshow', syncRotation)
+      document.removeEventListener('visibilitychange', syncRotation)
     }
   }, [])
+  const [leftHeroOffset, setLeftHeroOffset] = useState(0)
+  const [rightHeroOffset, setRightHeroOffset] = useState(0)
   const desktopHeroGames = useMemo(() => {
-    const gta = gtaTrilogy[heroHour % gtaTrilogy.length]
-    const selected = desktopVideoBatch ?? placeDailyMahjongGameFirst(randomVideoGames, desktopHeroGamePool.filter(isArcadeMahjongGame), lang)
+    const gta = gtaFeaturedGames[(heroRotationSlot + rightHeroOffset) % gtaFeaturedGames.length]
+    const selected = placeRotatingMahjongGameFirst(desktopVideoBatch ?? randomVideoGames, mahjongGames.length ? mahjongGames : desktopHeroGamePool.filter(isArcadeMahjongGame), lang, heroRotationSlot + leftHeroOffset)
     const otherGames = dedupeVideoGames([...selected, ...desktopHeroGamePool]).filter(game => getGameId(game) !== gta.url_slug)
     return [...otherGames.slice(0, 2), gta]
-  }, [desktopHeroGamePool, desktopVideoBatch, lang, randomVideoGames, heroHour])
+  }, [desktopHeroGamePool, desktopVideoBatch, lang, randomVideoGames, heroRotationSlot, mahjongGames, leftHeroOffset, rightHeroOffset])
   const [randomPopupGame, setRandomPopupGame] = useState<PublicGame | null>(null)
   const [randomPopupMultiplier, setRandomPopupMultiplier] = useState(2)
   const [isRandomGameLoading, setIsRandomGameLoading] = useState(false)
@@ -275,7 +286,7 @@ export function DefaultHomeTemplate(
           ) : null}
         </a>
         <a href={`/${lang}/multiplayer`} className="col-start-2 flex min-w-0 items-center justify-center gap-2 px-2 py-3 text-sm font-bold transition hover:bg-white/10 lg:gap-3 lg:px-4 lg:text-lg">
-          <img src="/shared/ai-companion/avatars/xiaomei.webp" alt="" width="24" height="24" className="h-6 w-6 shrink-0 rounded-full object-cover" />{lang === 'en' ? 'Arcade Games with Female Companions' : lang === 'zh-TW' ? '可以找陪玩小姐姐的街機遊戲' : '可以找陪玩小姐姐的街机游戏'}
+          <img src="/shared/ai-companion/avatars/xiaomei.webp" alt="" width="24" height="24" className="h-6 w-6 shrink-0 rounded-full object-cover" />{lang === 'en' ? 'Modified Arcade Games (Companions Available)' : lang === 'zh-TW' ? '改版街機遊戲（可陪玩）' : '改版街机游戏（可陪玩）'}
         </a>
         <a href={`/${lang}/platform/mahjong`} className="col-start-3 flex min-w-0 items-center justify-center gap-2 bg-amber-400/20 px-2 py-3 text-lg font-bold hover:bg-amber-400/30"><span aria-hidden="true" className="inline-flex h-7 w-5 shrink-0 items-center justify-center rounded-sm border border-green-800/30 bg-amber-50 text-base font-black leading-none text-green-700 shadow-sm">發</span>{lang === 'en' ? 'Arcade Mahjong' : lang === 'zh-TW' ? '街機麻將' : '街机麻将'}</a>
         <a href={`/${lang}/platform/classic`} className="col-start-4 flex min-w-0 items-center justify-center gap-2 px-2 py-3 text-lg font-bold hover:bg-white/10">{mobileModeLabels.mahjong}</a>
@@ -338,7 +349,7 @@ export function DefaultHomeTemplate(
       </nav>
       <nav className="home-multiplayer-bar grid w-full grid-cols-2 divide-x divide-white/25 lg:hidden bg-emerald-800 text-white">
         <a href={`/${lang}/multiplayer`} className="flex min-w-0 items-center justify-center gap-2 px-2 py-3 text-sm font-bold transition hover:bg-white/10 lg:gap-3 lg:px-4 lg:text-lg">
-          <img src="/shared/ai-companion/avatars/xiaomei.webp" alt="" width="24" height="24" className="h-6 w-6 shrink-0 rounded-full object-cover" />{lang === 'en' ? 'Arcade Games with Female Companions' : lang === 'zh-TW' ? '可以找陪玩小姐姐的街機遊戲' : '可以找陪玩小姐姐的街机游戏'}
+          <img src="/shared/ai-companion/avatars/xiaomei.webp" alt="" width="24" height="24" className="h-6 w-6 shrink-0 rounded-full object-cover" />{lang === 'en' ? 'Modified Arcade Games (Companions Available)' : lang === 'zh-TW' ? '改版街機遊戲（可陪玩）' : '改版街机游戏（可陪玩）'}
         </a>
         <a href={`/${lang}/pokemon`} className="flex min-w-0 items-center justify-center gap-2 px-2 py-3 text-sm font-bold hover:bg-white/10"><span aria-hidden="true">◓</span>{lang === 'en' ? 'Pokémon' : lang === 'zh-TW' ? '寶可夢專題' : lang === 'ja' ? 'ポケモン特集' : '宝可梦专题'}</a>
       </nav>
@@ -406,6 +417,16 @@ export function DefaultHomeTemplate(
                     <div className="flex min-w-0 flex-col items-center gap-1 px-1 pt-3 text-center">
                       <strong className="w-full truncate text-sm font-semibold text-black" title={displayName}>{displayName}</strong>
                       <span className="text-xs text-black/55">{getPlatformLabel(game.platform || '', lang)}</span>
+                      {index !== 1 && (
+                        <button
+                          className="mt-3 px-2 py-1 text-xs text-base-content/70 underline-offset-2 hover:underline focus-visible:underline"
+                          type="button"
+                          onClick={() => {
+                            if (index === 0) setLeftHeroOffset(value => value + 1)
+                            else setRightHeroOffset(value => value + 1)
+                          }}
+                        >{lang === 'en' ? 'Another game' : lang === 'zh-TW' ? '換一款' : lang === 'ja' ? '別のゲーム' : '换一款'}</button>
+                      )}
                       {index === 1 ? <>
                         {desktopHeroGamePool.length > desktopHeroGames.length ? (
                           <button
@@ -1039,7 +1060,13 @@ function getShanghaiDateTimeKey(date: Date) {
   return { dayKey: `${values.year}-${values.month}-${values.day}`, hourKey: `${values.year}-${values.month}-${values.day}:${values.hour}` }
 }
 
-const gtaTrilogy: PublicGame[] = [
+const gtaFeaturedGames: PublicGame[] = [
+  {
+    url_slug: 'grand-theft-auto-v-html5-2013',
+    name: 'Grand Theft Auto V',
+    platform: 'HTML5',
+    game_cover: 'https://storage.ggemu.com/games/6b1ca45c816fad0d20e03453/game_cover.jpg',
+  },
   {
     "url_slug": "grand-theft-auto-iii-html5-2001",
     "name": "Grand Theft Auto III",
@@ -1088,19 +1115,20 @@ function selectHourlyDesktopHeroGames(
   return middleGame ? [leftGame, middleGame, rightGame] : [leftGame, rightGame]
 }
 
-function placeDailyMahjongGameFirst(
+function placeRotatingMahjongGameFirst(
   heroGames: Array<PublicGame>,
   mahjongGames: Array<PublicGame>,
   locale: string,
+  rotationSlot: number,
 ) {
   const candidates = dedupeVideoGames(mahjongGames).filter(game => getGameId(game))
   if (candidates.length === 0) return heroGames
 
-  const { dayKey } = getShanghaiDateTimeKey(new Date())
+  const dayKey = String(Math.floor(rotationSlot / 144))
   const dailyMahjongGame = [...candidates].sort((left, right) => (
     dailyGameScore(`${dayKey}:desktop-mahjong-hero:${locale}:${getGameId(left)}`) -
     dailyGameScore(`${dayKey}:desktop-mahjong-hero:${locale}:${getGameId(right)}`)
-  ))[0]
+  ))[rotationSlot % candidates.length]
   const dailyGameId = getGameId(dailyMahjongGame)
   const hourlyVideoGame = heroGames[1]
   const hourlyVideoGameId = hourlyVideoGame ? getGameId(hourlyVideoGame) : ''

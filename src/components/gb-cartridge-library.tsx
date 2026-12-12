@@ -1,5 +1,5 @@
 import { recordGameCardEntry } from './game-card-entry'
-import { PspLikeButton } from './psp-like-button'
+import { PspLikeButton, useGameLikeCounts } from './psp-like-button'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { SiteLayout } from '#/components/site-layout'
@@ -26,7 +26,8 @@ export function GbCartridgeLibrary({ lang }: { lang: Locale }) {
   const play = { en: 'Play', ja: '遊ぶ', 'zh-CN': '开始游戏', 'zh-TW': '開始遊戲' }[lang]
   const [previewing, setPreviewing] = useState<string | null>(null)
   const [playing, setPlaying] = useState<string | null>(null)
-  const [sortField, setSortField] = useState<'name' | 'random' | 'updatedAt' | 'releaseDate'>('updatedAt')
+  const likeCounts = useGameLikeCounts()
+  const [sortField, setSortField] = useState<'popular' | 'name' | 'random' | 'updatedAt' | 'releaseDate'>('popular')
   const [reverse, setReverse] = useState(false)
   const [searchField, setSearchField] = useState<'genre' | 'publisher' | null>(null)
   const [query, setQuery] = useState('')
@@ -46,12 +47,13 @@ export function GbCartridgeLibrary({ lang }: { lang: Locale }) {
       return value.toLocaleLowerCase().includes(keyword)
     })
     const result = [...filtered]
-    if (sortField === 'random') result.sort(() => Math.random() - 0.5)
+    if (sortField === 'popular') result.sort((a, b) => (likeCounts['gb-' + b.id] ?? 0) - (likeCounts['gb-' + a.id] ?? 0))
+    else if (sortField === 'random') result.sort(() => Math.random() - 0.5)
     else if (sortField === 'name') result.sort((a, b) => a.title.localeCompare(b.title, lang))
     else if (sortField === 'updatedAt') result.sort((a, b) => Date.parse(CARTRIDGE_UPDATED_AT[b.id]) - Date.parse(CARTRIDGE_UPDATED_AT[a.id]))
     else result.sort((a, b) => a.releaseDate.localeCompare(b.releaseDate))
     return reverse ? result.reverse() : result
-  }, [lang, query, reverse, sortField, searchField])
+  }, [likeCounts, lang, query, reverse, sortField, searchField])
 
   useEffect(() => {
     if (!searchOpen) return
@@ -72,7 +74,7 @@ export function GbCartridgeLibrary({ lang }: { lang: Locale }) {
         <header className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-8">
           <div><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{copy.title}</h1><p className="mt-1 text-sm text-base-content/50">{copy.count(CARTRIDGES.length)}</p></div>
           <div className="relative flex items-center gap-1 text-sm">
-            {([['name', copy.gameName], ['random', copy.random], ['updatedAt', copy.updatedAt], ['genre', copy.genre], ['publisher', copy.publisher], ['releaseDate', copy.releaseDate]] as const).map(([field, label]) => <button
+            {([['popular', lang === 'en' ? 'Most popular' : '最受欢迎'], ['name', copy.gameName], ['random', copy.random], ['updatedAt', copy.updatedAt], ['genre', copy.genre], ['publisher', copy.publisher], ['releaseDate', copy.releaseDate]] as const).map(([field, label]) => <button
               className={`btn btn-ghost btn-sm ${sortField === field || searchField === field ? 'font-semibold text-error' : ''}`}
               data-gb-filter=""
               key={field}

@@ -1,4 +1,12 @@
 const articles = {
+  'grand-theft-auto-v-html5-2013': {
+    title: 'GTA V：三个人的洛圣都',
+    story: '迈克尔、富兰克林与崔佛有着截然不同的生活，却因为一连串劫案走到一起。故事穿过洛圣都的商业街、住宅区与布莱恩郡的荒野，让三人的野心、旧账和选择不断交织。',
+    heading: '从街头任务到劫案筹备',
+    tip: '驾驶、枪战与任务中的人物配合构成了冒险的主要节奏。先跟随任务提示熟悉街区和路线，再探索城市外的公路与山地。追车时留意路口和车辆制动距离，交火时利用掩体，并观察任务是否要求保留目标或保护同伴。',
+    controls: '进入游戏后先查看当前网页版提供的操作说明，确认移动、视角、上下车和射击按键。第一次驾驶时找一段空旷道路练习刹车和转向。遇到加载画面先等待完成，再按页面提示开始；需要保存进度时，使用当前版本实际提供的存档功能。',
+    source: 'https://www.rockstargames.com/gta-v',
+  },
   'grand-theft-auto-iii-html5-2001': {
     title: 'GTA III：第一次穿过自由城',
     story: '一次抢劫后的背叛把克劳德送上囚车，一场意外又让他重获自由。波特兰区是这段故事的起点。码头边的货车、街口的高架铁路和山坡上的住宅区，让这座城市的不同街区各有辨识度。',
@@ -18,7 +26,7 @@ const articles = {
 } as const
 
 export function ClassicGtaIntroduction({ gameId }: { gameId: string }) {
-  if (gameId !== 'grand-theft-auto-iii-html5-2001' && gameId !== 'san-andreas-html5-2004') return null
+  if (gameId !== 'grand-theft-auto-v-html5-2013' && gameId !== 'grand-theft-auto-iii-html5-2001' && gameId !== 'san-andreas-html5-2004') return null
   const article = articles[gameId]
   return <section className="max-w-5xl rounded-box border border-base-300 bg-base-100 p-5 shadow-sm sm:p-7">
     <h2 className="text-2xl font-semibold">{article.title}</h2>

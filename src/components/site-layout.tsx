@@ -1136,8 +1136,8 @@ function DesktopUnifiedHeaderNavigation({
               <li><Link params={{ locale, rankingId: 'weekly' }} to="/$locale/rankings/$rankingId">{layout.weeklyPopularGames}</Link></li>
               <li><Link params={{ locale, rankingId: 'rising' }} to="/$locale/rankings/$rankingId">{layout.fastestGrowingGames}</Link></li>
           </ul> : <ul className="menu w-52 shrink-0 border-l border-black/10 p-2">
-            <li><Link className={isCartridgeLibraryNew('fc-cartridges') ? 'library-update-highlight font-semibold' : undefined} params={{ locale, platformId: 'fc-cartridges' }} to="/$locale/platform/$platformId">{locale === 'en' ? 'FC Cartridge Collection' : locale === 'zh-TW' ? 'FC卡帶收藏' : 'FC卡带收藏'}</Link></li>
-            <li><Link className={isCartridgeLibraryNew('gb-cartridges') ? 'library-update-highlight font-semibold' : undefined} params={{ locale, platformId: 'gb-cartridges' }} to="/$locale/platform/$platformId">{locale === 'en' ? 'GB Cartridge Collection' : locale === 'zh-TW' ? 'GB卡帶收藏' : 'GB卡带收藏'}</Link></li>
+            <li><Link className={undefined} params={{ locale, platformId: 'fc-cartridges' }} to="/$locale/platform/$platformId">{locale === 'en' ? 'FC Cartridge Collection' : locale === 'zh-TW' ? 'FC卡帶收藏' : 'FC卡带收藏'}</Link></li>
+            <li><Link className={undefined} params={{ locale, platformId: 'gb-cartridges' }} to="/$locale/platform/$platformId">{locale === 'en' ? 'GB Cartridge Collection' : locale === 'zh-TW' ? 'GB卡帶收藏' : 'GB卡带收藏'}</Link></li>
             <li><Link className={isCartridgeLibraryNew('psp') ? 'library-update-highlight font-semibold' : undefined} params={{ locale, platformId: 'psp' }} to="/$locale/platform/$platformId">{locale === 'en' ? 'PSP Game Library' : locale === 'zh-TW' ? 'PSP遊戲庫' : locale === 'ja' ? 'PSPゲームライブラリ' : 'PSP游戏库'}</Link></li>
             <li><Link className={isCartridgeLibraryNew('switch') ? 'library-update-highlight font-semibold' : undefined} params={{ locale, platformId: 'switch' }} to="/$locale/platform/$platformId">{locale === 'en' ? 'Switch Game Library' : locale === 'zh-TW' ? 'Switch遊戲庫' : locale === 'ja' ? 'Switchゲームライブラリ' : 'Switch游戏库'}</Link></li>
           </ul>}
@@ -1158,7 +1158,7 @@ function DesktopUnifiedHeaderNavigation({
           <Link className={`${linkClass} whitespace-nowrap`} to="/$locale/platform/$platformId" params={{ locale: locale, platformId: 'pc' }}>{locale === 'en' ? 'PC Games' : locale === 'zh-TW' ? 'PC遊戲' : locale === 'ja' ? 'PCゲーム' : 'PC游戏'}</Link>
         </div>
         <div className="desktop-unified-nav-secondary flex min-w-0 items-center gap-1">
-          <Link className={`${linkClass} ${isCartridgeLibraryNew('fc-cartridges') ? 'library-update-highlight font-semibold' : ''}`} params={{ locale, platformId: 'fc-cartridges' }} to="/$locale/platform/$platformId">{locale === 'en' ? 'FC Games' : locale === 'zh-TW' ? 'FC遊戲' : locale === 'ja' ? 'FCゲーム' : 'FC游戏'}</Link>
+          <Link className={`${linkClass} ${''}`} params={{ locale, platformId: 'fc-cartridges' }} to="/$locale/platform/$platformId">{locale === 'en' ? 'FC Games' : locale === 'zh-TW' ? 'FC遊戲' : locale === 'ja' ? 'FCゲーム' : 'FC游戏'}</Link>
           <Link className={linkClass} params={{ locale }} to="/$locale/arcade">{locale === 'en' ? 'Arcade Games' : locale === 'zh-TW' ? '街機遊戲' : locale === 'ja' ? 'アーケードゲーム' : '街机游戏'}</Link>
           <Link className={`${linkClass} text-amber-700`} params={{ locale }} to="/$locale/rankings/coins"><i className="ri-trophy-line mr-1" />{locale === 'en' ? 'Rankings' : '排行榜'}</Link>
           <Link className={`${linkClass} text-[#7a2f23]`} params={{ locale }} to="/$locale/wanted"><i className="ri-file-warning-line mr-1" />{locale === 'en' ? 'Wanted' : '悬赏令'}</Link>

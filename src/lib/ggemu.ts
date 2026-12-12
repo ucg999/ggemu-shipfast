@@ -657,6 +657,10 @@ export async function loadMahjongGames(locale: Locale) {
   return loadCuratedGames(locale, ARCADE_MAHJONG_GAME_QUERIES, ARCADE_MAHJONG_NEW_GAMES)
 }
 
+export const getHomeMahjongGames = createServerFn({ method: 'GET' })
+  .validator((payload: { locale: Locale }) => ({ locale: normalizeLocale(payload.locale) }))
+  .handler(({ data }) => loadMahjongGames(data.locale))
+
 export async function loadCuratedGames(locale: Locale, queries: readonly string[], additions: readonly PublicGame[]) {
   const results = await Promise.all(queries.map(query => searchGames({
     data: { locale, query, sort: 'popular', page: 1, limit: 10 },

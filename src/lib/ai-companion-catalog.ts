@@ -7,7 +7,7 @@ export const AI_COMPANIONS = [
 ] as const
 export type AiPersona = typeof AI_COMPANIONS[number]['id']
 export type CompanionGame = { id:string; title:string; href:string; category:string; slots:number; team:boolean }
-const cpsSlots: Record<string,number> = { dino:3, dinodw:3, ffight:2, captcomm:4, wof:3, knights:3, raiden:2, fireshrk:2, karatblz:4 }
+const cpsSlots: Record<string,number> = { 'dino-shooting':3, dino:3, dinodw:3, ffight:2, captcomm:4, wof:3, knights:3, raiden:2, fireshrk:2, karatblz:4 }
 export const COMPANION_GAMES: CompanionGame[] = [
   ...arcadeLibrary.map(g=>({id:g.id,title:g.title,href:g.href,category:'街机',slots:cpsSlots[g.id]||1,team:!!g.aiCompanion})),
 ]

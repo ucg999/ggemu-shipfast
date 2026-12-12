@@ -8,6 +8,13 @@ let startingHand=false;
 async function startHand(){
  const challenge=window.MahjongChallenge, native=window.sdmg641Native;
  if(startingHand||!challenge||challenge.blocked()||!window.sdmg641Wallet?.canPlay())return;
+ const beforeStart = native.read();
+ if (!beforeStart) return;
+ if (beforeStart.phase === 1) {
+   // Check rewards before automatic betting can lower credit below the threshold.
+   challenge.boundary(beforeStart);
+   if (challenge.blocked()) return;
+ }
  if(!challenge.isIdle()){pulseKey('Digit1','1',true);return;}
  startingHand=true;
  try{const value=native.read(); const count=Math.max(0,Math.min(challenge.multiplier()-value.bet,value.credit));

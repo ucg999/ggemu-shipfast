@@ -181,7 +181,16 @@ export const Route = createFileRoute('/api/raiden')({ server: { handlers: {
     const db = await rankingDb()
     let cache=caches.get(game)
     if(visitsOnly){
-      const row=await cachedPublicRanking('arcade-visits-hourly-v3:' + game, 3600, () => db.prepare('SELECT visits FROM raiden_visit_totals WHERE game=?').bind(game).first<{visits:number|string}>(), url.searchParams.get('refresh') === '1')
+      if (game === 'coin-xydn') {
+        // Drain legacy likes atomically, including delayed submissions from older tabs.
+        await db.transaction(async tx => {
+          const legacy = await tx.prepare("DELETE FROM psp_game_likes WHERE game_id='coin-xydn' RETURNING like_count").first<{ like_count: number }>()
+          if (legacy && Number(legacy.like_count) > 0) {
+            await tx.prepare("INSERT INTO raiden_visit_totals(game,visits) VALUES ('coin-xydn',?) ON CONFLICT(game) DO UPDATE SET visits=raiden_visit_totals.visits+excluded.visits").bind(Number(legacy.like_count)).run()
+          }
+        })
+      }
+      const row=await cachedPublicRanking('arcade-visits-hourly-v3:' + game, 3600, () => db.prepare('SELECT visits FROM raiden_visit_totals WHERE game=?').bind(game).first<{visits:number|string}>(), game === 'coin-xydn' || url.searchParams.get('refresh') === '1')
       const cacheControl = games.has(game) ? 'public,max-age=60' : 'no-store'
       return Response.json({visits:Number(row?.visits||0)},{headers:{'Cache-Control':cacheControl}})
     }

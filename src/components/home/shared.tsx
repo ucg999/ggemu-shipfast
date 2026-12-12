@@ -429,8 +429,8 @@ export function SearchForm({
               <li><Link params={{ locale: lang, rankingId: 'weekly' }} to="/$locale/rankings/$rankingId">{getI18n(lang).layout.weeklyPopularGames}</Link></li>
               <li><Link params={{ locale: lang, rankingId: 'rising' }} to="/$locale/rankings/$rankingId">{getI18n(lang).layout.fastestGrowingGames}</Link></li>
             </ul> : <ul className="menu w-52 shrink-0 border-l border-black/10 p-2">
-              <li><Link className={isCartridgeLibraryNew('fc-cartridges') ? 'library-update-highlight font-semibold' : undefined} params={{ locale: lang, platformId: 'fc-cartridges' }} to="/$locale/platform/$platformId">{lang === 'en' ? 'FC Cartridge Collection' : lang === 'zh-TW' ? 'FC卡帶收藏' : 'FC卡带收藏'}</Link></li>
-              <li><Link className={isCartridgeLibraryNew('gb-cartridges') ? 'library-update-highlight font-semibold' : undefined} params={{ locale: lang, platformId: 'gb-cartridges' }} to="/$locale/platform/$platformId">{lang === 'en' ? 'GB Cartridge Collection' : lang === 'zh-TW' ? 'GB卡帶收藏' : 'GB卡带收藏'}</Link></li>
+              <li><Link className={undefined} params={{ locale: lang, platformId: 'fc-cartridges' }} to="/$locale/platform/$platformId">{lang === 'en' ? 'FC Cartridge Collection' : lang === 'zh-TW' ? 'FC卡帶收藏' : 'FC卡带收藏'}</Link></li>
+              <li><Link className={undefined} params={{ locale: lang, platformId: 'gb-cartridges' }} to="/$locale/platform/$platformId">{lang === 'en' ? 'GB Cartridge Collection' : lang === 'zh-TW' ? 'GB卡帶收藏' : 'GB卡带收藏'}</Link></li>
               <li><Link className={isCartridgeLibraryNew('psp') ? 'library-update-highlight font-semibold' : undefined} params={{ locale: lang, platformId: 'psp' }} to="/$locale/platform/$platformId">{lang === 'en' ? 'PSP Game Library' : lang === 'zh-TW' ? 'PSP遊戲庫' : lang === 'ja' ? 'PSPゲームライブラリ' : 'PSP游戏库'}</Link></li>
               <li><Link className={isCartridgeLibraryNew('switch') ? 'library-update-highlight font-semibold' : undefined} params={{ locale: lang, platformId: 'switch' }} to="/$locale/platform/$platformId">{lang === 'en' ? 'Switch Game Library' : lang === 'zh-TW' ? 'Switch遊戲庫' : lang === 'ja' ? 'Switchゲームライブラリ' : 'Switch游戏库'}</Link></li>
             </ul>}
@@ -453,7 +453,7 @@ export function SearchForm({
         </div>
         <Link className={`flex h-9 items-center whitespace-nowrap px-2 text-sm transition hover:text-white ${isCartridgeLibraryNew('psp') ? 'library-update-highlight font-semibold' : 'font-normal text-white/95'}`} params={{ locale: lang, platformId: 'psp' }} to="/$locale/platform/$platformId">PSP</Link>
         <Link className={`flex h-9 items-center whitespace-nowrap px-2 text-sm transition hover:text-white ${isCartridgeLibraryNew('switch') ? 'library-update-highlight font-semibold' : 'font-normal text-white/95'}`} params={{ locale: lang, platformId: 'switch' }} to="/$locale/platform/$platformId">Switch</Link>
-        <Link className={`flex h-9 items-center whitespace-nowrap px-2 text-sm transition hover:text-white ${isCartridgeLibraryNew('fc-cartridges') ? 'library-update-highlight font-semibold' : 'font-normal text-white/95'}`} params={{ locale: lang, platformId: 'fc-cartridges' }} to="/$locale/platform/$platformId">{lang === 'en' ? 'FC Cartridges' : lang === 'zh-TW' ? 'FC卡帶收藏' : 'FC卡带收藏'}</Link>
+        <Link className={`flex h-9 items-center whitespace-nowrap px-2 text-sm transition hover:text-white ${'font-normal text-white/95'}`} params={{ locale: lang, platformId: 'fc-cartridges' }} to="/$locale/platform/$platformId">{lang === 'en' ? 'FC Cartridges' : lang === 'zh-TW' ? 'FC卡帶收藏' : 'FC卡带收藏'}</Link>
         <div className="flex h-9 w-[172px] shrink-0 items-center rounded-full border border-rose-200 bg-rose-50 shadow-sm transition focus-within:border-rose-300 focus-within:bg-white">
           <label className="flex h-full min-w-0 flex-1 items-center gap-1.5 pl-2.5">
             <i className="ri-search-line shrink-0 text-base text-gray-500" />

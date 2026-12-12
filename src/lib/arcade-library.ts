@@ -1,4 +1,5 @@
 export const arcadeLibrary = [
+  { id: 'dino-shooting', title: '恐龙快打：射击版', english: 'Cadillacs and Dinosaurs: Shooting Edition', genre: 'action', href: '/arcade-online/dino-shooting/index.html', cover: '/arcade-online/dino-shooting/cover.webp', platform: 'arcade', modified: true, aiCompanion: true },
   { id: 'kof97ts', title: '拳皇97：屠蛇版-终极决战', english: 'The King of Fighters 97: Battle with Orochi', genre: 'fighting', href: '/arcade-online/kof97ts/index.html', cover: '/arcade-online/kof97ts/cover-orochi-final-20261208.webp', platform: 'arcade', modified: true, aiCompanion: false },
   { id: 'raiden', title: '雷电', english: 'Raiden', genre: 'shooter', href: '/raiden-online/index.html', cover: '/raiden-online/cover.webp', platform: 'arcade', aiCompanion: true },
   { id: 'sf2cemtbd', title: '街头霸王MIX波动版', english: 'Street Fighter II Champion Edition Modified', genre: 'fighting', href: '/arcade-online/sf2cemtbd/index.html', cover: '/arcade-online/sf2cemtbd/cover.webp', platform: 'arcade', modified: true, aiCompanion: false },

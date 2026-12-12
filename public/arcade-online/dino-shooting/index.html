@@ -1,0 +1,330 @@
+<!doctype html>
+<html data-desktop-aperture data-arcade-game="dino-shooting" lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+    <meta name="theme-color" content="#d6d6d8" />
+    <meta name="arcade-template-version" content="1.0" />
+    <title>恐龙快打：射击版 - 街机</title>
+    <link rel="stylesheet" href="./assets/style.css" />
+    <style>
+      /* 扩大十字键透明触控区，保持可见按键尺寸与原位置不变。 */
+      .dpad {
+        top: 64px;
+        left: 1px;
+        width: 166px;
+        height: 166px;
+        padding: 14px;
+        grid-template: repeat(3, 46px) / repeat(3, 46px);
+      }
+    </style>
+    <link rel="stylesheet" href="./assets/minitool-fixes.css?v=join-inline" />
+<link rel="stylesheet" href="./assets/save-card-preview.css" />
+<link rel="stylesheet" href="./assets/arcade.css?v=dino-controls3">
+<link rel="stylesheet" href="./assets/cloud-rank.css">
+<link rel="stylesheet" href="/raiden-online/assets/rank-design.css"><link rel="stylesheet" href="/raiden-online/assets/web-layout.css?v=screen-filter2"><link rel="stylesheet" href="../website.css?v=portrait-controls4"><script type="module" src="/shared/mini-game-task-progress.js?v=1"></script><script src="/shared/hourly-data.js?v=2"></script><script src="/shared/local-member-wallet.js?v=hourly-exit-1"></script><script src="/shared/member-access.js?v=hourly-exit-1"></script><script src="/shared/arcade-player-identity.js?v=1"></script></head>
+  <body>
+    <main class="console-shell">
+      <section class="screen-frame" aria-label="街机游戏画面">
+        <div class="screen-top-band" aria-hidden="true"></div>
+        <div class="screen-ratio"><canvas id="screen" width="384" height="256"></canvas></div>
+        <div class="screen-bottom-band">
+          <span class="console-brand">ucg999游戏历险记</span>
+          <button class="orientation-toggle" data-action="haptic" aria-pressed="true">振动开</button>
+          <button class="orientation-toggle" data-action="orientation">横屏</button>
+          <button class="orientation-toggle" data-action="sound" aria-pressed="true">声音开</button>
+          <button class="orientation-toggle" data-action="shell-color">变色</button>
+        </div>
+        <div id="loading-tip">正在准备街机核心……</div>
+      </section>
+      <section class="controls" aria-label="街机虚拟按键">
+        <div class="dpad joystick-mode" data-direction-color="red" aria-label="方向摇杆">
+          <span class="diagonal-mark diagonal-ul" aria-hidden="true"></span>
+          <span class="diagonal-mark diagonal-ur" aria-hidden="true"></span>
+          <span class="diagonal-mark diagonal-dl" aria-hidden="true"></span>
+          <span class="diagonal-mark diagonal-dr" aria-hidden="true"></span>
+          <button class="direction up" data-key="6" aria-label="上"></button>
+          <button class="direction left" data-key="5" aria-label="左"></button>
+          <i></i>
+          <button class="direction right" data-key="4" aria-label="右"></button>
+          <button class="direction down" data-key="7" aria-label="下"></button>
+          <div class="joystick" aria-hidden="true">
+            <svg class="joystick-markers" viewBox="0 0 100 100" focusable="false">
+              <path d="M50 5l-3 5.5h6z"/>
+              <path d="M50 5l-3 5.5h6z" transform="rotate(45 50 50)"/>
+              <path d="M50 5l-3 5.5h6z" transform="rotate(90 50 50)"/>
+              <path d="M50 5l-3 5.5h6z" transform="rotate(135 50 50)"/>
+              <path d="M50 5l-3 5.5h6z" transform="rotate(180 50 50)"/>
+              <path d="M50 5l-3 5.5h6z" transform="rotate(225 50 50)"/>
+              <path d="M50 5l-3 5.5h6z" transform="rotate(270 50 50)"/>
+              <path d="M50 5l-3 5.5h6z" transform="rotate(315 50 50)"/>
+            </svg>
+            <span class="joystick-thumb"></span>
+          </div>
+        </div>
+        <div class="action-buttons">
+          <button class="action b" data-key="1"><span>跳</span></button>
+          <button class="action a" data-key="0"><span>拳</span></button>
+          <button class="technique-key" type="button" aria-label="特技，下上拳" aria-pressed="false"><span>特技</span></button>
+        </div>
+        <div class="system-buttons">
+          <button type="button" data-action="mid-join"><span>中途加入</span></button>
+          <button data-key="2"><span>投币</span></button>
+          <button data-key="3"><span>开始</span></button>
+        </div>
+        <div class="combo-key-layer"><button class="combo-key action arcade-round-combo" data-combo-slot="1" data-keys="0,1" data-combo-name="绝招" aria-label="组合键1：绝招，拳+跳"><span>绝招</span></button><button class="combo-key action arcade-round-combo" data-combo-slot="2" data-keys="0,1" aria-label="组合键2：A+B" hidden><span>A+B</span></button><button class="combo-key action arcade-round-combo" data-combo-slot="3" data-keys="0,1" aria-label="组合键3：A+B" hidden><span>A+B</span></button></div>
+      </section>
+      <nav class="function-bar" aria-label="游戏功能">
+        <button data-action="save">存档</button>
+        <button data-action="cheats" aria-haspopup="dialog">陪玩设置</button>
+        <button data-action="menu" aria-haspopup="dialog">菜单</button>
+        <button data-action="record" hidden aria-hidden="true" tabindex="-1"></button>
+      </nav>
+      <div id="status" role="status"></div>
+    </main>
+    <div class="combo-position-toolbar" hidden><span>拖动按键或功能区调整位置</span><div class="key-scale-controls"><button data-action="shrink-control" aria-label="缩小选中按键">−</button><output id="key-scale-status">先点选要缩放的按键</output><button data-action="grow-control" aria-label="放大选中按键">＋</button></div><button data-action="reset-control-positions">恢复默认</button><button data-action="confirm-combo-position">确认位置</button></div>
+    <div class="save-dialog-backdrop" id="utility-menu" hidden>
+      <section class="save-dialog utility-panel" role="dialog" aria-modal="true" aria-labelledby="utility-title">
+        <h2 id="utility-title">游戏菜单</h2>
+        <div class="utility-options">
+          <div class="direction-mode-options" role="group" aria-label="方向控制">
+            <button type="button" data-direction-mode="dpad" aria-pressed="false">十字键</button>
+            <button type="button" data-direction-mode="joystick" aria-pressed="true">摇杆</button>
+          </div>
+          <div class="direction-color-options" role="group" aria-label="方向键配色">
+            <button type="button" data-direction-color="black" aria-pressed="false" aria-label="黑色"></button>
+            <button type="button" data-direction-color="red" aria-pressed="true" aria-label="大红"></button>
+            <button type="button" data-direction-color="yellow" aria-pressed="false" aria-label="亮黄"></button>
+            <button type="button" data-direction-color="green" aria-pressed="false" aria-label="绿色"></button>
+            <button type="button" data-direction-color="blue" aria-pressed="false" aria-label="蓝色"></button>
+          </div>
+          <button type="button" data-action="combo">组合键（关）</button>
+          <button type="button" data-action="position-controls">调整按键位置</button>
+          <button type="button" data-action="rapid" hidden>按键连发（关）</button>
+          <button type="button" data-action="hold-settings" aria-haspopup="dialog">按键长按（关）</button>
+          <button type="button" data-action="screenshot">截图</button>
+          <button type="button" data-action="restart-game">重新进入游戏</button>
+          <button type="button" data-action="close-menu">关闭菜单</button>
+        </div>
+      </section>
+    </div>
+    <div class="save-dialog-backdrop" id="hold-dialog" hidden>
+      <section class="save-dialog utility-panel" role="dialog" aria-modal="true" aria-labelledby="hold-title">
+        <h2 id="hold-title">按键长按</h2>
+        <p id="hold-help" class="cheat-help">勾选要启用长按的按键。回到游戏后，每个键点一下持续按住，再点一下松开。</p>
+        <div class="combo-options" role="group" aria-label="可长按的按键" aria-describedby="hold-help">
+          <label><input type="checkbox" value="0">拳</label>
+          <label><input type="checkbox" value="1">跳</label>
+          
+          
+        </div>
+        <p id="hold-status" role="status">已选择 0/4</p>
+        <button type="button" data-action="apply-hold">确定并返回游戏</button>
+        <button type="button" data-action="close-hold">返回菜单</button>
+      </section>
+    </div>
+    <div class="save-dialog-backdrop" id="combo-dialog" hidden>
+      <section class="save-dialog utility-panel" role="dialog" aria-modal="true" aria-labelledby="combo-title" tabindex="-1">
+        <h2 id="combo-title">组合键设置</h2>
+        <label for="combo-slot">选择组合键</label><select id="combo-slot"><option value="0">组合键1</option><option value="1">组合键2</option><option value="2">组合键3</option></select>
+        <label for="combo-name">按键名称</label><input id="combo-name" type="text" maxlength="16" autocomplete="off" placeholder="例如：保险、绝招"><p class="cheat-help">名称最多8个字，留空时显示组合。选择方向、拳或跳，最多设置3个组合键。</p>
+        <div class="combo-options"><label><input type="checkbox" value="0" checked>拳</label><label><input type="checkbox" value="1" checked>跳</label><label><input type="checkbox" value="6" >上</label><label><input type="checkbox" value="7" >下</label><label><input type="checkbox" value="5" >左</label><label><input type="checkbox" value="4" >右</label></div>
+        <p id="combo-status" role="status">已选择2/4：A+B</p>
+        <button data-action="apply-combo">保存并开启组合键</button>
+        <button data-action="disable-combo">关闭当前组合键</button>
+        <button data-action="disable-all-combos">关闭所有组合键</button>
+        <button data-action="close-combo">返回菜单</button>
+      </section>
+    </div>
+    <div class="save-dialog-backdrop" id="cheats-dialog" hidden>
+      <section class="save-dialog utility-panel" role="dialog" aria-modal="true" aria-labelledby="cheats-title">
+        <h2 id="cheats-title">陪玩设置</h2>
+        <div class="companion-row">
+          <span id="companion-title-2" class="companion-caption">2P：我来帮你</span>
+          <div id="companion-join-mode-2" data-player="2" class="companion-choices" role="group" aria-labelledby="companion-title-2" aria-label="2P电脑队友加入方式">
+            <label><input type="radio" name="companion-mode-2" value="random" checked><span>允许联机</span></label>
+            <label><input type="radio" name="companion-mode-2" value="off"><span>不联机</span></label>
+          </div>
+        </div>
+                <div class="companion-row">
+          <span id="companion-title-3" class="companion-caption">3P：我来帮你</span>
+          <div id="companion-join-mode-3" data-player="3" class="companion-choices" role="group" aria-labelledby="companion-title-3" aria-label="3P电脑队友加入方式">
+            <label><input type="radio" name="companion-mode-3" value="random" checked><span>允许联机</span></label>
+            <label><input type="radio" name="companion-mode-3" value="off"><span>不联机</span></label>
+          </div>
+        </div>
+<button type="button" class="companion-rescue" data-action="rescue-companions">恢复</button>
+        <p class="companion-rescue-help">让在场队友跟随 1P。</p>
+        <p class="companion-help">模拟联机</p>
+        <fieldset class="speed-options" hidden>
+          <legend>游戏速度</legend>
+          <div class="speed-choices">
+            <label><input type="radio" name="game-speed" value="1" checked><span>×1</span></label>
+            <label><input type="radio" name="game-speed" value="2"><span>×2</span></label>
+            <label><input type="radio" name="game-speed" value="3"><span>×3</span></label>
+            <label><input type="radio" name="game-speed" value="5"><span>×5</span></label>
+          </div>
+        </fieldset>
+        <details id="cheat-editor">
+          <summary>添加金手指</summary>
+          <form id="cheat-form">
+            <label for="cheat-description">描述（备注）</label>
+            <input type="text" id="cheat-description" maxlength="60" autocomplete="off" placeholder="给这条金手指起个名字">
+            <label for="cheat-format">代码类型</label>
+            <select id="cheat-format">
+              <option value="detect">自动识别（Auto Detect）</option>
+              <option value="raw">RAW（带冒号）</option>
+              <option value="shark">GameShark（8+8）</option>
+              <option value="codebreaker">CodeBreaker（8+4）</option>
+              <optgroup label="手动指定版本和加密方式">
+                <option value="shark-raw">GameShark / AR v1–v2（原码）</option>
+                <option value="shark-encrypted">GameShark / AR v1–v2（加密）</option>
+                <option value="replay-raw">Action Replay v3 / AR MAX（原码）</option>
+                <option value="replay-encrypted">Action Replay v3 / AR MAX（加密）</option>
+              </optgroup>
+            </select>
+            <label for="cheat-codes">代码（每行一条）</label>
+            <textarea id="cheat-codes" rows="3" maxlength="6000" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="cheat-help" placeholder="粘贴适用于当前游戏版本的代码"></textarea>
+            <p id="cheat-help">RAW 用冒号分隔地址和值。GameShark 为 8+8 位，CodeBreaker 为 8+4 位，均为十六进制。CodeBreaker 支持 2／3／6／8／E 指令。</p>
+            <button type="submit">确定</button>
+          </form>
+        </details>
+        <p id="cheat-status" role="status"></p>
+        <h3 id="cheat-list-title">已添加的金手指</h3>
+        <p id="cheat-empty">暂无记录，添加后可勾选启用。</p>
+        <ul id="cheat-list" aria-labelledby="cheat-list-title"></ul>
+        <button data-action="close-cheats">关闭</button>
+      </section>
+    </div>
+    <div class="save-dialog-backdrop" id="game-recovery" hidden>
+      <section class="save-dialog utility-panel" role="alertdialog" aria-modal="true" aria-labelledby="recovery-title" aria-describedby="recovery-message recovery-help">
+        <h2 id="recovery-title">游戏恢复</h2>
+        <p id="recovery-message"></p>
+        <p id="recovery-help">先点「重新进入游戏」重试。若仍打不开，请退出小工具后重新进入，或检查小红书是否有更新。请保留本地数据，能进入存档菜单时先导出 PNG 存档卡。</p>
+        <button data-action="retry-game">重新进入游戏</button>
+        <button data-action="continue-game" hidden>继续等待</button>
+      </section>
+    </div>
+    <div class="save-dialog-backdrop" id="save-dialog" hidden>
+      <section class="save-dialog" role="dialog" aria-modal="true" aria-labelledby="save-dialog-title">
+        <header>
+          <h2 id="save-dialog-title">即时存档</h2>
+          <button class="save-dialog-close" data-action="close-save-dialog" aria-label="关闭">×</button>
+        </header>
+        <div class="save-slot" data-slot="0">
+          <div><strong>存档 1</strong><span>空存档</span></div>
+          <div class="save-slot-actions"><button data-load-slot="0" hidden>读档</button><button data-save-slot="0">存档</button></div>
+        </div>
+        <div class="save-slot" data-slot="1">
+          <div><strong>存档 2</strong><span>空存档</span></div>
+          <div class="save-slot-actions"><button data-load-slot="1" hidden>读档</button><button data-save-slot="1">存档</button></div>
+        </div>
+        <div class="save-slot" data-slot="2">
+          <div><strong>自动备份</strong><span>空存档</span></div>
+          <div class="save-slot-actions"><button data-load-slot="2" hidden>读档</button></div>
+        </div>
+        <p class="save-update-note">更新小红书或小工具前，建议先「导出存档卡」到相册。更新后如果没有显示存档，可导入 PNG 原图继续。</p>
+        <p id="save-feedback" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+<div hidden>
+<section class="arcade-ref-panel">
+ <div class="arcade-ref-screen-head"><div id="gameTitle" class="arcade-ref-game-title">Nessun ROM set</div><div class="arcade-ref-runpill"><span id="runLed" class="arcade-ref-led"></span><span id="runState">PAUSA</span></div></div>
+ 
+ <div class="arcade-ref-toolbar">
+  <label class="arcade-ref-filebtn arcade-ref-primary">📂 ROM set ZIP<input id="zipFile" type="file" accept=".zip"></label>
+  <label class="arcade-ref-filebtn">📁 Cartella ROM<input id="folderPick" type="file" webkitdirectory multiple></label>
+  <select id="folderSet" title="ROM set indicizzati nella cartella" style="display:none;max-width:210px"></select>
+  <button id="folderLoad" style="display:none">Carica set</button>
+  <button id="powerBtn">⏻ Power</button><button id="runBtn" class="arcade-ref-primary">▶ Esegui</button>
+  <button id="resetBtn">↻ Reset</button><button id="frameBtn">Frame</button><button id="stepBtn">Step</button>
+  <button id="turboBtn">⚡ Boot rapido</button><button id="audioBtn" title="Attiva/disattiva WebAudio">🔊 Audio ON</button><span class="arcade-ref-spacer"></span>
+  <select id="speedSel" title="Velocità"><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+  <select id="renderSel" title="Frequenza video"><option value="2" selected>Video 30 FPS</option><option value="3">Video 20 FPS</option><option value="4">Video 15 FPS</option><option value="6">Video 10 FPS</option></select>
+  <button id="monitorBtn" title="Contatori I/O, loop detector e pannelli runtime">Monitor: OFF</button>
+  <select id="videoMode" title="Effetto video"><option value="pixel">Pixel</option><option value="scan">Scanlines</option><option value="crt">CRT</option></select>
+  <button id="fullBtn">⛶</button>
+ </div>
+ <div id="arcade-core-status" class="arcade-ref-status">Carica uno ZIP oppure scegli <b>Cartella ROM</b>: i CRC vengono indicizzati nel browser e le ROM mancanti possono essere cercate negli altri ZIP della stessa cartella.</div>
+
+ <div class="arcade-ref-tabs">
+  <button class="arcade-ref-tab arcade-ref-active" data-page="runtime">Runtime</button>
+  <button class="arcade-ref-tab" data-page="gfx">Grafica</button>
+  <button class="arcade-ref-tab" data-page="cpu">68000</button>
+  <button class="arcade-ref-tab" data-page="audio">Z80 / Audio</button>
+  <button class="arcade-ref-tab" data-page="roms">ROM</button>
+  <button class="arcade-ref-tab" data-page="log">Log</button>
+ </div>
+
+ <div id="page-runtime" class="arcade-ref-page arcade-ref-active">
+  <div class="arcade-ref-metricgrid">
+   <div class="arcade-ref-metric">68K PC<b id="rtPC">------</b></div><div class="arcade-ref-metric">SR<b id="rtSR">----</b></div>
+   <div class="arcade-ref-metric">Z80 PC<b id="rtZ80">----</b></div><div class="arcade-ref-metric">SOUND<b id="rtSound">--</b></div>
+   <div class="arcade-ref-metric">FRAME<b id="rtFrame">0</b></div><div class="arcade-ref-metric">68K CYCLES<b id="rtCycles">0</b></div>
+  </div>
+  <div class="arcade-ref-runtime-grid">
+   <div><div class="arcade-ref-section-title">CPU / ingressi</div><div id="runtimeRegs" class="arcade-ref-status">Runtime non avviato.</div></div>
+   <div><div class="arcade-ref-section-title">Check / loop detector</div><div id="diagState" class="arcade-ref-status">Monitor runtime OFF: diagnostica sospesa per massime prestazioni.</div><div class="arcade-ref-row" style="margin-top:7px"><button id="diagClear">Azzera diagnostica</button></div></div>
+  </div>
+ </div>
+
+ <div id="page-gfx" class="arcade-ref-page">
+   <div class="arcade-ref-row"><button id="prevGfx">◀</button><button id="nextGfx">▶</button>
+   <select id="tileSize"><option value="8">8×8</option><option value="16" selected>16×16</option><option value="32">32×32</option></select><span id="gfxInfo"></span></div>
+   <canvas id="gfx" width="512" height="384"></canvas>
+ </div>
+
+ <div id="page-cpu" class="arcade-ref-page">
+   <div class="arcade-ref-row"><button id="disasmHere">Disasm @ PC</button><button id="disasmReset">Reset vector</button><button id="disasmPrev">− $100</button><button id="disasmNext">+ $100</button></div>
+   <div id="vectors" class="arcade-ref-status"></div><pre id="disasm"></pre>
+ </div>
+
+ <div id="page-audio" class="arcade-ref-page"><div class="arcade-ref-section-title">Sottosistema audio</div><div id="audioState" class="arcade-ref-status">Z80 non avviato.</div>
+  <div class="arcade-ref-muted" style="margin-top:8px;font-size:12px">Audio WebAudio attivo: OKI MSM6295 ADPCM a 4 voci + YM2151 HLE con timer/IRQ. Il timbro FM è ancora approssimato, ma musica ed effetti non sono più intenzionalmente muti.</div>
+ </div>
+ <div id="page-roms" class="arcade-ref-page"><div id="romTable"></div></div>
+ <div id="page-log" class="arcade-ref-page"><pre id="log"></pre></div>
+</section>
+
+<aside class="arcade-ref-side">
+ <div class="arcade-ref-card"><h3>Macchina</h3><div id="machine" class="arcade-ref-status">—</div>
+  <table><tbody><tr><td>MAIN 68000</td><td id="mainSize">—</td></tr><tr><td>GFX</td><td id="gfxSize">—</td></tr><tr><td>Z80</td><td id="z80Size">—</td></tr><tr><td>OKI</td><td id="okiSize">—</td></tr></tbody></table>
+ </div>
+ <div class="arcade-ref-card"><h3>Stato core</h3><div id="coreState" class="arcade-ref-status arcade-ref-warn">Carica un set CPS-1.</div><h3 style="margin-top:10px">Registri video</h3><div id="videoRegs" class="arcade-ref-status">CPS-A —<br>CPS-B —</div></div>
+ <div class="arcade-ref-card">
+  <h3>Player 1</h3>
+  <div class="arcade-ref-controls">
+   <div class="arcade-ref-dpad"><button class="arcade-ref-vbtn arcade-ref-up">▲</button><button class="arcade-ref-vbtn arcade-ref-left">◀</button><button class="arcade-ref-vbtn arcade-ref-right">▶</button><button class="arcade-ref-vbtn arcade-ref-down">▼</button></div>
+   <div class="arcade-ref-arcbuttons"><button class="arcade-ref-vbtn">1</button><button class="arcade-ref-vbtn">2</button><button class="arcade-ref-vbtn">3</button></div>
+  </div>
+  <div class="arcade-ref-sysbuttons"><button class="arcade-ref-vbtn" data-pulse="1">COIN 1</button><button class="arcade-ref-vbtn" data-pulse="1">START 1</button><button class="arcade-ref-vbtn" data-pulse="1">SERVICE</button></div>
+  <div class="arcade-ref-keys" style="margin-top:7px"><span class="arcade-ref-kbd">←↑↓→</span> · <span class="arcade-ref-kbd">Z X C</span> · coin <span class="arcade-ref-kbd">5</span> · start <span class="arcade-ref-kbd">1</span></div>
+ </div>
+ <div class="arcade-ref-card">
+  <h3>Player 2 / DIP</h3>
+  <div class="arcade-ref-sysbuttons"><button class="arcade-ref-vbtn" data-pulse="1">COIN 2</button><button class="arcade-ref-vbtn" data-pulse="1">START 2</button></div>
+  <div class="arcade-ref-keys" style="margin-top:7px"><span class="arcade-ref-kbd">I J K L</span> movimento · <span class="arcade-ref-kbd">N M ,</span> pulsanti · coin <span class="arcade-ref-kbd">6</span> · start <span class="arcade-ref-kbd">2</span></div>
+  <div class="arcade-ref-row" style="margin-top:9px"><label class="arcade-ref-muted">Game mode</label><select id="gameMode"><option value="game">GAME</option><option value="test">TEST</option></select></div>
+ </div>
+ <div class="arcade-ref-footer">CPSJSD alpha 2.8 · 30 FPS default · coherent VBlank video + exact CPS-1 sprite delay · standalone HTML</div>
+</aside>
+</div>
+
+    <script src="./assets/png-decoder.js"></script>
+<script src="./assets/rom-loader.js"></script>
+<script src="./assets/rom-layout.js?v=fbneo-native-sync2"></script>
+<script src="./assets/arcade-fm.js?v=priority-perf3"></script>
+<script src="./assets/arcade-core.js?v=dino4"></script>
+<script src="./assets/companion.js?v=ai-credit-audio2"></script>
+<script src="./assets/arcade-adapter.js?v=ai-credit-audio2"></script>
+<script src="./assets/save-store.js?v=v3-package1"></script>
+    <script src="./assets/save-card.js?v=visible-card1"></script>
+    <script src="./assets/recorder.js?v=black-gold1"></script>
+<script src="./assets/combo-position.js?v=join-order1"></script>
+<script src="./assets/arcade-cheats-placeholder.js"></script>
+<script src="./assets/cloud-rank.js?v=website-no-ranks1"></script>
+<script src="/raiden-online/assets/web-wallet.js?v=ai-credit-audio2"></script><script src="/raiden-online/assets/web-rank.js?v=browser-only1"></script>
+<script src="/shared/member-save-gate.js?v=1"></script><script src="./assets/app.js?v=dino-midjoin8-direct-start1"></script>
+  <script src="/raiden-online/assets/follow-gate.js?v=website1"></script>
+<script src="./assets/whole-console.js?v=single-ui-layer1"></script><script src="/shared/crt-filter.js"></script><script src="/shared/crt-aperture.js"></script><script src="/raiden-online/assets/web-filter.js?v=screen-filter2"></script><script src="/raiden-online/assets/scalehq-shader.js"></script><script src="/raiden-online/assets/web-enhancement.js?v=screen-filter2"></script><script src="/raiden-online/assets/web-input.js?v=aperture2"></script><script src="../website.js?v=account-name1"></script><script src="/raiden-online/assets/web-keylabels.js?v=arcade1"></script><script src="../mid-join.js?v=dino-midjoin8"></script><script src="./assets/voice-policy.js?v=dynamic1"></script><script type="module" src="/shared/arcade-companion-settings.js?v=13"></script><script type="module" src="/shared/wanted-static-game.js?v=presence-1"></script></body>
+</html>

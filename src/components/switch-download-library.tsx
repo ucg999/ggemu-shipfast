@@ -26,7 +26,7 @@ export function DownloadLibrary({ lang, platform }: { lang: Locale; platform: 's
   const member = useMemberSession()
   const likeCounts = useGameLikeCounts()
   const [loginNotice, setLoginNotice] = useState('')
-  const [sortField, setSortField] = useState<'random' | 'popular' | 'updatedAt' | 'releaseDate' | 'name'>('updatedAt')
+  const [sortField, setSortField] = useState<'random' | 'popular' | 'updatedAt' | 'releaseDate' | 'name'>('popular')
   const [searchField, setSearchField] = useState<'genre' | 'publisher' | null>(null)
   const [draftField, setDraftField] = useState<'genre' | 'publisher' | null>(null)
   const [reverse, setReverse] = useState(false)

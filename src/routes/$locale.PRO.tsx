@@ -204,7 +204,7 @@ function ThemeMode() {
   const [inLibrary, setInLibrary] = useState(requestedLibraryIndex >= 0)
   const [page, setPage] = useState(1)
   const [query, setQuery] = useState('')
-  const [librarySort, setLibrarySort] = useState<'random' | 'popular' | 'updatedAt' | 'releaseDate' | 'name'>('updatedAt')
+  const [librarySort, setLibrarySort] = useState<'random' | 'popular' | 'updatedAt' | 'releaseDate' | 'name'>('popular')
   const [librarySortReverse, setLibrarySortReverse] = useState(false)
   const [librarySearchField, setLibrarySearchField] = useState<'all' | 'genre' | 'publisher'>('all')
   const [libraryRandomSeed, setLibraryRandomSeed] = useState(0)
