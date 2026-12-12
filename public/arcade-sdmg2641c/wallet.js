@@ -129,7 +129,7 @@
     if(window.sdmg641SessionClosing&&!finishing)return;
     if(record.round?.pending?.kind==='refund')throw Error('请先点击退币完成上次结算');
     if(!record.round||record.round.closed){
-      const value=native.read();if(value.credit||value.bet)throw Error('游戏余分与结算记录不一致，请保留页面核对');
+      const value=native.read();if(value.credit)throw Error('游戏余分与结算记录不一致，请保留页面核对');
       let source='browser';if(source==='browser'&&browserCoins()<10)throw Error('浏览币不足，请到账号中将会员币转出为浏览币');
       record.round={id:crypto.randomUUID(),source,fun:true,offlineMember:false,baseMemberBalance:member?.coinBalance||0,memberId:source==='member'?member.id:null,rankMemberId:member?.id||null,invested:0,receipts:[],closed:false,pending:null};
     }

@@ -4,23 +4,19 @@ const retry = document.querySelector('#start');
 const paidCoin = document.querySelector('#paid-coin');
 const activeKeys = new Map();
 
-let startingHand=false;
-async function startHand(){
+function startHand(){
  const challenge=window.MahjongChallenge, native=window.sdmg641Native;
- if(startingHand||!challenge||challenge.blocked()||!window.sdmg641Wallet?.canPlay())return;
- const beforeStart = native.read();
- if (!beforeStart) return;
- if (beforeStart.phase === 1) {
-   // Check rewards before automatic betting can lower credit below the threshold.
-   challenge.boundary(beforeStart);
-   if (challenge.blocked()) return;
+ if(!challenge||challenge.blocked()||!window.sdmg641Wallet?.canPlay())return;
+ const value=native.read();
+ if(!value)return;
+ if(value.phase===1){
+   challenge.boundary(value);
+   if(challenge.blocked())return;
+   native.prepareBet(challenge.multiplier());
  }
- if(!challenge.isIdle()){pulseKey('Digit1','1',true);return;}
- startingHand=true;
- try{const value=native.read(); const count=Math.max(0,Math.min(challenge.multiplier()-value.bet,value.credit));
- for(let i=0;i<count;i++){if(challenge.blocked()||document.hidden)return;pulseKey('Digit3','3',true);await new Promise(r=>setTimeout(r,170));}
- if(!challenge.blocked()&&!document.hidden)pulseKey('Digit1','1',true);
- }finally{startingHand=false;}
+ // In phase 5, START collects the winnings. Do not treat WIN as spendable
+ // credit or start auto-betting while the original collection animation runs.
+ pulseKey('Digit1','1',true);
 }
 function pulseKey(code, key, single=false) {
   if(code==='Digit1'&&!single){void startHand();return;}
@@ -100,6 +96,7 @@ async function loadGame() {
           '-video', 'soft', '-skip_gameinfo', '-noplugins', '-keyboardprovider', 'sdl', ...ArcadePower.arguments(),
         ]);
         if (exitCode) throw new Error('MAME exited with code ' + exitCode);
+        window.sdmg641Payout.install(HEAPU8);
         window.__arcadeGame.loaded = true;
         ArcadePower.start({module:Module,game:window.__arcadeGame,isBusy:()=>activeKeys.size>0});
         loading.textContent = '';

@@ -3,11 +3,11 @@
  const config=window.MahjongGameConfig,sdmg=location.pathname.includes('sdmg2641c'),wallet=()=>config?window[config.wallet]:sdmg?window.sdmg641Wallet:window.ougonWallet,native=()=>config?window[config.native]:sdmg?window.sdmg641Native:window.ougonNative;
  const failure=document.getElementById('challenge-failure'),offer=document.getElementById('challenge-offer'),status=document.getElementById('challenge-status');
  let multiplier=1,next=500,idle=true,betBusy=false,settling=false,failed=false,restarting=false;
- const betLimit=sdmg?12:10;
+ const betLimit=sdmg?4:10;
  const effective=()=>Math.min(betLimit,multiplier+(window.pairCards?.snapshot().bonus||0));
  const renderBet=()=>{const label=document.getElementById('challenge-bet-label');if(label)label.textContent=effective()+'分';};
  const reset=()=>{window.sdmg641Streak?.reset();multiplier=1;next=500;renderBet();};
- const scoreTier=score=>sdmg?(score>=500?Math.floor(Math.min(4500,score)/500)+3:score>=300?3:score>=100?2:1):Math.min(10,Math.floor(score/500)+1);
+ const scoreTier=score=>sdmg?1:Math.min(10,Math.floor(score/500)+1);
  function blocked(){return !!window.pairCards?.blocked()||!!(window.MahjongSave?.paused||window.MahjongSave?.restoring)||restarting||betBusy||settling||failed||failure.open||offer.open||!!document.getElementById('challenge-rules-dialog')?.open;}
  function canCashout(){return idle&&!failed&&(!config||!native()?.read()?.bet)&&(native()?.read()?.credit||0)>=500;}
  async function settleFailure(){
@@ -25,13 +25,13 @@
  }
  window.MahjongChallenge={blocked,canCashout,cashout,
    isIdle:()=>idle,refreshBet:renderBet,resetAfterRefund:reset, snapshot(){return{cards:window.pairCards?.snapshot(),version:1,multiplier,next,idle};},
-   restore(value){if(value?.version!==1||!Number.isInteger(value.multiplier)||value.multiplier<1||value.multiplier>betLimit||!Number.isInteger(value.next)||value.next<500||value.next%500||typeof value.idle!=='boolean')throw Error('挑战存档信息不完整');multiplier=value.multiplier;next=value.next;idle=value.idle;window.pairCards?.restore(value.cards);renderBet();},
+   restore(value){if(value?.version!==1||!Number.isInteger(value.multiplier)||value.multiplier<1||value.multiplier>(sdmg?12:betLimit)||!Number.isInteger(value.next)||value.next<500||value.next%500||typeof value.idle!=='boolean')throw Error('挑战存档信息不完整');multiplier=sdmg?1:Math.min(betLimit,value.multiplier);next=value.next;idle=value.idle;window.pairCards?.restore(value.cards);renderBet();},
    active(){idle=false;},
    boundary(value){idle=true;if(blocked()||!(wallet()?.state().invested>0))return;
      if(sdmg&&scoreTier(value.credit)>multiplier){multiplier=scoreTier(value.credit);renderBet();}
      if(value.credit<next){window.pairCards?.offer(value);return;}
      document.getElementById('challenge-score').textContent=String(value.credit);
-     document.getElementById('challenge-next-multiplier').textContent=String(scoreTier(value.credit));
+     document.getElementById('challenge-next-multiplier').textContent=String(sdmg?effective():scoreTier(value.credit));
      const capped=false;
      document.getElementById('challenge-continue').hidden=capped;
      document.getElementById('challenge-next-rule').hidden=capped;

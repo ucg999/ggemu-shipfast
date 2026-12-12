@@ -26,7 +26,7 @@
    try{
     Module.FS.mkdirTree('/sta/'+gameId);Module.FS.writeFile(path,new Uint8Array(saved.snapshot));
     await runJob({kind:'load',frames:0},()=>JSMAME.load('challenge'));
-    const value=native().read();
+    const value=native().readForSaved?.(saved.native)||native().read();
     for(const key of ['credit','bet','inserted','paidOut','phase','win'])if(saved.native[key]!==undefined&&value?.[key]!==saved.native[key])throw Error('牌局恢复核对失败，请刷新重试，原存档已保留');
     window.MahjongChallenge.restore(saved.suspended.challenge);session().restore(saved.suspended.session);api.show();
    }finally{api.restoring=false;}
