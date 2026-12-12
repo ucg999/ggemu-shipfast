@@ -1,8 +1,4 @@
 (function(){
- const easy=document.querySelector('[data-ui="easy-input"]');
- let enabled=true;try{enabled=localStorage.getItem('ucg-kof97-easy-input')!=='off';}catch{}
- function syncEasy(){window.kof97EasyEnabled=enabled;easy.textContent=enabled?'简易出招':'原版出招';easy.setAttribute('aria-pressed',String(enabled));window.dispatchEvent(new Event('kof97-input-mode-change'));}
- easy.addEventListener('click',()=>{enabled=!enabled;try{localStorage.setItem('ucg-kof97-easy-input',enabled?'on':'off');}catch{}syncEasy();});syncEasy();
  const orientation=document.querySelector('[data-ui="orientation"]'),fullscreen=document.querySelector('[data-ui="fullscreen"]');
  let manual=false;
  function layout(){
