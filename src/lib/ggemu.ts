@@ -25,6 +25,8 @@ const COIN_MODE_GAME_RANKS: Readonly<Record<string, CoinModeRequiredRank>> = {
 }
 const COIN_MODE_GAME_QUERIES = ['wiggie waggie', 'wow new fantasia', 'excelsior'] as const
 const COIN_MODE_CHINESE_NAMES: Readonly<Record<string, string>> = {
+  varth: '威虎战机',
+  'fire shark': '鲛鲛鲛',
   'wiggie waggie': '美女弹珠打砖块',
   'wow new fantasia': '美女天蚕变',
   excelsior: '美女打钻',
@@ -50,6 +52,7 @@ export type GameSearchSort =
   | 'views_count'
 
 export type PublicGame = {
+  original_name?: string
   _id?: string
   url_slug?: string
   name?: string
@@ -632,6 +635,7 @@ function localizeCoinModeGame(game: PublicGame, locale: Locale) {
 
   return {
     ...game,
+    original_name: game.original_name || originalName,
     keywords: searchAliases,
     name: locale === 'zh-CN' || locale === 'zh-TW' ? chineseName : originalName,
   }

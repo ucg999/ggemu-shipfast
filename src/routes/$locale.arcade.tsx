@@ -1,3 +1,4 @@
+import { getGameAlphabetIndex } from '#/lib/game-alphabet-index'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
 import type { MouseEvent } from 'react'
@@ -18,7 +19,7 @@ import { requestMemberLogin, useMemberSession } from '#/lib/member-client'
 
 const ARCADE_PAGE_SIZE = 100
 const ARCADE_VISIBLE_PAGE_SIZE = 48
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
+const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '#']
 
 export const Route = createFileRoute('/$locale/arcade')({
   loader: async ({ params }) => {
@@ -92,7 +93,7 @@ function ArcadeLibraryContent({ description, games, lang }: { description: strin
   ]
   const visibleGames = useMemo(() => games
     .filter((game) => matchesArcadeFilter(game, filter) && matchesArcadeQuery(game, query, lang))
-    .filter((game) => letter === 'ALL' || game.name?.trim().toUpperCase().startsWith(letter))
+    .filter((game) => query.trim() || letter === 'ALL' || getGameAlphabetIndex(game) === letter)
     .sort((left, right) => (right.plays_count ?? 0) - (left.plays_count ?? 0)), [filter, games, lang, letter, query])
   const pageCount = Math.max(1, Math.ceil(visibleGames.length / ARCADE_VISIBLE_PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
@@ -134,7 +135,7 @@ function ArcadeLibraryContent({ description, games, lang }: { description: strin
         <nav aria-label={lang === 'en' ? 'Arcade game index' : '街机游戏索引'} className="sticky top-[72px] z-30 border-b border-base-300 bg-base-100/95 px-4 backdrop-blur sm:px-6 lg:px-8">
           <div className="flex gap-1 overflow-x-auto py-3">
             <LetterButton active={letter === 'ALL'} label={t.allGames} onClick={() => setLetter('ALL')} />
-            {LETTERS.map(item => <LetterButton active={letter === item} key={item} label={item} onClick={() => setLetter(item)} />)}
+            {LETTERS.map(item => <LetterButton active={letter === item} key={item} label={item === '#' ? (lang === 'en' ? '0–9 / Other' : '数字 / 其他') : item} onClick={() => setLetter(item)} />)}
             <button aria-label={getI18n(lang).home.search} className={`btn btn-sm btn-square shrink-0 rounded-full border-0 ${isSearchOpen ? 'bg-base-content text-base-100' : 'btn-ghost'}`} onClick={() => setIsSearchOpen(current => !current)} title={getI18n(lang).home.search} type="button">
               <i className="ri-search-line text-lg" />
             </button>
@@ -180,7 +181,7 @@ function ArcadeSidebarButton({ active, label, onClick }: { active: boolean; labe
 }
 
 function arcadeSearchText(game: PublicGame) {
-  return [game.name, game.keywords, game.description, game.developer, ...(game.categories ?? [])].filter(Boolean).join(' ').toLocaleLowerCase()
+  return [getGameCardDisplayName(game, 'zh-CN'), game.original_name, game.name, game.keywords, game.description, game.developer, ...(game.categories ?? [])].filter(Boolean).join(' ').toLocaleLowerCase()
 }
 
 function matchesArcadeQuery(game: PublicGame, query: string, lang: Locale) {
@@ -261,6 +262,8 @@ export function PlatformModeContent({
 
         return games.filter((game) => {
           const searchableText = [
+            getGameCardDisplayName(game, lang),
+            game.original_name,
             game.name,
             game.keywords,
             game.description,
@@ -281,7 +284,7 @@ export function PlatformModeContent({
         ? [...games].sort((left, right) => (right.plays_count ?? 0) - (left.plays_count ?? 0))
         : letter === 'ALL'
           ? games
-          : games.filter((game) => game.name?.trim().toUpperCase().startsWith(letter))
+          : games.filter((game) => getGameAlphabetIndex(game) === letter)
 
       return letterGames
     },
@@ -319,7 +322,7 @@ export function PlatformModeContent({
           <LetterButton active={letter === 'ALL'} label={totalGamesLabel} onClick={() => setLetter('ALL')} />
           <LetterButton active={letter === 'HOT'} label={t.mostPopular} onClick={() => setLetter('HOT')} />
           {LETTERS.map((item) => (
-            <LetterButton active={letter === item} key={item} label={item} onClick={() => setLetter(item)} />
+            <LetterButton active={letter === item} key={item} label={item === '#' ? (lang === 'en' ? '0–9 / Other' : '数字 / 其他') : item} onClick={() => setLetter(item)} />
           ))}
           <button
             aria-label={home.search}

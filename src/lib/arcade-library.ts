@@ -4,7 +4,7 @@ export const arcadeLibrary = [
   { id: 'raiden', title: '雷电', english: 'Raiden', genre: 'shooter', href: '/raiden-online/index.html', cover: '/raiden-online/cover.webp', platform: 'arcade', aiCompanion: true },
   { id: 'sf2cemtbd', title: '街头霸王MIX波动版', english: 'Street Fighter II Champion Edition Modified', genre: 'fighting', href: '/arcade-online/sf2cemtbd/index.html', cover: '/arcade-online/sf2cemtbd/cover.webp', platform: 'arcade', modified: true, aiCompanion: false },
   ...[
-    { id: 'fireshrk', title: '鲛鲛鲛：烈焰空袭', english: 'Fire Shark', genre: 'shooter' },
+    { id: 'fireshrk', title: '鲛鲛鲛', english: 'Fire Shark', genre: 'shooter' },
     { id: 'karatblz', title: '斗神光辉', english: 'Karate Blazers', genre: 'action' },
     { id: 'dino', title: '恐龙快打', english: 'Cadillacs and Dinosaurs', genre: 'action' },
     { id: 'dinodw', title: '恐龙快打无双版', english: 'Cadillacs and Dinosaurs: Dynasty Warriors', genre: 'action', modified: true },

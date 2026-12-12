@@ -9,6 +9,8 @@ export function getGameCardDisplayName(game: PublicGame, locale: string) {
   const originalName = game.name?.trim() || (locale === 'en' ? 'Game' : '游戏')
   if (locale === 'zh-CN' || locale === 'zh-TW') {
     const slug = game.url_slug?.trim() || ''
+    if (slug === 'varth-arcade' || originalName.toLowerCase() === 'varth') return '威虎战机'
+    if (slug.startsWith('fire-shark-') || originalName.toLowerCase() === 'fire shark') return '鲛鲛鲛'
     if (originalName === '皮特潘' || originalName === '彼得潘' || originalName.toLowerCase() === 'hook') return '铁钩船长'
     if (/\p{Script=Han}/u.test(originalName)) return originalName
     return getChineseGameGuide(game)?.name
