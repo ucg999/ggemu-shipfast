@@ -1,12 +1,13 @@
 (() => {
   'use strict';
-  const names = { 'arcade-xydn':'xydn', 'arcade-cjddzsp':'cjddzsp', 'arcade-sdmg2641c':'sdmg2p', 'arcade-tenkaibb':'tenkai', 'arcade-mjelctrb':'mjelct', 'arcade-mjelct3b':'mjelct', 'arcade-lthyp':'lthyp', 'arcade-mgdh':'mgdh', 'arcade-jbell':'jbell', 'arcade-xypmd':'xypmd', 'arcade-chessc2':'chessc2', 'arcade-tswxp':'tswxp', 'arcade-klxyj':'klxyj104cn', 'arcade-sdmg2p':'sdmg2p', 'arcade-ougonhai':'ougon', 'arcade-tarzanc':'tarzanc', 'arcade-mahjong':'wlcc' };
+  const names = { 'arcade-cjbq':'cjbq', 'arcade-xydn':'xydn', 'arcade-cjddzsp':'cjddzsp', 'arcade-sdmg2641c':'sdmg2p', 'arcade-tenkaibb':'tenkai', 'arcade-mjelctrb':'mjelct', 'arcade-mjelct3b':'mjelct', 'arcade-lthyp':'lthyp', 'arcade-mgdh':'mgdh', 'arcade-jbell':'jbell', 'arcade-xypmd':'xypmd', 'arcade-chessc2':'chessc2', 'arcade-tswxp':'tswxp', 'arcade-klxyj':'klxyj104cn', 'arcade-sdmg2p':'sdmg2p', 'arcade-ougonhai':'ougon', 'arcade-tarzanc':'tarzanc', 'arcade-mahjong':'wlcc' };
   const game = names[location.pathname.split('/')[1]];
   if (!game) return;
   let confirmed = false, observedIdle = false, startUntil = 0, roundUntil = 0, lastCredit = null, wagerCredit = null;
-  const nativeName = game === 'xydn' ? 'cjddzsp' : location.pathname.startsWith('/arcade-sdmg2641c/') ? 'sdmg641' : game;
+  const nativeName = (game === 'xydn' || game === 'cjbq') ? 'cjddzsp' : location.pathname.startsWith('/arcade-sdmg2641c/') ? 'sdmg641' : game;
   const read = () => game === 'tarzanc' ? window.tarzanGame : window[nativeName + 'Native']?.read();
   const playing = state => !!state && (
+    game === 'cjbq' ? state.bet > 0 && !!window.cjddzspWallet?.rankState?.().active :
     game === 'xydn' || game === 'cjddzsp' ? state.stage === 5 && !!window.cjddzspWallet?.rankState?.().active :
     game === 'tenkai' ? [8,16].includes(state.mode) : game === 'mjelct' ? state.phase === 2 :
     game === 'sdmg2p' && nativeName === 'sdmg641' ? state.phase === 2 :
@@ -20,7 +21,7 @@
     else if (!observedIdle && !roundUntil) confirmed = true; // Restoring a hand permits finishing it.
     if (!active && roundUntil && wagerCredit !== null && state.credit > wagerCredit) wagerCredit = state.credit;
     // A pending wager may already set bet>0. Count its actual debit, not its UI edge.
-    const dealt = (game === 'xydn' || game === 'cjddzsp') && active && state.bet > 0;
+    const dealt = (game === 'cjbq' || game === 'xydn' || game === 'cjddzsp') && active && state.bet > 0;
     if (active && !confirmed && performance.now() < roundUntil && wagerCredit !== null && (dealt || state.credit < wagerCredit)) {
       window.UcgCoinTrial.consume(game);roundUntil = 0;confirmed = true;
     }

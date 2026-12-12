@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>超级憋七</title>
+<link rel="stylesheet" href="style.css?v=wallet1">
+<link rel="preload" href="core.js?v=load2" as="script">
+<script src="/shared/hourly-data.js?v=cjbq1"></script><script src="/shared/member-access.js?v=hourly-exit-1"></script><script src="/shared/browser-only-coins.js?v=compat-140-20261206"></script>
+<script src="/shared/coin-guest-trial.js?v=cjbq1"></script><script src="/shared/coin-guest-native.js?v=cjbq1"></script><script src="/shared/arcade-interface-lock.js?v=settings3"></script><link rel="stylesheet" href="/shared/arcade-interface-lock.css?v=settings3"></head>
+<body>
+<main>
+<header><div><h1>超级憋七</h1></div><div class="wallet-actions"><button id="coin-net-open" type="button">排行榜</button><button id="exit-game" type="button">退币退出</button></div></header>
+<div class="play-layout">
+<section class="screen-panel" aria-label="游戏画面"><div class="screen"><canvas id="canvas" tabindex="0" aria-label="超级憋七原机画面"></canvas></div><p id="status" role="status">正在加载原机…</p></section>
+<section class="control-panel" aria-label="游戏按键"><div id="wallet-balances">浏览币 <b id="browser-coins">—</b> · 已投 <b id="invested-coins">0</b> · 本次净得 <b id="earned-coins">0</b></div><p id="account-status" role="status"></p>
+<div class="system-controls"><select id="coin-amount" aria-label="投币数量"><option value="1">×1</option><option value="10">×10</option><option value="100" selected>×100</option><option value="1000">×1000</option></select><button class="coin" id="paid-coin" disabled>投币</button><button class="payout" id="cashout">退币</button></div>
+<div class="action-keys"><button data-code="KeyZ">S1<span>出牌/比大</span></button><button data-code="KeyX">S2<span>押注/续玩</span></button><button data-code="KeyC">S3<span>比小</span></button></div>
+<div class="play-controls">
+<div class="direction-pad" aria-label="方向操作"><button class="up direction" data-code="ArrowUp" aria-label="向上">▲</button><button class="left direction" data-code="ArrowLeft" aria-label="向左">◀</button><span class="pad-center" aria-hidden="true"></span><button class="right direction" data-code="ArrowRight" aria-label="向右">▶</button><button class="down direction" data-code="ArrowDown" aria-label="向下">▼</button></div>
+<div class="action-group"><button class="start-button" data-code="Digit1">开始 / 发牌</button></div>
+</div>
+
+</section>
+</div>
+
+</main>
+<script src="core-loader.js?v=load2"></script><script src="native-wallet.js?v=cjbq1"></script><script src="player.js?v=cjbq1"></script>
+<script src="wallet.js?v=cjbq1"></script><script src="session.js?v=wallet1"></script><script defer src="/shared/coin-net-rank.js?v=1" data-game="coin-cjbq"></script><script type="module" src="/shared/wanted-static-game.js?v=cjbq1"></script></body></html>

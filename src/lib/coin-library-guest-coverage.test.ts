@@ -20,5 +20,5 @@ for(const game of COIN_ENTERTAINMENT_GAMES)test(game.id+' has a five-round integ
  const dir=game.path.split('/')[1];assert.ok(native.includes("'"+dir+"'"),'Register a native round adapter for '+dir)
  const html=fs.readFileSync('public'+game.path,'utf8')
  assert.match(html,/member-game-gate\.js|coin-guest-native\.js/)
- if(['coin-xydn','coin-cjddzsp'].includes(game.id))assert.match(fs.readFileSync('public/'+dir+'/player.js','utf8'),/UcgCoinTrial\??\.allowInput/)
+ if(['coin-cjbq','coin-xydn','coin-cjddzsp'].includes(game.id))assert.match(fs.readFileSync('public/'+dir+'/player.js','utf8'),/UcgCoinTrial\??\.allowInput/)
 })

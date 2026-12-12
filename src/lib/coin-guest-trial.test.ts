@@ -83,6 +83,7 @@ test('an unpaid native information screen is never a played round',()=>{
 })
 
 for(const [path,key,nativeName,idle,active] of [
+ ['arcade-cjbq','cjbq','cjddzsp',{credit:100,bet:0,stage:4},{credit:100,bet:12,stage:5}],
  ['arcade-xydn','xydn','cjddzsp',{credit:100,bet:10,stage:4},{credit:100,bet:10,stage:5}],
  ['arcade-cjddzsp','cjddzsp','cjddzsp',{credit:100,bet:0,stage:4},{credit:90,bet:10,stage:5}],
  ['arcade-tenkaibb','tenkai','tenkai',{credit:100,bet:1,phase:1,mode:2},{credit:99,bet:1,phase:2,mode:8}],
@@ -106,6 +107,14 @@ test('pending wager before Start is counted on debit; deposit and repeated input
  t.tick();t.key('ArrowDown');state={credit:100,bet:10};t.tick();assert.equal(t.api.count('xypmd'),0);
  t.key('Digit1');state={credit:90,bet:10};t.tick();t.tick();assert.equal(t.api.count('xypmd'),1);
  t.key('Digit1');t.tick();assert.equal(t.api.count('xypmd'),1);
+})
+
+test('CJBQ fifth round bonus remains playable without allowing a sixth round',()=>{
+ const t=setup('/arcade-cjbq/index.html');let state={credit:100,bet:0,stage:4}
+ t.window.cjddzspNative={read:()=>state};t.window.cjddzspWallet={rankState:()=>({active:true})}
+ for(let i=0;i<5;i++){state={credit:100,bet:0,stage:4};t.tick();assert.equal(t.key('Digit1'),true);state={credit:100,bet:12,stage:5};t.tick()}
+ state={credit:52,bet:12,stage:9};t.tick();assert.equal(t.api.allowInput('KeyZ'),true);assert.equal(t.api.count('cjbq'),5)
+ state={credit:52,bet:0,stage:4};t.tick();assert.equal(t.api.allowInput('Digit1'),false);assert.equal(t.api.allowInput('KeyC'),false);assert.equal(t.key('ControlRight'),true)
 })
 
 test('a restored fifth hand may finish without granting a sixth hand',()=>{

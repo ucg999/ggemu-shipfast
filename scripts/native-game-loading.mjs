@@ -15,7 +15,7 @@ export function nativeGameLoadingPlugin() {
         try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname) } catch { return next() }
         // Private server imports must never be downloadable through Vite's source/FS URLs.
         const normalized = pathname.replaceAll('\\', '/')
-        if (/(?:^|\/)src\/lib\/private\/xydn(?:\.encrypted)?\.base64(?:$|\/)/i.test(normalized) || /^\/arcade-xydn\/.*\.(zip|base64)$/i.test(normalized)) {
+        if (/(?:^|\/)src\/lib\/private\/(?:xydn|cjbq)(?:\.encrypted)?\.base64(?:$|\/)/i.test(normalized) || /^\/arcade-(?:xydn|cjbq)\/.*\.(zip|base64)$/i.test(normalized)) {
           res.statusCode = 404
           res.setHeader('Cache-Control', 'no-store')
           return res.end('Not found')
