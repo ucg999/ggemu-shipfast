@@ -204,7 +204,7 @@
         if(round.pending&&!round.pending.cardRefund)throw Error('请先完成当前结算');
         if(!round.pending){
           const value=native.read();
-          if(!value||!window.mjelctRoundExit?.canClear()||value.bet||value.credit<=0||window.MahjongSave?.paused||window.MahjongSave?.restoring)throw Error('请在一局结束、下一局押注前使用退币卡');
+          if(!value||!window.mjelctRoundExit?.canRefund(value)||value.credit<=0||window.MahjongSave?.paused||window.MahjongSave?.restoring)throw Error('请在一局结束、下一局押注前使用退币卡');
           amount=value.credit;
         }else amount=round.pending.amount;
       }
