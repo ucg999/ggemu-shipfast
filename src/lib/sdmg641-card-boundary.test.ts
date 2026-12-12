@@ -34,4 +34,3 @@ test('pair challenge uses only cards for BET, ignores old automatic tiers and ca
  for(bonus=1;bonus<=4;bonus++)assert.equal(c.multiplier(),Math.min(4,1+bonus));bonus=3;
  for(const credit of [500,1000,4500]){c.boundary({credit});assert.equal(c.multiplier(),4);els['challenge-offer'].close();}
 });
-
