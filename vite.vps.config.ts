@@ -1,9 +1,11 @@
+import { preparePgAssets } from './scripts/pg-assets.mjs'
 import { defineConfig } from 'vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 import { libraryUpdatesPlugin } from './scripts/library-updates.mjs'
+preparePgAssets(fileURLToPath(new URL('./public', import.meta.url)))
 export default defineConfig({
  resolve:{tsconfigPaths:true},
  define:{'import.meta.env.VITE_SITE_ORIGIN':JSON.stringify(process.env.VPS_SITE_ORIGIN||'https://test.ucg999.com')},

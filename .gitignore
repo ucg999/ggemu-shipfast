@@ -30,3 +30,6 @@ preview.*.log
 
 # XYDN plaintext remains local; only authenticated encrypted ROM is published.
 /src/lib/private/xydn.base64
+
+# Generated static game manifests
+/public/*/startup-v1.js

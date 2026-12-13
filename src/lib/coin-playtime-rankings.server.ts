@@ -104,7 +104,7 @@ export async function readCoinPlaytimeRankings(db: DatabaseLike, now = Date.now(
     SELECT 'total' AS board,m.display_name,m.player_number,p.total_ms
     FROM coin_game_playtime_totals p JOIN members m ON m.id=p.member_id
     WHERE p.total_ms>0 AND m.player_number IS NOT NULL AND m.player_number>0
-    ORDER BY p.total_ms DESC,m.player_number ASC,m.id ASC LIMIT 100
+    ORDER BY p.total_ms DESC,m.player_number ASC,m.id ASC LIMIT 10
   ), today_leaders AS (
     SELECT 'today' AS board,m.display_name,m.player_number,p.total_ms
     FROM coin_game_playtime_daily p JOIN members m ON m.id=p.member_id

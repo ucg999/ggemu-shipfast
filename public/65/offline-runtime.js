@@ -702,11 +702,25 @@
     });
   }
 
+  // Only fingerprinted static GETs can match the outer page's startup pack.
+  function assetUrl(method, raw) {
+    const rewritten = localUrl(raw);
+    if (method === "GET" && String(rewritten).includes(".json")) {
+      try {
+        const url = new URL(rewritten, location.href);
+        if (url.origin === location.origin && url.pathname.startsWith(runtimeBasePath)) {
+          return globalThis.parent?.pgStaticUrl?.(url.pathname) || rewritten;
+        }
+      } catch { /* Embedded outside the game page: use normal static URLs. */ }
+    }
+    return rewritten;
+  }
+
   globalThis.fetch = function offlineFetch(input, init) {
     const request = new Request(input, init);
     const route = matchingRoute(request.method, request.url);
     if (route) return replay(request, route);
-    const rewritten = localUrl(request.url);
+    const rewritten = assetUrl(request.method, request.url);
     if (rewritten === request.url) return originalFetch(request);
     return originalFetch(new Request(new URL(rewritten, location.href), request));
   };
@@ -752,7 +766,7 @@
       this.route = matchingRoute(this.method, this.url);
       this.local = Boolean(this.route);
       if (!this.local) {
-        const args = [this.method, localUrl(this.url), this.async];
+        const args = [this.method, assetUrl(this.method, this.url), this.async];
         if (user !== undefined) args.push(user, password);
         this.native.open(...args);
         return;

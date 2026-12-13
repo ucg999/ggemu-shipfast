@@ -12,6 +12,31 @@
   const watchedDocuments = new WeakSet();
   let watchedFrame = null;
   let shown = false;
+  let playable = false;
+  let walletState;
+  let waitTimer;
+  opener.disabled = true;
+
+  // The supermarket wallet can finish before the game or its device check.
+  // Wait for the native controls once, not for every later menu or spin.
+  function syncStartup() {
+    const state = walletState;
+    if (!state?.owned || !state.ready) return;
+    if (!playable) {
+      const game = document.getElementById('screen')?.contentWindow;
+      if (!game?.__PG_OFFLINE__?.gameReady) {
+        if (!waitTimer) waitTimer = setTimeout(() => {
+          waitTimer = undefined;
+          syncStartup();
+        }, 200);
+        return;
+      }
+      playable = true;
+      opener.disabled = false;
+      bindNativeAmount();
+    }
+    if (!shown && !state.busy && !state.spinning && !state.active) open();
+  }
 
   function bindNativeAmount() {
     try {
@@ -38,6 +63,7 @@
     } catch { /* The game may still be loading; the visible amount button remains available. */ }
   }
   function open() {
+    if (!playable) return;
     shown = true;
     bindNativeAmount();
     if (!dialog.open) dialog.showModal();
@@ -50,7 +76,8 @@
     bindNativeAmount();
     dialog.setAttribute('aria-busy', state.busy ? 'true' : 'false');
     // Browser coins can be ready while the account is still connecting.
-    if (!shown && state.ready && state.owned && !state.busy && !state.spinning) open();
+    walletState = state;
+    syncStartup();
   }
   function mirrorNotice() {
     if (status && notice) status.textContent = notice.textContent;

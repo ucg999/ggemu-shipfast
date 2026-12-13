@@ -114,7 +114,7 @@ test('daily write failure rolls back intervals and the lifetime summary so a ret
   assert.equal((await recordCoinGamePlaytime(db, 'a', submit([{ start: now - 30000, end: now }]), now)).totalMs, 60000)
 })
 
-test('public leaderboards cap at 100 and 10, order ties by public ID, and exclude guests and all private fields', async () => {
+test('both public leaderboards cap at 10, order ties by public ID, and exclude guests and all private fields', async () => {
   const { db, sqlite } = setup()
   for (let i = 3; i <= 115; i++) {
     sqlite.prepare('INSERT INTO members VALUES (?,?,?)').run(`p${i}`, `玩家${i}`, i)
@@ -124,10 +124,10 @@ test('public leaderboards cap at 100 and 10, order ties by public ID, and exclud
   sqlite.prepare('INSERT INTO coin_game_playtime_totals VALUES (?,?)').run('guest', 999999999)
   sqlite.prepare('INSERT INTO coin_game_playtime_daily VALUES (?,?,?)').run('guest', '2026-12-03', 999999999)
   const result = await readCoinPlaytimeRankings(db, now)
-  assert.equal(result.entries.length, 100)
+  assert.equal(result.entries.length, 10)
   assert.equal(result.todayEntries.length, 10)
   assert.equal(result.entries[0].playerNumber, 3)
-  assert.equal(result.entries.at(-1)!.playerNumber, 102)
+  assert.equal(result.entries.at(-1)!.playerNumber, 12)
   assert.equal(result.todayEntries[0].playerNumber, 115)
   assert.equal(result.todayEntries[9].rank, 10)
   assert.deepEqual(Object.keys(result.entries[0]).sort(), ['displayName', 'playerNumber', 'playtimeMs', 'rank'])

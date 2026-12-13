@@ -299,7 +299,14 @@
       ready=true;render();if(automaticMode)await autoFund();releaseStartup?.();if(automaticMode&&!active&&!spinning)runtime()?.updateBalance(spendable());notice.textContent=accountStatus==='账号连接失败'?'账号连接失败，浏览器游戏币仍可使用。':'';void window.supermarketSpreeSyncRanks();
     }catch(e){failStartup?.(e);notice.textContent=e.message;render();}
   }
-  navigator.locks.request('ggemu-automatic-coin-game',{ifAvailable:true},async lock=>{if(!lock){notice.textContent=automaticMode?'已有自动用币游戏打开，请先退出那款游戏':'已有用币游戏打开或正在退币，请先退出后再进入';render();return;}owned=true;
+  async function switchGame(){
+    // Only the requesting tab retries, so closing it cancels the handoff.
+    if(unloading||closing||active||spinning||busy||funding||pendingWork||(!ready&&record))return false;
+    closing=true;ready=false;render();
+    try{await refund(false);return true;}
+    catch(error){closing=false;ready=true;render();throw error;}
+  }
+  const startSession=async lock=>{if(!lock){notice.textContent=automaticMode?'已有自动用币游戏打开，请先退出那款游戏':'已有用币游戏打开或正在退币，请先退出后再进入';render();return;}owned=true;
     // Load the game and reconcile the wallet concurrently so neither waits on the other.
     startupGate=new Promise((resolve,reject)=>{releaseStartup=resolve;failStartup=reject;});startupGate.catch(()=>{});
     reloadGame();
@@ -308,5 +315,7 @@
       if(ready&&!unloading&&!active&&!spinning)runtime()?.updateBalance(spendable());
     };
     void init();
-    await new Promise(resolve=>releaseSession=resolve);});
+    await new Promise(resolve=>releaseSession=resolve);};
+  if(window.requestPgSession)window.requestPgSession(startSession,switchGame);
+  else navigator.locks.request('ggemu-automatic-coin-game',{ifAvailable:true},startSession);
 })();

@@ -1,3 +1,4 @@
+import { preparePgAssets } from './scripts/pg-assets.mjs'
 import { defineConfig, type Plugin } from 'vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import tailwindcss from '@tailwindcss/vite'
@@ -33,6 +34,7 @@ function cloudflareWorkersClientShim(localPreview = false): Plugin {
   }
 }
 
+preparePgAssets('public')
 const config = defineConfig(({ mode }) => {
   loadLocalPreviewRomSecret(mode)
   return {

@@ -21,7 +21,7 @@ export function nativeGameLoadingPlugin() {
           return res.end('Not found')
         }
         if(['/arcade-tswxp/tswxp.zip','/arcade-dahuaxy/dahuaxy.zip'].includes(pathname)){res.statusCode=404;return res.end('Not found')}
-        if (!/^\/(65|114|104)\/.+\.(js|json|css|png|jpg|jpeg|webp|mp3|ogg|woff2?|bin)$/.test(pathname)) return next()
+        if (!/^\/(65|114|104|115)\/.+\.(js|json|css|png|jpg|jpeg|webp|mp3|ogg|woff2?|bin)$/.test(pathname)) return next()
         const file = path.resolve(root, '.' + pathname)
         if (!file.startsWith(root + path.sep)) return next()
         try {
@@ -36,7 +36,7 @@ export function nativeGameLoadingPlugin() {
           }
           const types = { '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.woff': 'font/woff', '.woff2': 'font/woff2' }
           res.setHeader('Content-Type', types[path.extname(file)] || 'application/octet-stream')
-          const versioned = /\.[a-f0-9]{5,}\./i.test(pathname)
+          const versioned = pathname.endsWith("/startup-v1.js") || /\.[a-f0-9]{5,}\./i.test(pathname)
           res.setHeader('Cache-Control', versioned ? 'public, max-age=86400' : 'no-cache')
           res.setHeader('ETag', item.etag)
           res.setHeader('Vary', 'Accept-Encoding')
