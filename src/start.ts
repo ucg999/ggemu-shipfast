@@ -85,6 +85,10 @@ const responsePolicy = createMiddleware().server(async ({ next, request }) => {
       'Content-Security-Policy': securityHeaders['Content-Security-Policy'].replace("connect-src 'self' https: wss:", "connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:*"),
     } : {}),
     ...(cacheControl ? { 'Cache-Control': cacheControl } : {}),
+    ...(url.pathname.startsWith('/api/mu/') ? {
+      'Cache-Control': 'private, no-store',
+      'Content-Security-Policy': securityHeaders['Content-Security-Policy'].replace("script-src 'self' 'unsafe-inline' https:", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'"),
+    } : {}),
   }))
 
   const response = await runWithMemberDatabase(request, async () => {

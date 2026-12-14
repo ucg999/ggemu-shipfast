@@ -8,6 +8,7 @@ if(!file)throw Error('VPS server build missing')
 const module=await import(pathToFileURL(resolve(file)).href),handler=module.default||module
 const production=process.env.VPS_ENV==='production',readOnly=process.env.VPS_READ_ONLY==='1'
 const version=JSON.parse(readFileSync('package.json','utf8')).version
+if(production && !readOnly) await import('./mu/rooms.cjs')
 const server=createServer(async(req,res)=>{
  try{
   if(req.url==='/__health'){

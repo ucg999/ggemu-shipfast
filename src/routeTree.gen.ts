@@ -37,6 +37,7 @@ import { Route as LocaleLiveRouteImport } from './routes/$locale.live'
 import { Route as LocaleLuckyGrandSlamRouteImport } from './routes/$locale.lucky-grand-slam'
 import { Route as LocaleMahjongRouteImport } from './routes/$locale.mahjong'
 import { Route as LocaleMultiplayerRouteImport } from './routes/$locale.multiplayer'
+import { Route as LocaleOnlineGamesRouteImport } from './routes/$locale.online-games'
 import { Route as LocaleOriginalGamesRouteImport } from './routes/$locale.original-games'
 import { Route as LocalePlayMyRomRouteImport } from './routes/$locale.play-my-rom'
 import { Route as LocalePokeArenaRouteImport } from './routes/$locale.poke-arena'
@@ -98,6 +99,7 @@ import { Route as LocaleRankingsRankingIdRouteImport } from './routes/$locale.ra
 import { Route as LocaleRankingsCoinsRouteImport } from './routes/$locale.rankings.coins'
 import { Route as UsernameArticleStatusidRouteImport } from './routes/$username/article/$statusid'
 import { Route as UsernameStatusStatusidRouteImport } from './routes/$username/status/$statusid'
+import { Route as ApiMuSplatRouteImport } from './routes/api.mu.$'
 import { Route as GamesGameIdPlayRouteImport } from './routes/games/$gameId/play'
 import { Route as LocaleDealsSteamSteamAppIdRouteImport } from './routes/$locale.deals_.steam.$steamAppId'
 import { Route as LocaleGamesGameIdPlayRouteImport } from './routes/$locale.games.$gameId.play'
@@ -244,6 +246,11 @@ const LocaleMahjongRoute = LocaleMahjongRouteImport.update({
 const LocaleMultiplayerRoute = LocaleMultiplayerRouteImport.update({
   id: '/multiplayer',
   path: '/multiplayer',
+  getParentRoute: () => LocaleRoute,
+} as any)
+const LocaleOnlineGamesRoute = LocaleOnlineGamesRouteImport.update({
+  id: '/online-games',
+  path: '/online-games',
   getParentRoute: () => LocaleRoute,
 } as any)
 const LocaleOriginalGamesRoute = LocaleOriginalGamesRouteImport.update({
@@ -555,6 +562,11 @@ const UsernameStatusStatusidRoute = UsernameStatusStatusidRouteImport.update({
   path: '/$username/status/$statusid',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMuSplatRoute = ApiMuSplatRouteImport.update({
+  id: '/api/mu/$',
+  path: '/api/mu/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GamesGameIdPlayRoute = GamesGameIdPlayRouteImport.update({
   id: '/play',
   path: '/play',
@@ -622,6 +634,7 @@ export interface FileRoutesByFullPath {
   '/$locale/lucky-grand-slam': typeof LocaleLuckyGrandSlamRoute
   '/$locale/mahjong': typeof LocaleMahjongRoute
   '/$locale/multiplayer': typeof LocaleMultiplayerRoute
+  '/$locale/online-games': typeof LocaleOnlineGamesRoute
   '/$locale/original-games': typeof LocaleOriginalGamesRoute
   '/$locale/play-my-rom': typeof LocalePlayMyRomRoute
   '/$locale/poke-arena': typeof LocalePokeArenaRoute
@@ -684,6 +697,7 @@ export interface FileRoutesByFullPath {
   '/$locale/rankings/coins': typeof LocaleRankingsCoinsRoute
   '/$username/article/$statusid': typeof UsernameArticleStatusidRoute
   '/$username/status/$statusid': typeof UsernameStatusStatusidRoute
+  '/api/mu/$': typeof ApiMuSplatRoute
   '/games/$gameId/play': typeof GamesGameIdPlayRoute
   '/$locale/deals/steam/$steamAppId': typeof LocaleDealsSteamSteamAppIdRoute
   '/$locale/games/$gameId/play': typeof LocaleGamesGameIdPlayRoute
@@ -719,6 +733,7 @@ export interface FileRoutesByTo {
   '/$locale/lucky-grand-slam': typeof LocaleLuckyGrandSlamRoute
   '/$locale/mahjong': typeof LocaleMahjongRoute
   '/$locale/multiplayer': typeof LocaleMultiplayerRoute
+  '/$locale/online-games': typeof LocaleOnlineGamesRoute
   '/$locale/original-games': typeof LocaleOriginalGamesRoute
   '/$locale/play-my-rom': typeof LocalePlayMyRomRoute
   '/$locale/poke-arena': typeof LocalePokeArenaRoute
@@ -781,6 +796,7 @@ export interface FileRoutesByTo {
   '/$locale/rankings/coins': typeof LocaleRankingsCoinsRoute
   '/$username/article/$statusid': typeof UsernameArticleStatusidRoute
   '/$username/status/$statusid': typeof UsernameStatusStatusidRoute
+  '/api/mu/$': typeof ApiMuSplatRoute
   '/games/$gameId/play': typeof GamesGameIdPlayRoute
   '/$locale/deals/steam/$steamAppId': typeof LocaleDealsSteamSteamAppIdRoute
   '/$locale/games/$gameId/play': typeof LocaleGamesGameIdPlayRoute
@@ -818,6 +834,7 @@ export interface FileRoutesById {
   '/$locale/lucky-grand-slam': typeof LocaleLuckyGrandSlamRoute
   '/$locale/mahjong': typeof LocaleMahjongRoute
   '/$locale/multiplayer': typeof LocaleMultiplayerRoute
+  '/$locale/online-games': typeof LocaleOnlineGamesRoute
   '/$locale/original-games': typeof LocaleOriginalGamesRoute
   '/$locale/play-my-rom': typeof LocalePlayMyRomRoute
   '/$locale/poke-arena': typeof LocalePokeArenaRoute
@@ -880,6 +897,7 @@ export interface FileRoutesById {
   '/$locale/rankings/coins': typeof LocaleRankingsCoinsRoute
   '/$username/article/$statusid': typeof UsernameArticleStatusidRoute
   '/$username/status/$statusid': typeof UsernameStatusStatusidRoute
+  '/api/mu/$': typeof ApiMuSplatRoute
   '/games/$gameId/play': typeof GamesGameIdPlayRoute
   '/$locale/deals_/steam/$steamAppId': typeof LocaleDealsSteamSteamAppIdRoute
   '/$locale/games/$gameId/play': typeof LocaleGamesGameIdPlayRoute
@@ -918,6 +936,7 @@ export interface FileRouteTypes {
     | '/$locale/lucky-grand-slam'
     | '/$locale/mahjong'
     | '/$locale/multiplayer'
+    | '/$locale/online-games'
     | '/$locale/original-games'
     | '/$locale/play-my-rom'
     | '/$locale/poke-arena'
@@ -980,6 +999,7 @@ export interface FileRouteTypes {
     | '/$locale/rankings/coins'
     | '/$username/article/$statusid'
     | '/$username/status/$statusid'
+    | '/api/mu/$'
     | '/games/$gameId/play'
     | '/$locale/deals/steam/$steamAppId'
     | '/$locale/games/$gameId/play'
@@ -1015,6 +1035,7 @@ export interface FileRouteTypes {
     | '/$locale/lucky-grand-slam'
     | '/$locale/mahjong'
     | '/$locale/multiplayer'
+    | '/$locale/online-games'
     | '/$locale/original-games'
     | '/$locale/play-my-rom'
     | '/$locale/poke-arena'
@@ -1077,6 +1098,7 @@ export interface FileRouteTypes {
     | '/$locale/rankings/coins'
     | '/$username/article/$statusid'
     | '/$username/status/$statusid'
+    | '/api/mu/$'
     | '/games/$gameId/play'
     | '/$locale/deals/steam/$steamAppId'
     | '/$locale/games/$gameId/play'
@@ -1113,6 +1135,7 @@ export interface FileRouteTypes {
     | '/$locale/lucky-grand-slam'
     | '/$locale/mahjong'
     | '/$locale/multiplayer'
+    | '/$locale/online-games'
     | '/$locale/original-games'
     | '/$locale/play-my-rom'
     | '/$locale/poke-arena'
@@ -1175,6 +1198,7 @@ export interface FileRouteTypes {
     | '/$locale/rankings/coins'
     | '/$username/article/$statusid'
     | '/$username/status/$statusid'
+    | '/api/mu/$'
     | '/games/$gameId/play'
     | '/$locale/deals_/steam/$steamAppId'
     | '/$locale/games/$gameId/play'
@@ -1240,6 +1264,7 @@ export interface RootRouteChildren {
   GamesGameIdRoute: typeof GamesGameIdRouteWithChildren
   UsernameArticleStatusidRoute: typeof UsernameArticleStatusidRoute
   UsernameStatusStatusidRoute: typeof UsernameStatusStatusidRoute
+  ApiMuSplatRoute: typeof ApiMuSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1438,6 +1463,13 @@ declare module '@tanstack/react-router' {
       path: '/multiplayer'
       fullPath: '/$locale/multiplayer'
       preLoaderRoute: typeof LocaleMultiplayerRouteImport
+      parentRoute: typeof LocaleRoute
+    }
+    '/$locale/online-games': {
+      id: '/$locale/online-games'
+      path: '/online-games'
+      fullPath: '/$locale/online-games'
+      preLoaderRoute: typeof LocaleOnlineGamesRouteImport
       parentRoute: typeof LocaleRoute
     }
     '/$locale/original-games': {
@@ -1867,6 +1899,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UsernameStatusStatusidRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mu/$': {
+      id: '/api/mu/$'
+      path: '/api/mu/$'
+      fullPath: '/api/mu/$'
+      preLoaderRoute: typeof ApiMuSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/games/$gameId/play': {
       id: '/games/$gameId/play'
       path: '/play'
@@ -1956,6 +1995,7 @@ interface LocaleRouteChildren {
   LocaleLuckyGrandSlamRoute: typeof LocaleLuckyGrandSlamRoute
   LocaleMahjongRoute: typeof LocaleMahjongRoute
   LocaleMultiplayerRoute: typeof LocaleMultiplayerRoute
+  LocaleOnlineGamesRoute: typeof LocaleOnlineGamesRoute
   LocaleOriginalGamesRoute: typeof LocaleOriginalGamesRoute
   LocalePlayMyRomRoute: typeof LocalePlayMyRomRoute
   LocalePokeArenaRoute: typeof LocalePokeArenaRoute
@@ -1997,6 +2037,7 @@ const LocaleRouteChildren: LocaleRouteChildren = {
   LocaleLuckyGrandSlamRoute: LocaleLuckyGrandSlamRoute,
   LocaleMahjongRoute: LocaleMahjongRoute,
   LocaleMultiplayerRoute: LocaleMultiplayerRoute,
+  LocaleOnlineGamesRoute: LocaleOnlineGamesRoute,
   LocaleOriginalGamesRoute: LocaleOriginalGamesRoute,
   LocalePlayMyRomRoute: LocalePlayMyRomRoute,
   LocalePokeArenaRoute: LocalePokeArenaRoute,
@@ -2095,6 +2136,7 @@ const rootRouteChildren: RootRouteChildren = {
   GamesGameIdRoute: GamesGameIdRouteWithChildren,
   UsernameArticleStatusidRoute: UsernameArticleStatusidRoute,
   UsernameStatusStatusidRoute: UsernameStatusStatusidRoute,
+  ApiMuSplatRoute: ApiMuSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

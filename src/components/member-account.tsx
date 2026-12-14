@@ -98,6 +98,7 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
 
   useEffect(() => {
     const openLogin = () => {
+      if (window.location.pathname.endsWith('/online-games')) setRegistrationPreview(true)
       selectAuthMode('login')
       setIsOpen(true)
     }

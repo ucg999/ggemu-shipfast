@@ -1156,6 +1156,7 @@ function DesktopUnifiedHeaderNavigation({
           <Link className={`${linkClass} ${isCartridgeLibraryNew('switch') ? 'library-update-highlight font-semibold' : ''}`} params={{ locale, platformId: 'switch' }} to="/$locale/platform/$platformId">Switch</Link>
           <Link className={`${linkClass} whitespace-nowrap`} to="/$locale/platform/$platformId" params={{ locale: locale, platformId: 'switch2' }}>Switch 2</Link>
           <Link className={`${linkClass} whitespace-nowrap`} to="/$locale/platform/$platformId" params={{ locale: locale, platformId: 'pc' }}>{locale === 'en' ? 'PC Games' : locale === 'zh-TW' ? 'PC遊戲' : locale === 'ja' ? 'PCゲーム' : 'PC游戏'}</Link>
+          <Link className={`${linkClass} whitespace-nowrap`} to="/$locale/online-games" params={{ locale }}>{locale === 'en' ? 'Retro Online' : locale === 'zh-TW' ? '懷舊網遊' : locale === 'ja' ? '懐かしのオンライン' : '怀旧网游'}</Link>
         </div>
         <div className="desktop-unified-nav-secondary flex min-w-0 items-center gap-1">
           <Link className={`${linkClass} ${''}`} params={{ locale, platformId: 'fc-cartridges' }} to="/$locale/platform/$platformId">{locale === 'en' ? 'FC Games' : locale === 'zh-TW' ? 'FC遊戲' : locale === 'ja' ? 'FCゲーム' : 'FC游戏'}</Link>

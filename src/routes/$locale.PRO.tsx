@@ -722,7 +722,7 @@ function ThemeMode() {
                 <a
                   className={`kt-game-select${switchPlatform || pspPlatform ? ' kt-download-card' : ''}${pspPlatform ? ' kt-psp-download-card' : ''}`}
                   data-start-game
-                  href={(platform.name === 'arcade-companions' ? arcadeLibrary.find(game => game.id === id)?.href : undefined) ?? getCoinEntertainmentHref(id, lang) ?? (switchPlatform ? `/${lang}/platform/switch/${id}#PRO` : pspPlatform ? `/${lang}/platform/psp/${id}#PRO` : `/${lang}/games/${id}#PRO`)}
+                  href={id === 'mu-classic' ? `/${lang}/online-games` : (platform.name === 'arcade-companions' ? arcadeLibrary.find(game => game.id === id)?.href : undefined) ?? getCoinEntertainmentHref(id, lang) ?? (switchPlatform ? `/${lang}/platform/switch/${id}#PRO` : pspPlatform ? `/${lang}/platform/psp/${id}#PRO` : `/${lang}/games/${id}#PRO`)}
                   onFocus={() => setGameIndex(index)}
                   onAuxClick={event => { if (event.button !== 1) return; if (heartKind) recordGameCardEntry(id, heartKind); if (fromHome) void addPspGameLike('home-console-mode').catch(() => {}) }}
                   onClick={() => {
