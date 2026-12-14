@@ -347,11 +347,12 @@ export function DefaultHomeTemplate(
           <span className={isCartridgeLibraryNew('gb-cartridges') ? 'text-yellow-600' : undefined}>{lang === 'en' ? 'GB Cartridges' : lang === 'zh-TW' ? 'GB卡帶收藏' : 'GB卡带收藏'}</span>
         </Link>
       </nav>
-      <nav className="home-multiplayer-bar grid w-full grid-cols-2 divide-x divide-white/25 lg:hidden bg-emerald-800 text-white">
-        <a href={`/${lang}/multiplayer`} className="flex min-w-0 items-center justify-center gap-2 px-2 py-3 text-sm font-bold transition hover:bg-white/10 lg:gap-3 lg:px-4 lg:text-lg">
-          <img src="/shared/ai-companion/avatars/xiaomei.webp" alt="" width="24" height="24" className="h-6 w-6 shrink-0 rounded-full object-cover" />{lang === 'en' ? 'Modified Arcade Games (Companions Available)' : lang === 'zh-TW' ? '改版街機遊戲（可陪玩）' : '改版街机游戏（可陪玩）'}
+      <nav className="home-multiplayer-bar grid w-full grid-cols-[1.35fr_1fr_1.15fr] divide-x divide-white/25 lg:hidden bg-emerald-800 text-white max-[370px]:[&>a]:text-xs">
+        <a href={`/${lang}/multiplayer`} className="flex min-w-0 items-center justify-center gap-1 px-1 py-3 text-sm font-bold transition hover:bg-white/10 lg:gap-3 lg:px-4 lg:text-lg">
+          <img src="/shared/ai-companion/avatars/xiaomei.webp" alt="" width="24" height="24" className="h-6 w-6 shrink-0 rounded-full object-cover" /><span className="text-center">{lang === 'en' ? 'Modified Arcade Games (Companions Available)' : <>{lang === 'zh-TW' ? '改版街機遊戲' : '改版街机游戏'}<span className="inline-block">（可陪玩）</span></>}</span>
         </a>
-        <a href={`/${lang}/pokemon`} className="flex min-w-0 items-center justify-center gap-2 px-2 py-3 text-sm font-bold hover:bg-white/10"><span aria-hidden="true">◓</span>{lang === 'en' ? 'Pokémon' : lang === 'zh-TW' ? '寶可夢專題' : lang === 'ja' ? 'ポケモン特集' : '宝可梦专题'}</a>
+        <Link className="flex min-w-0 items-center justify-center gap-1 whitespace-nowrap px-1 py-3 text-sm font-bold hover:bg-white/10" to="/$locale/online-games" params={{ locale: lang }}><i className="ri-earth-line" aria-hidden="true" />{lang === 'en' ? 'Online' : lang === 'zh-TW' ? '懷舊網遊' : lang === 'ja' ? 'ネット' : '怀旧网游'}</Link>
+        <a href={`/${lang}/pokemon`} className="flex min-w-0 items-center justify-center gap-1 px-1 py-3 text-sm font-bold hover:bg-white/10"><span aria-hidden="true">◓</span>{lang === 'en' ? 'Pokémon' : lang === 'zh-TW' ? '寶可夢專題' : lang === 'ja' ? 'ポケモン特集' : '宝可梦专题'}</a>
       </nav>
       <nav
         aria-label={modeCopyLabel(lang)}

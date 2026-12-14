@@ -3,7 +3,7 @@
   "source": "6afb4eab9b7bc8ea50873e6baa295c16410511925b6a4ed472d76407fb99f0e8",
   "files": {
     "index.html": {
-      "hash": "36bd09408a024464a58dd2fe437b92bf580fcc34cc151418b9b812e345297ca9"
+      "hash": "d9aaaa3f9531d942229a792e51be296269591a319aefaae955267508595ee975"
     },
     "profile.js": {
       "hash": "e5ebb5c3737192dd8e0310a72f6e57a9c4478ae7b22155a6c0b506daabe2be75"
@@ -18,7 +18,7 @@
       "hash": "3ef2822b110c6fb00299c3971edf5291681600212c0b0db82513d12d1aad2acc"
     },
     "game.html": {
-      "hash": "6ed2c7027706e184287b843cb493c1e06b24ba125dff4af0790477af7dac2b5e"
+      "hash": "57d022bfd1d16acec8e028606255cb0e2e181a632d09b14689a674a48222e162"
     },
     "style.css": {
       "hash": "8f468c6a33fe9bf8ddbe46c81dbe400f027c9b8368ad225bd3dbfaf93d1e9b90"
@@ -33,10 +33,10 @@
       "hash": "cd2557c7f3df61f5353717c9074ae8d2b1663919f01e4dfcd7ac0d3a8d6ca155"
     },
     "zh-cn.js": {
-      "hash": "be32ad6470db62bbb7c94bb418da06e2a405b66e432f851b85846495bb75d5eb"
+      "hash": "273171b190a26844f958998823a79c0f3f3d7133069525497cf015d0754eb32a"
     },
     "app.js": {
-      "hash": "c08e90b837513d1eed48ca89bb270983189443c0223f66315b72690fe4b34084"
+      "hash": "17a0264084c2b6ff98edc4b506ebcf540e58ce9a0c1a827e8912f76c7eb46629"
     },
     "mu-load.js": {
       "hash": "ff8d165dbd36c746d5ebaac01a36df9a63394d1942800fed9c5303b84763ba47"
@@ -66,13 +66,13 @@
       "hash": "edb040a7487776a1c999a63796ce1bc67022525ab21d00011575863db55e4cd5"
     },
     "gear/muserver.data": {
-      "hash": "03bd3153f70b6391c20b49182814579da04a38f2b5a1be8e2079568985ed1202"
+      "hash": "cd2f159850854dcf644cc294d6c33c3796d642dd4fa4338746e01d4b400d99f6"
     },
     "gear/muserver.js": {
-      "hash": "d59d62ab750e18e07bc9ac7ea061f3c8e82e4276d6003567c09dbc434a7990b9"
+      "hash": "83f68ab5bd8c5031e70a274b5c5236d9a45937e02f798a11a690b5dbecbccea9"
     },
     "gear/muserver.wasm": {
-      "hash": "725520dde19f765462e992d872dfc908075e0658b6547af62ebd1c8bc64fca4d"
+      "hash": "e9a9f1effe6191ad5be243f457d042378b79d4d1836ab7995f3e3519d0b46c00"
     },
     "favicon.ico": {
       "hash": "2ccde69d4327a7d8861d192276a16617cd47c13a142a7805cb080cd7a60f56c9"
