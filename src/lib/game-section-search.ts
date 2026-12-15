@@ -16,6 +16,7 @@ function coinKeywords(id: string) {
   return ''
 }
 const sections = {
+  online: ['怀旧网游', '懷舊網遊', 'Classic Online Games', 'オンラインゲーム'],
   pc: ['PC游戏', 'PC遊戲', 'PC Games', 'PCゲーム'],
   coin: ['赚币游戏', '賺幣遊戲', 'Earn Coins Games', 'コインゲーム', '赚币区 賺幣區 赚游戏币'],
   companion: ['改版街机游戏（可陪玩）', '改版街機遊戲（可陪玩）', 'Modified Arcade Games (Companions Available)', 'AIコンパニオンゲーム', '陪玩游戏 陪玩遊戲 Companion Games AI陪玩 陪玩小姐姐'],
@@ -24,6 +25,7 @@ const sections = {
 const norm = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[\s\p{P}]+/gu, '')
 export function searchGameSections(q: string, locale: Locale, platform = '', category = '', sort = '') {
   const records = [
+    { section: 'online' as const, id: 'mu-classic', title: '奇迹 MU · 怀旧版', alias: '奇蹟 MU 奇跡 MU MU Online UCG999奇迹区', cover: '/mu-classic-poster.png', href: '/' + locale + '/online-games#mu-classic', platform: 'HTML5', genre: '角色扮演' },
     ...getPcGames(locale).map(g => ({ section: 'pc' as const, id: g.id, title: g.title, alias: [g.foreignTitle, ...g.aliases].join(' '), cover: g.cover, href: '/' + locale + '/platform/pc/' + g.id, platform: 'PC', genre: g.genre })),
     ...COIN_ENTERTAINMENT_GAMES.map(g => ({ section: 'coin' as const, id:g.id, title:g.name, alias:coinKeywords(g.id), cover:'/coin-game-posters/'+g.poster+'.webp', href:getCoinEntertainmentHref(g.id,locale)!, platform:'', genre:'' })),
     ...arcadeLibrary.map(g => ({ ...g, section:'companion' as const, title:locale==='en'?g.english:g.title, alias:g.english+' '+g.title, href:'/'+locale+'/multiplayer?companion=1&game='+encodeURIComponent(g.id) })),

@@ -26,3 +26,8 @@ test('coin game type keywords work in simplified and traditional Chinese', () =>
 test.each(['GTA6', 'gta6', 'GTA 6', 'GTA VI', '侠盗猎车手6', 'Grand Theft Auto VI'])('PC game alias %s opens the detail page', query => {
   expect(searchGameSections(query, 'zh-CN').map(game => game.href)).toContain('/zh-CN/platform/pc/grand-theft-auto-vi')
 })
+
+test('MU searches lead to the existing online game launcher', () => {
+  for (const q of ['奇迹', 'MU', '奇迹MU', '奇迹 mu', 'MU Online', '奇蹟MU'])
+    expect(searchGameSections(q,'zh-CN')[0]?.href).toBe('/zh-CN/online-games#mu-classic')
+})

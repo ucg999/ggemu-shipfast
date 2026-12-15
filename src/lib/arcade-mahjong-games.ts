@@ -2,6 +2,20 @@ import type { PublicGame } from './ggemu'
 import { COIN_ENTERTAINMENT_GAMES } from './coin-entertainment-games.ts'
 
 export const CLASSIC_OLD_GAMES = [
+  {"name":"GTA 5 · 侠盗猎车手5","platform":"HTML5","url_slug":"grand-theft-auto-v-html5-2013","game_cover":"https://storage.ggemu.com/games/6b1ca45c816fad0d20e03453/game_cover.jpg"},
+  {"name":"GTA 3 · 自由城","platform":"HTML5","url_slug":"grand-theft-auto-iii-html5-2001","game_cover":"https://storage.ggemu.com/games/6b189071c3ff3c885378b80a/game_cover.webp"},
+  {"name":"GTA · 圣安地列斯","platform":"HTML5","url_slug":"san-andreas-html5-2004","game_cover":"https://storage.ggemu.com/games/6b188499c3ff3c885377c474/game_cover.jpg"},
+  {"platform":"HTML5","url_slug":"vice-city-html5-2002","game_cover":"https://storage.ggemu.com/games/6a28fe61ec40576a7a47667d/game_cover.jpg","name":"GTA · 罪恶都市"},
+  {"name":"GTA · 伦敦 1969","platform":"PS1","url_slug":"grand-theft-auto-london-1969-ps1-1999","game_cover":"https://storage.ggemu.com/games/69d19055eb21396d61959501/game_cover.jpg"},
+  {"name":"GTA · 侠盗猎车手","platform":"PS1","url_slug":"grand-theft-auto-ps1-1997","game_cover":"https://storage.ggemu.com/games/69d1903feb21396d6195948b/game_cover.webp"},
+  {"name":"GTA 2 · 侠盗猎车手2","platform":"PS1","url_slug":"grand-theft-auto-2-ps1-1999","game_cover":"https://storage.ggemu.com/games/69d1902ceb21396d6195942e/game_cover.jpg"},
+  {"name":"GTA · 血战唐人街","platform":"NDS","url_slug":"grand-theft-auto-chinatown-wars-nds-2009","game_cover":"https://storage.ggemu.com/games/69d19a47eb21396d6195a036/game_cover.webp"},
+  {"name":"GTA 6 · 侠盗猎车手6","platform":"PC","url_slug":"grand-theft-auto-vi","game_cover":"/pc-library/grand-theft-auto-vi/0.jpg"},
+  {"name":"GTA 5 · Switch移植版","platform":"Switch","url_slug":"gta5-switch-port","game_cover":"/switch-library/gta5-switch-port/cover.webp"},
+  {"name":"愤怒的小鸟2","platform":"HTML5","url_slug":"angry-birds-2-html5-2015","game_cover":"https://storage.ggemu.com/games/6b19f37c1b07d4797e027801/game_cover.jpg"},
+  {"name":"星露谷物语","platform":"HTML5","url_slug":"stardew-valley-html5-2016","game_cover":"https://storage.ggemu.com/games/6b19f5921b07d4797e02b203/game_cover.jpg"},
+  {"name":"Cut The Rope DX","platform":"HTML5","url_slug":"cut-the-rope-dx-html5-2014","game_cover":"https://storage.ggemu.com/games/6b193ef21b07d4797ef52581/game_cover.jpg"},
+  {"name":"泡泡堂 FLASH","platform":"FLASH","url_slug":"crazyarcade-flash-2005","game_cover":"https://storage.ggemu.com/games/6b184c10c3ff3c885373b926/game_cover.jpg"},
   { name: '大富翁2', platform: 'DOS', url_slug: 'richman-2-dos-1993', game_cover: 'https://storage.ggemu.com/games/69e383f1bfb6fa861b87e7ee/game_cover.jpg' },
   { name: '大富翁3', platform: 'DOS', url_slug: 'rich-man-3-dos-1996', game_cover: 'https://storage.ggemu.com/games/699b70abcce0d9634416f846/game_cover.jpeg' },
   { name: '大富翁4', platform: 'DOS', url_slug: 'richman-4-dos-1998', game_cover: 'https://storage.ggemu.com/games/6b0cf535181f11adbe186502/game_cover.jpg' },
@@ -9,6 +23,8 @@ export const CLASSIC_OLD_GAMES = [
 ] as const satisfies readonly PublicGame[]
 
 export const ARCADE_MAHJONG_NEW_GAMES = [
+  { name: '超级憋七', platform: 'HTML5', url_slug: 'super-bie-qi-html5-2008', game_cover: 'https://storage.ggemu.com/games/6b1fed1e41359e9e4a4b403f/game_cover.webp' },
+  { name: '西游斗牛', platform: 'HTML5', url_slug: 'xi-you-dou-niu-html5-2008', game_cover: 'https://storage.ggemu.com/games/6b1febf141359e9e4a4afab3/game_cover.webp' },
   { name: '黄金牌', platform: 'ARCADE', url_slug: 'huang-jin-pai-arcade-1991', game_cover: 'https://storage.ggemu.com/games/6b16678447faa39557f756c9/game_cover.jpg' },
   { name: '大话西游', platform: 'ARCADE', url_slug: 'da-hua-xi-you-ren-shen-gui-arcade-2006', game_cover: 'https://storage.ggemu.com/games/6b0d2e89181f11adbe1ed5e6/game_cover.jpg' },
   { name: '泰山五线', platform: 'ARCADE', url_slug: 'tarzan-wuxian-plus-arcade-2006', game_cover: 'https://storage.ggemu.com/games/6b0d2cc5181f11adbe1e9d98/game_cover.jpg' },
@@ -100,4 +116,9 @@ export function requiresArcadeMahjongLogin(game: PublicGame) {
 
 export function normalizeArcadeMahjongGameName(value: string | undefined) {
   return (value ?? '').normalize('NFKC').toLowerCase().replaceAll(/\s+/g, '')
+}
+
+export function classicLibraryHref(id: string, locale: string) {
+  if (id === 'grand-theft-auto-vi') return '/' + locale + '/platform/pc/' + id
+  if (id === 'gta5-switch-port') return '/' + locale + '/platform/switch/' + id
 }

@@ -1,3 +1,6 @@
+import { classicGameCopy } from '#/lib/classic-game-copy'
+import { ClassicGuide, ClassicGuideNav } from '#/components/classic-guide'
+import { classicLibraryHref } from '#/lib/arcade-mahjong-games'
 import { getGameAlphabetIndex } from '#/lib/game-alphabet-index'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
@@ -207,6 +210,7 @@ function matchesArcadeFilter(game: PublicGame, filter: ArcadeLibraryFilter) {
 
 export function PlatformModeContent({
   body,
+  classic = false,
   description,
   games,
   lang,
@@ -216,6 +220,7 @@ export function PlatformModeContent({
   title,
 }: {
   body: string
+  classic?: boolean
   description: string
   games: Array<PublicGame>
   lang: Locale
@@ -263,6 +268,9 @@ export function PlatformModeContent({
         return games.filter((game) => {
           const searchableText = [
             getGameCardDisplayName(game, lang),
+            game.name?.startsWith('GTA ') ? 'Grand Theft Auto 侠盗猎车手 侠盗飞车 ' + game.name.replace('GTA ', 'GTA') : '',
+            classic ? classicGameCopy[game.url_slug ?? '']?.aliases : '',
+            classic && game.platform === 'HTML5' ? '网页版' : '',
             game.original_name,
             game.name,
             game.keywords,
@@ -288,7 +296,7 @@ export function PlatformModeContent({
 
       return letterGames
     },
-    [games, lang, letter, query],
+    [classic, games, lang, letter, query],
   )
 
   return (
@@ -303,6 +311,20 @@ export function PlatformModeContent({
             {formatGameTotal(games.length + (showCoinChallenge ? 2 : 0), lang)}
           </span>
         </div>
+        {classic ? <div className="mt-4 max-w-5xl">
+          <p className="text-sm leading-6 sm:text-base">{description}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {games.filter(g => ['grand-theft-auto-v-html5-2013','vice-city-html5-2002','san-andreas-html5-2004','grand-theft-auto-iii-html5-2001'].includes(g.url_slug ?? '')).map(g =>
+              <a key={g.url_slug} className="rounded-lg border border-base-300 px-3 py-2 text-sm font-semibold hover:text-primary" href={'/' + lang + '/games/' + g.url_slug}>{g.name}</a>)}
+          </div>
+          {lang === 'zh-CN' ? <>
+            <ClassicGuideNav />
+            <label className="mt-4 flex max-w-xl items-center gap-2 rounded-xl border border-base-300 bg-base-100 px-3 py-2">
+              <i aria-hidden="true" className="ri-search-line" />
+              <input aria-label="搜索经典老游戏" className="min-w-0 flex-1 bg-transparent text-base outline-none" type="search" placeholder="搜索游戏名或别名，如 GTA、红警、仙剑" value={query} onChange={e => setQuery(e.currentTarget.value)} />
+            </label>
+          </> : <p className="mt-3 text-sm leading-6 text-base-content/75">{body}</p>}
+        </div> : <>
         <div className="hidden lg:block">
           <p className="mt-3 text-lg font-medium leading-relaxed text-base-content/75">{description}</p>
           <div className="mt-5 max-w-5xl whitespace-pre-line text-base leading-relaxed text-base-content/65">{body}</div>
@@ -312,6 +334,7 @@ export function PlatformModeContent({
           <p className="mt-2 leading-relaxed">{description}</p>
           {body !== description ? <p className="mt-2 whitespace-pre-line leading-relaxed">{body}</p> : null}
         </details>
+        </>}
       </section>
 
       <nav
@@ -325,6 +348,7 @@ export function PlatformModeContent({
             <LetterButton active={letter === item} key={item} label={item === '#' ? (lang === 'en' ? '0–9 / Other' : '数字 / 其他') : item} onClick={() => setLetter(item)} />
           ))}
           <button
+            hidden={classic && lang === 'zh-CN'}
             aria-label={home.search}
             className={`btn btn-sm btn-square shrink-0 rounded-full border-0 ${isSearchOpen ? 'bg-base-content text-base-100' : 'btn-ghost'}`}
             onClick={() => setIsSearchOpen((current) => !current)}
@@ -370,6 +394,7 @@ export function PlatformModeContent({
           </div>
         )}
       </section>
+      {classic && lang === 'zh-CN' && <ClassicGuide games={games} />}
     </SiteLayout>
   )
 }
@@ -380,8 +405,9 @@ function ArcadeLibraryGameCard({ game, lang, onClickCapture }: { game: PublicGam
   const categories = game.categories?.slice(0, 1).join('')
   const language = game.languages?.slice(0, 1).join('')
 
-  return (
-    <Link className="group overflow-hidden rounded-xl bg-white text-black shadow-sm transition hover:-translate-y-0.5 hover:shadow-md" {...gameCardPreviewHandlers} onClickCapture={onClickCapture} params={{ gameId, locale: lang }} search={{}} to="/$locale/games/$gameId">
+  const href = classicLibraryHref(gameId, lang)
+  const props = { ...gameCardPreviewHandlers, onClickCapture, className: 'group overflow-hidden rounded-xl bg-white text-black shadow-sm transition hover:-translate-y-0.5 hover:shadow-md' }
+  const content = <>
       <figure className="relative aspect-[616/353] overflow-hidden bg-neutral-100">
         {game.game_cover ? <img alt={displayName} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]" loading="lazy" src={game.game_cover} /> : null}
         <GameCardPreviewVideo src={game.game_video} />
@@ -395,7 +421,9 @@ function ArcadeLibraryGameCard({ game, lang, onClickCapture }: { game: PublicGam
           {game.released_year ? <> · <span>{game.released_year}</span></> : null}
         </p>
       </div>
-    </Link>
+  </>
+  return href ? <a {...props} href={href}>{content}</a> : (
+    <Link {...props} params={{ gameId, locale: lang }} search={{}} to="/$locale/games/$gameId">{content}</Link>
   )
 }
 

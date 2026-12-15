@@ -68,7 +68,7 @@ export async function addPspGameLike(gameId: string) {
   return data
 }
 
-export function PspLikeButton({ gameId, locale, className = '', labelSubject, icon = 'heart' }: { gameId: string; locale: Locale; className?: string; labelSubject?: string; icon?: 'heart' | 'thumb' }) {
+export function PspLikeButton({ gameId, locale, className = '', labelSubject, icon = 'heart', displayOnly = false }: { displayOnly?: boolean; gameId: string; locale: Locale; className?: string; labelSubject?: string; icon?: 'heart' | 'thumb' }) {
   const [count, setCount] = useState(() => cachedLikes?.[gameId] ?? 0)
   const [liked, setLiked] = useState(() => cachedLiked.has(gameId))
   const [busy, setBusy] = useState(false)
@@ -104,6 +104,7 @@ export function PspLikeButton({ gameId, locale, className = '', labelSubject, ic
     } finally { setBusy(false) }
   }
 
+  if (displayOnly) return <span className={`psp-like-wrap ${className}`}><span className="psp-like-button is-liked" aria-label={label}><i aria-hidden="true" className="ri-heart-fill" /><span>{count.toLocaleString()}</span></span></span>
   return <span className={`psp-like-wrap ${className}`}>
     {notice ? <span className="psp-like-notice" role="status">{notice}</span> : null}
     <button aria-label={label} className={`psp-like-button ${liked ? 'is-liked' : ''}`} disabled={busy} onClick={like} title={label} type="button">{icon === 'thumb' ? <svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill={liked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M7 10v11H3V10h4Zm0 0 5-7c2-1 3 1 2 4l-1 3h6a2 2 0 0 1 2 2l-2 7a3 3 0 0 1-3 2H7" /></svg> : <i aria-hidden="true" className={liked ? 'ri-heart-fill' : 'ri-heart-line'} />}<span>{count.toLocaleString()}</span></button>

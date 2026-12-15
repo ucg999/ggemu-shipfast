@@ -1,3 +1,4 @@
+import { classicGameCopy } from '#/lib/classic-game-copy'
 import { loadMahjongGames, loadCuratedGames } from '#/lib/ggemu'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { CoinMachineWelcome } from '#/components/coin-machine-welcome'
@@ -12,7 +13,7 @@ import { PspDownloadLibrary } from '#/components/psp-download-library'
 import { FcCartridgeLibrary } from '#/components/fc-cartridge-library'
 import { GbCartridgeLibrary } from '#/components/gb-cartridge-library'
 import { GbaCartridgeLibrary, getGbaCartridgeCopy } from '#/components/gba-cartridge-library'
-import { CLASSIC_OLD_GAME_QUERIES, CLASSIC_OLD_GAMES, ARCADE_MAHJONG_GAME_QUERIES } from '#/lib/arcade-mahjong-games'
+import { classicLibraryHref, CLASSIC_OLD_GAME_QUERIES, CLASSIC_OLD_GAMES, ARCADE_MAHJONG_GAME_QUERIES } from '#/lib/arcade-mahjong-games'
 import { PSP_LIBRARY_GAMES } from '#/lib/psp-library'
 import { SWITCH_LIBRARY_GAMES, SWITCH2_LIBRARY_GAMES } from '#/lib/switch-library'
 
@@ -134,7 +135,12 @@ export const Route = createFileRoute('/$locale/platform/$platformId')({
     const canonicalUrl = loaderData?.seoOrigin
       ? `${loaderData.seoOrigin.replace(/\/$/, '')}/${locale}/platform/${params.platformId}`
       : undefined
-    const seoItems = getStaticLibrarySeoItems(loaderData?.modeId)
+    const classic = loaderData?.modeId === 'classic'
+    const seoItems = classic ? loaderData.games.flatMap(game => {
+      const id = game.url_slug || game._id
+      return id && game.name ? [{ id, title: game.name }] : []
+    }) : getStaticLibrarySeoItems(loaderData?.modeId)
+    const cover = classic ? CLASSIC_OLD_GAMES[0].game_cover : undefined
 
     return {
       links: loaderData?.seoOrigin
@@ -152,7 +158,8 @@ export const Route = createFileRoute('/$locale/platform/$platformId')({
         { property: 'og:description', content: copy.description },
         { property: 'og:type', content: 'website' },
         ...(canonicalUrl ? [{ property: 'og:url', content: canonicalUrl }] : []),
-        { name: 'twitter:card', content: 'summary' },
+        ...(cover ? [{ property: 'og:image', content: cover }, { name: 'twitter:image', content: cover }] : []),
+        { name: 'twitter:card', content: cover ? 'summary_large_image' : 'summary' },
         { name: 'twitter:title', content: copy.seoTitle },
         { name: 'twitter:description', content: copy.description },
       ],
@@ -174,7 +181,8 @@ export const Route = createFileRoute('/$locale/platform/$platformId')({
                     '@type': 'ListItem',
                     position: index + 1,
                     name: item.title,
-                    url: `${canonicalUrl}/${encodeURIComponent(item.id)}`,
+                    ...(classic && locale === 'zh-CN' ? { description: classicGameCopy[item.id]?.intro } : {}),
+                    url: classic ? new URL(classicLibraryHref(item.id, locale) ?? "/" + locale + "/games/" + encodeURIComponent(item.id), canonicalUrl).href : `${canonicalUrl}/${encodeURIComponent(item.id)}`,
                   })),
                 },
               } : {}),
@@ -211,6 +219,7 @@ function PlatformModePage() {
     <>
     {modeId === 'coin' ? <CoinMachineWelcome lang={lang} /> : null}
     <PlatformModeContent
+      classic={modeId === 'classic'}
       body={copy.subtitle}
       description={copy.description}
       games={games}
@@ -235,9 +244,18 @@ function getModeCopy(locale: Locale, modeId: PlatformModeId | undefined) {
     return { title, seoTitle: title, description: title, subtitle: title }
   }
   if (modeId === 'classic') {
-    const title = locale === 'en' ? 'Classic Games' : locale === 'zh-TW' ? '一些經典的老遊戲' : '一些经典的老游戏'
-    const description = locale === 'en' ? 'Revisit classic PC games.' : '重温大富翁、扑克总督、全民斗地主等经典老游戏。'
-    return { title, seoTitle: title, description, subtitle: description }
+    const [title, seoTitle, description, subtitle] = {
+      'zh-CN': [
+        '经典老游戏精选',
+        '经典老游戏｜GTA 5、罪恶都市、圣安地列斯、仙剑奇侠传与大富翁 - UCG999',
+        '重温 GTA 侠盗猎车手系列，从自由城、罪恶都市一路开到圣安地列斯。也可以跟着《仙剑奇侠传》闯荡江湖，在《帝国时代2》经营城镇，或用一局《大富翁》找回童年记忆。',
+        '在线版可从游戏详情页开始游玩。GTA 6（PC）和 GTA 5（Switch 移植版）分别进入对应平台的资料页。想换个节奏，还可以试试《星露谷物语》《愤怒的小鸟2》和《大富翁》。',
+      ],
+      'zh-TW': ['經典老遊戲 · GTA 專題','GTA 俠盜獵車手系列｜GTA 5、罪惡都市與聖安地列斯 - UCG999','從初代 GTA 到 GTA 5，重遊自由城、罪惡都市與聖安地列斯。','線上版從遊戲詳情頁開始。GTA 6（PC）與 GTA 5（Switch 移植版）連至各平台的資料頁。'],
+      en: ['Classic Games · GTA','Grand Theft Auto Classics | GTA 5, Vice City and San Andreas - UCG999','Explore Grand Theft Auto from the original top-down game to GTA 5. Revisit Liberty City, Vice City and San Andreas.','Open a game page to play online. GTA 6 for PC and the GTA 5 Switch port link to their platform listings.'],
+      ja: ['懐かしのゲーム · GTA 特集','GTA シリーズ｜GTA 5、バイスシティ、サンアンドレアス - UCG999','初代から GTA 5 まで、グランド・セフト・オートの街を巡ろう。','オンライン版は詳細ページから遊べます。PC 版 GTA 6 と Switch 移植版 GTA 5 は各機種の紹介ページに移動します。'],
+    }[locale]
+    return { title, seoTitle, description, subtitle }
   }
   if (modeId === 'coin') return getCoinModeCopy(locale)
   if (modeId === 'mahjong') return getMahjongModeCopy(locale)
