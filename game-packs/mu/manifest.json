@@ -18,13 +18,13 @@
       "hash": "3ef2822b110c6fb00299c3971edf5291681600212c0b0db82513d12d1aad2acc"
     },
     "game.html": {
-      "hash": "90c4320f01847e7345e019277e9cf7d5e0200a0fce739be52ce11b02cb146136"
+      "hash": "cfbba0a4498328dff31f5326b8bbcc031f13aa9842f9ae17e4f7430592feda11"
     },
     "style.css": {
       "hash": "8f468c6a33fe9bf8ddbe46c81dbe400f027c9b8368ad225bd3dbfaf93d1e9b90"
     },
     "touch.css": {
-      "hash": "87fd9353b5b6f0ffae118dae4d1ba7f0ac9ec45e1f729aec604c94897a853011"
+      "hash": "d7ac398398cfeac706d1d3e4aa40559930cf8e42229196ffb8c040dc1f5ee161"
     },
     "touch-guard.js": {
       "hash": "1cae6cd9968d2b9e9c96579fea9c232c28ecc134dcc8fb2fbb9bdddc524c1a59"
@@ -33,13 +33,13 @@
       "hash": "6ab0f976bed00c87754c248e756e95417fe406566de5730f037ed5ccaf8ca77e"
     },
     "touch.js": {
-      "hash": "0c6d0c420511bdd84467a7b0ad1096614e939be1e23fff8a6b060585704d3da8"
+      "hash": "0b7f2548eef20ceb20e8f441e205ca2159b40ccc219a999b718b9f21496becb5"
     },
     "zh-cn.js": {
-      "hash": "474e92d1909e40790ed804a695c984e030bf4904369fe6d132605496f182d952"
+      "hash": "ee0b2e190cd08402105a13a9698781acc8ff2bc0af4e5347743da4613705a08a"
     },
     "app.js": {
-      "hash": "5b954be203fbb4a327080efcdc25704d9cbbbd8b7780e474d97eac8f0799ddd3"
+      "hash": "121bd29c565142f0d9216cb6fe4413378ade12520ec3e9d4ab67e7ff8b93e06a"
     },
     "mu-load.js": {
       "hash": "ff8d165dbd36c746d5ebaac01a36df9a63394d1942800fed9c5303b84763ba47"
@@ -60,7 +60,7 @@
       "hash": "e33f02ca36e30ba7e428ff91c771788416d360e0ef6f04ab12d8e98a48d98ca6"
     },
     "shell_login-touch.wasm": {
-      "hash": "b8518e68b8a86dd7d82c55dada123555ef459f2a62e042482d36a1c3c22ed291"
+      "hash": "1de3db8316adc2dbd65d89062f9aae1a4b72b80cb2e901bc4f2180cf479e1d0b"
     },
     "solo-gear.js": {
       "hash": "da28f26f77b966a6bf41d6f52a7f51597d88f3b9f6a148a66e14e4214b66d767"
