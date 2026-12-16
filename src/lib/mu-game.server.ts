@@ -49,11 +49,8 @@ export async function serveMu(request: Request, path: string) {
       const body=JSON.parse(text)
       return Response.json(await muAction(leaderboardDb(),memberDb(),member,body),{headers})
     }
-    const level=member&&(cloud||path==='session'||path==='index.html')?await muStatus(leaderboardDb(),memberDb(),member):{tier:0,expiry:0}
-    if(cloud){
-      if(!level.tier)return Response.json({error:'账号存档需要 VIP1 或以上'},{status:403,headers})
-      return await cloudSave(request,scope,headers)
-    }
+    if (cloud) return await cloudSave(request,scope,headers)
+    const level=member&&(path==='session'||path==='index.html')?await muStatus(leaderboardDb(),memberDb(),member):{tier:0,expiry:0}
     if (path === 'session') return Response.json({ scope,...level }, { headers })
     // Only forward game data. The private loopback service never receives website cookies.
     const service = 'http://127.0.0.1:8096'
