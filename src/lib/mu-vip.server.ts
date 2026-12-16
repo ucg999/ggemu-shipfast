@@ -16,6 +16,7 @@ export function initMu(db: DatabaseLike) {
  return ready ??= (async()=>{for(const sql of schemas)await db.prepare(sql).run()})().catch(e=>{ready=undefined;throw e})
 }
 const buyPrefix='mu:vip1:'
+// Keep the previous daily key across the gem change to prevent double payouts.
 const dayKey=(day:string)=>'mu:bless:'+day
 async function vip1(db:DatabaseLike,id:string){
  const row=await db.prepare("SELECT MAX(reason) AS expiry FROM member_coin_transactions WHERE member_id=? AND idempotency_key LIKE 'mu:vip1:%' AND amount=-1000").bind(id).first<{expiry:string|null}>()
@@ -54,12 +55,12 @@ async function checkDebit(body:any){
   const file='char_'+body.role+'.dat'
   const bytes=Uint8Array.from(atob(before[file]),c=>c.charCodeAt(0))
   if(bytes.length!==1336||String.fromCharCode(...bytes.slice(19,30)).split('\0')[0]!==body.role)throw Error()
-  const v=new DataView(bytes.buffer),count=v.getUint32(1320,true)
+  const v=new DataView(bytes.buffer),count=v.getUint32(1332,true)
   if(count<body.qty||count>99999)throw Error()
-  v.setUint32(1320,count-body.qty,true)
+  v.setUint32(1332,count-body.qty,true)
   before[file]=btoa(String.fromCharCode(...bytes))
   if(JSON.stringify(before)!==JSON.stringify(after))throw Error()
- }catch{throw new VipError('祝福宝石不足或存档校验失败')}
+ }catch{throw new VipError('创造宝石不足或存档校验失败')}
 }
 export async function muAction(db:DatabaseLike,coins:DatabaseLike,user:MuMember,body:any){
  const {scope,id}=user
@@ -98,12 +99,12 @@ export async function muAction(db:DatabaseLike,coins:DatabaseLike,user:MuMember,
   return {ok:true}
  }
  const {action,requestId,qty,day}=body
- if(!['buy','bless'].includes(action)||typeof requestId!=='string'||!/^[0-9a-f-]{36}$/.test(requestId))throw new VipError('请求无效')
+ if(!['buy','creation','bless'].includes(action)||typeof requestId!=='string'||!/^[0-9a-f-]{36}$/.test(requestId))throw new VipError('请求无效')
  const buy=action==='buy'
  const status=await muStatus(db,coins,user)
  if(!buy){
   if(!Number.isInteger(qty)||qty<1||qty>10||!/^\d{4}-\d\d-\d\d$/.test(day))throw new VipError('每次可兑换 1 至 10 颗')
-  if(status.tier===3)await checkDebit(body)
+  if(status.tier===3&&action==='creation')await checkDebit(body)
  }
  const op=buy?buyPrefix+requestId:dayKey(day)
  if(!coins.transaction)throw Error('transaction unavailable')
@@ -112,9 +113,10 @@ export async function muAction(db:DatabaseLike,coins:DatabaseLike,user:MuMember,
   if(!member)throw new VipError('请重新登录')
   const old=await tx.prepare('SELECT amount,reason FROM member_coin_transactions WHERE member_id=? AND idempotency_key=?').bind(id,op).first<{amount:number;reason:string}>()
   if(old){
-   if(!buy&&(old.reason!=='MU祝福|'+requestId||Number(old.amount)!==qty*1000))throw new VipError('今天已经兑换过，请明天再来')
+   if(!buy&&(old.reason!==(action==='bless'?'MU祝福|':'MU创造|')+requestId||Number(old.amount)!==qty*1000))throw new VipError('今天已经兑换过，请明天再来')
    return {ok:true,duplicate:true}
   }
+  if(action==='bless')throw new VipError('兑换已改为创造宝石，请刷新游戏')
   const now=Date.now()
   if(buy&&status.tier>1)throw new VipError('不能降级兑换')
   if(!buy&&(status.tier!==3||status.expiry<=now))throw new VipError('请先开通 VIP3')
@@ -122,7 +124,7 @@ export async function muAction(db:DatabaseLike,coins:DatabaseLike,user:MuMember,
   const amount=buy?-1000:qty*1000
   const balance=Number(member.coin_balance)+amount
   if(balance<0)throw new VipError('会员币不足')
-  const reason=buy?(Math.max(now,await vip1(tx,id))+month)+'|MU VIP1 30天':'MU祝福|'+requestId
+  const reason=buy?(Math.max(now,await vip1(tx,id))+month)+'|MU VIP1 30天':'MU创造|'+requestId
   await tx.prepare('UPDATE members SET coin_balance=? WHERE id=?').bind(balance,id).run()
   await tx.prepare('INSERT INTO member_coin_transactions(member_id,amount,balance_after,reason,idempotency_key) VALUES (?,?,?,?,?)').bind(id,amount,balance,reason,op).run()
   return {ok:true}
