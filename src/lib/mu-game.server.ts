@@ -1,20 +1,21 @@
+import { muAction, muStatus, muWallet, VipError } from './mu-vip.server'
 import { leaderboardDb, memberDb, memberSessionTokenHash, sha256 } from './member-auth.server'
 
-// This endpoint requires a real cookie and session, even in local development.
-const recent = new Map<string, { scope: string; until: number }>()
+// Guest sessions can load the solo game. Only authenticated accounts can signal or sync.
+const recent = new Map<string, { scope: string; id: string; until: number }>()
 async function account(request: Request, fresh: boolean) {
   const hash = await memberSessionTokenHash(request)
   if (!hash) return null
   const hit = recent.get(hash)
-  if (!fresh && hit && hit.until > Date.now()) return hit.scope
+  if (!fresh && hit && hit.until > Date.now()) return hit
   const row = await memberDb().prepare(
     'SELECT m.id FROM member_sessions s JOIN members m ON m.id = s.member_id WHERE s.id = ? AND s.expires_at > CURRENT_TIMESTAMP'
   ).bind(hash).first<{ id: string }>()
   if (!row) { recent.delete(hash); return null }
   const scope = await sha256('mu-v1:' + row.id)
   if (recent.size >= 512) recent.clear()
-  recent.set(hash, { scope, until: Date.now() + 15000 })
-  return scope
+  recent.set(hash, { scope, id: row.id, until: Date.now() + 15000 })
+  return {scope,id:row.id}
 }
 
 export async function serveMu(request: Request, path: string) {
@@ -26,24 +27,34 @@ export async function serveMu(request: Request, path: string) {
   const fail = (status: number) => new Response(null, { status, headers })
   const signal = path === 'signal'
   const cloud = path === 'save'
-  if (!cloud && signal !== (request.method === 'POST')) return fail(405)
+  const vip = path === 'vip'
+  if ((vip || cloud) && !['GET','POST'].includes(request.method)) return fail(405)
+  if (!vip && !cloud && signal !== (request.method === 'POST')) return fail(405)
   const url = new URL(request.url)
   if (request.method === 'POST' && request.headers.get('origin') !== url.origin) return fail(403)
-  if (!cloud && !signal && path !== 'session' && !/^(?:gear\/)?[\w-][\w.-]*\.(?:html|js|css|wasm|data|png|jpg|webp|svg|ico|woff2)$/.test(path)) return fail(404)
+  if (!vip && !cloud && !signal && path !== 'session' && !/^(?:gear\/)?[\w-][\w.-]*\.(?:html|js|css|wasm|data|png|jpg|webp|svg|ico|woff2)$/.test(path)) return fail(404)
   try {
     const preview = import.meta.env.DEV && ['localhost','127.0.0.1','[::1]'].includes(url.hostname)
-    const scope = (await account(request, cloud || path === 'index.html' || path === 'session'))
-      ?? (preview && !cloud ? 'local-preview' : null)
-    if (!scope) {
-      if (path === 'index.html') {
-        const room = url.searchParams.get('room') ?? ''
-        headers.set('Location', '/zh-CN/online-games' + (/^\d{6}$/.test(room) ? '?room=' + room : ''))
-        return fail(302)
-      }
-      return fail(401)
+    const member = vip || cloud || signal || path === 'index.html' || path === 'session' ? await account(request, true) : null
+    if (!member && (vip || signal || cloud)) return fail(401)
+    const scope = member?.scope ?? (preview ? 'local-preview' : 'guest')
+    if (vip && member) {
+      if(request.headers.get('x-mu-account')!==scope)return fail(403)
+      if(request.method==='GET')return Response.json(await muWallet(leaderboardDb(),memberDb(),member),{headers})
+      if(!request.headers.get('content-type')?.startsWith('application/json'))return fail(415)
+      const length=Number(request.headers.get('content-length'))
+      if(!length||length>220000)return fail(413)
+      const text=await request.text()
+      if(text.length>220000)return fail(413)
+      const body=JSON.parse(text)
+      return Response.json(await muAction(leaderboardDb(),memberDb(),member,body),{headers})
     }
-    if (cloud) return await cloudSave(request, scope, headers)
-    if (path === 'session') return Response.json({ scope }, { headers })
+    const level=member&&(cloud||path==='session'||path==='index.html')?await muStatus(leaderboardDb(),memberDb(),member):{tier:0,expiry:0}
+    if(cloud){
+      if(!level.tier)return Response.json({error:'账号存档需要 VIP1 或以上'},{status:403,headers})
+      return await cloudSave(request,scope,headers)
+    }
+    if (path === 'session') return Response.json({ scope,...level }, { headers })
     // Only forward game data. The private loopback service never receives website cookies.
     const service = 'http://127.0.0.1:8096'
     const init: RequestInit = { redirect: 'error' }
@@ -56,11 +67,12 @@ export async function serveMu(request: Request, path: string) {
     const res = await fetch(service + '/' + path, init)
     headers.set('Content-Type', res.headers.get('content-type') || 'application/octet-stream')
     if (path === 'index.html' && res.ok) {
-      const html = (await res.text()).replace('<script src="profile.js">', '<script>window.muAccount="' + scope + '"</script><script src="profile.js">')
+      const html = (await res.text()).replace('<script src="profile.js">', '<script>window.muAccount="' + scope + '";window.muMembership=' + JSON.stringify(level) + '</script><script src="profile.js">')
       return new Response(html, { headers })
     }
     return new Response(res.body, { status: res.status, headers })
-  } catch {
+  } catch (error) {
+    if(error instanceof VipError)return Response.json({error:error.message},{headers,status:400})
     return fail(503)
   }
 }
@@ -80,7 +92,8 @@ async function cloudSave(request: Request, scope: string, headers: Headers) {
   if (request.method === 'GET') {
     const row = await db.prepare('SELECT payload, previous, revision, saved_at, previous_at FROM member_mu_saves WHERE account_scope = ?')
       .bind(scope).first<MuSlot>()
-    return reply(row ?? { revision: 0 })
+    const cooldown=await db.prepare('SELECT until_ms FROM mu_imports WHERE owner=?').bind(scope).first<{until_ms:number}>()
+    return reply({...(row ?? {revision:0}),waitMs:Math.max(0,(cooldown?.until_ms||0)-Date.now())})
   }
   if (!request.headers.get('content-type')?.startsWith('application/json')) return reply({ error: '请求格式错误' }, 415)
   const reader = request.body?.getReader()

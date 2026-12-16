@@ -40,15 +40,15 @@ function OnlineGames() {
       const current = ++revision
       try {
         const res = await fetch('/api/mu/session', { cache: 'no-store' })
-        const local = res.ok && (await res.json()).scope === 'local-preview'
+        const guest = res.ok && ['guest', 'local-preview'].includes((await res.json()).scope)
         if (current !== revision) return
         if (direct && location.hash === '#mu-classic' && (res.ok || res.status === 401)) {
           history.replaceState(history.state, '', location.pathname + location.search)
-          if (res.ok) { launch(); return }
+          if (res.ok && (!guest || !new URLSearchParams(location.search).has('room'))) { launch(); return }
           pending.current = true
           requestMemberLogin()
         }
-        if (local) { setStatus('local'); return }
+        if (guest) { setStatus('guest'); return }
         if (res.ok && pending.current) { launch(); return }
         setStatus(res.ok ? 'ready' : res.status === 401 ? 'guest' : 'error')
       } catch { if (current === revision) setStatus('error') }
@@ -63,8 +63,8 @@ function OnlineGames() {
     }
   }, [])
   function start() {
-    if (status === 'guest') { pending.current = true; requestMemberLogin() }
-    else if (status === 'ready' || status === 'local') launch()
+    if (status === 'guest' && new URLSearchParams(location.search).has('room')) { pending.current = true; requestMemberLogin() }
+    else if (status === 'ready' || status === 'guest') launch()
     else location.reload()
   }
   return <SiteLayout locale={locale}>
@@ -88,14 +88,14 @@ function OnlineGames() {
             {mu ? <button type="button" className={style} onClick={start} id="mu-launch" disabled={status === 'loading'}>{content}</button>
               : <a className={style} href={'/' + locale + '/games/' + id} onClick={() => countEntry(id)}>{content}</a>}
             <div className="mx-2 flex items-center justify-between border-t border-slate-100 py-2 sm:mx-4">
-              <span className="text-xs text-slate-600">单机 · 联机</span>
+              <span className="text-xs text-slate-600">{mu && status === 'guest' ? '游客单机 · 登录联机' : '单机 · 联机'}</span>
               <GameFavoriteButton className="btn-xs border-0 text-xs [&>span]:hidden" gameId={id} name={name} platform="怀旧网游" cover={cover} locale={locale} />
             </div>
           </article>
         })}
       </div>
-      <p className="mt-5 text-sm leading-6">奇迹 MU · UCG999 奇迹区进度自动保存在本机。换设备前请手动保存到账号，再用同一账号登录并导入。</p>
-      {status === 'local' && <button className="text-sm underline" onClick={() => { pending.current = true; requestMemberLogin() }}>登录后使用账号存档</button>}
+      <p className="mt-5 text-sm leading-6">奇迹 MU 支持游客单机试玩，游客进度只保存在当前浏览器，与账号存档分开。登录后可联机，经验和掉落按房主的 VIP 等级计算。</p>
+      {status === 'guest' && <button className="text-sm underline" onClick={() => { pending.current = true; requestMemberLogin() }}>登录后联机</button>}
     </main>
   </SiteLayout>
 }
