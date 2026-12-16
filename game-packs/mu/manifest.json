@@ -3,7 +3,7 @@
   "source": "6afb4eab9b7bc8ea50873e6baa295c16410511925b6a4ed472d76407fb99f0e8",
   "files": {
     "index.html": {
-      "hash": "00fa33c46005f569f4c3df34b402a868b31b8abe20b530ce954ce029cf1133be"
+      "hash": "f1b150beeace19e28bd84ae46479700efb4c1878a0260b4159c4973afe8f7293"
     },
     "author-support.jpg": {
       "hash": "5bde40d891ccdf0e69a99904d50a2017203913475781408cee526a7aa880078d"
@@ -15,13 +15,13 @@
       "hash": "3188c7091e426645a394154580c51b2b024b4a581d53ce9e723945f554446efb"
     },
     "room.js": {
-      "hash": "039d8eb3e809965c7caaaa755bfbe9a84cacf12c121e94b90f0b04b5869a3cc9"
+      "hash": "ec42be13dd0f043909badc6b6ca0c82ffeb19e1c7dcd31f3cadade90f1784b4a"
     },
     "personal.js": {
-      "hash": "31f17be7efb8af20d8d3336c65a118e06b20d003860ccef45d2e8f642aa9105d"
+      "hash": "54d500c7c78ad3a791049ac339f0fe1f367420f827391a958d631a0a6ab51073"
     },
     "game.html": {
-      "hash": "4b3c3a56c3af860f9d90e0a3347904db7bf2c6e3036f354e8917b52e5fb5a6c4"
+      "hash": "2b42d7f20a1a9cfa950545faadbcbd9d585b20ab7e47ea72b8b2f1ffc327eaf3"
     },
     "style.css": {
       "hash": "8f468c6a33fe9bf8ddbe46c81dbe400f027c9b8368ad225bd3dbfaf93d1e9b90"
@@ -39,7 +39,7 @@
       "hash": "fe3e0b7f92cce332566163b712dfeeea04b35c813384c8ba8d14315948285ba4"
     },
     "zh-cn.js": {
-      "hash": "5b85523995fa7218220e4696285d6dd1d7b203ef6a8e299a9973eedbd409086f"
+      "hash": "21e08c2bced0b9372a7ebdfdc5ca5249efa39c4a5735c2395f233a77d8e46451"
     },
     "app.js": {
       "hash": "9ded84254d4174dc8ef4c5fd087d264cb0b08f04b8c6baa3eb9a39a715fa9549"
@@ -66,7 +66,7 @@
       "hash": "fa8f4300cc65c0c75002ef46fa8923e411bef1034f0ca7b243bc6677bdd29a34"
     },
     "solo-gear.js": {
-      "hash": "21c300572ef344f7e50589a44d9e2330e19957d97c6c80b1a3890b4c3be8dbd0"
+      "hash": "2c7b72344db1da249cec584f283e116b8a49b596f4be20c3afab7fd4148d9ec4"
     },
     "mount.js": {
       "hash": "774379a4d52f32a856ff81cf36bcdf942cd275b64a43a9de419d4c62a659593e"
@@ -75,10 +75,10 @@
       "hash": "dd3ffd15ca29860d3fd74b754d0b7db8a06ea217741dc061a8071684d267aeba"
     },
     "gear/muserver.js": {
-      "hash": "cefb9244ea1e5ae78f5843860efe42b0376f48f31d4526d21ba968b4dda784ac"
+      "hash": "cca05f5e5fe34daac2b4263648d4c85ccf09d3d967ea56a11da90c6c37cc29ee"
     },
     "gear/muserver.wasm": {
-      "hash": "ae3cd512ceac6c0831b1d93f9564d9607ea66ae4cbfd7dea787620605d55c6d9"
+      "hash": "208e814a1186cb58a59179dfad9d83807b6f95d49df07bc8c278f596eac09d67"
     },
     "favicon.ico": {
       "hash": "2ccde69d4327a7d8861d192276a16617cd47c13a142a7805cb080cd7a60f56c9"
