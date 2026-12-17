@@ -1,0 +1,93 @@
+import type { DatabaseLike } from './postgres-d1.server'
+import { VipError } from './mu-vip.server'
+
+const capacity = 1314 // permanent safe tiles from the Lorencia map
+let setup: Promise<void> | undefined
+function init(db: DatabaseLike) {
+  return setup ??= (async () => {
+    await db.prepare('CREATE TABLE IF NOT EXISTS mu_hero_names (label TEXT PRIMARY KEY, owner TEXT NOT NULL, hero TEXT NOT NULL)').run()
+    await db.prepare('CREATE TABLE IF NOT EXISTS mu_hero_history (seat INTEGER PRIMARY KEY, owner TEXT NOT NULL, hero TEXT NOT NULL, cycle INTEGER NOT NULL, turn INTEGER NOT NULL, title TEXT NOT NULL, next_name TEXT NOT NULL, look TEXT NOT NULL, receipt TEXT NOT NULL, UNIQUE(owner,hero,cycle,turn))').run()
+  })().catch(e => { setup=undefined; throw e })
+}
+export async function heroBoard(db: DatabaseLike) {
+  await init(db)
+  return (await db.prepare('SELECT seat,title,look,turn FROM mu_hero_history ORDER BY seat').all()).results
+}
+
+// The browser runs the simulation. Verify snapshot consistency here, not proof of combat.
+export async function recordHero(db: DatabaseLike, owner: string, input: unknown) {
+  const bad = () => new VipError('角色或任务数据不完整，请重新查询任务')
+  if (!input || typeof input !== 'object') throw bad()
+  const action = input as Record<string,unknown>
+  if(action.mode==='verify'){
+    const {receipt,id,turn,seat,title,look,next}=action
+    if(typeof receipt!=='string'||receipt.length!==36||!Number.isInteger(turn)||!Number.isInteger(seat)||
+       ![id,title,look,next].every(v=>typeof v==='string'))throw bad()
+    await init(db)
+    const row=await db.prepare('SELECT seat FROM mu_hero_history WHERE receipt=? AND hero=? AND turn=? AND seat=? AND title=? AND look=? AND next_name=?').bind(receipt,id,turn,seat,title,look,next).first()
+    if(!row) throw bad()
+    return {verified:true}
+  }
+  if(action.mode==='register'){
+    const ids=action.ids
+    if(!Array.isArray(ids)||ids.length>5||!db.transaction)throw bad()
+    await init(db)
+    return db.transaction(async tx=>{
+      if(('dialect' in tx ? tx.dialect : '')!=='sqlite')await tx.prepare('LOCK TABLE mu_hero_history IN EXCLUSIVE MODE').run()
+      const conflicts:string[]=[]
+      for(const pair of ids){
+        if(!Array.isArray(pair)||pair.length!==2||!pair.every(v=>typeof v==='string')||
+            !/^[a-zA-Z0-9_-]{1,10}$/.test(pair[0])||!/^[一-鿿a-zA-Z0-9_-]{1,10}$/.test(pair[1]))throw bad()
+        const id=pair[0],label=pair[1].toLowerCase()
+        const used=await tx.prepare('SELECT owner,hero FROM mu_hero_names WHERE label=?').bind(label).first()
+        if(used){
+          if(used.owner!==owner||used.hero!==id)conflicts.push(pair[1])
+          continue
+        }
+        const registered=await tx.prepare('SELECT COUNT(*) AS total FROM mu_hero_names WHERE owner=? AND label NOT IN (SELECT lower(title) FROM mu_hero_history WHERE owner=?)').bind(owner,owner).first<{total:number}>()
+        if(Number(registered?.total)>=5)continue
+        await tx.prepare('INSERT INTO mu_hero_names(label,owner,hero) VALUES(?,?,?)').bind(label,owner,id).run()
+      }
+      return {conflicts}
+    })
+  }
+  const {id,title,next,look,save} = input as Record<string,unknown>
+  if (typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,10}$/.test(id)||
+      typeof title!=='string'||!/^[一-鿿a-zA-Z0-9_-]{1,10}$/.test(title)||
+      typeof look!=='string'||!/^[0-9a-f]{22}(0[0-9a-f]){8}$/.test(look)||
+      typeof save!=='string'||save.length>2000) throw bad()
+  if (typeof next!=='string'||!/^[一-鿿a-zA-Z0-9]{1,10}$/.test(next)||
+      !/^.{4,10}$/.test(next.replace(/[一-鿿]/g,'xx'))||/^Z[QT][A-Z0-9]{8}$/i.test(next)||
+      next.toLowerCase()===title.toLowerCase()) throw new VipError('请使用不同的新名字，长度 4～10 格，汉字占两格')
+  const bytes=Uint8Array.from(atob(save), c=>c.charCodeAt(0))
+  if(bytes.length!==1472) throw bad()
+  const data=new DataView(bytes.buffer)
+  const turn=data.getUint32(1308,true)+1,cycle=data.getUint32(1312,true)
+  if(turn>10000||data.getUint16(30,true)!==400||data.getUint32(1336,true)!==turn||
+     data.getUint32(1340,true)!==9||bytes.slice(1344).some(Boolean)||
+     new TextDecoder().decode(bytes.slice(19,30)).split('\0')[0]!==id||
+     (parseInt(look.slice(0,2),16)>>5)!==(bytes[32]>>4)||bytes[32]>50) throw bad()
+  await init(db)
+  if(!db.transaction) throw new Error('Transaction required')
+  return db.transaction(async tx=>{
+    // Serialize seat allocation and both name claims in the same transaction.
+    if(('dialect' in tx ? tx.dialect : '')!=='sqlite')await tx.prepare('LOCK TABLE mu_hero_history IN EXCLUSIVE MODE').run()
+    const prior=await tx.prepare('SELECT title,next_name,look,turn,cycle,seat,receipt FROM mu_hero_history WHERE owner=? AND hero=? ORDER BY seat DESC LIMIT 1').bind(owner,id).first<{title:string;next_name:string;look:string;turn:number;cycle:number;seat:number;receipt:string}>()
+    if(prior && prior.turn===turn && prior.cycle===cycle){
+      if(prior.title!==title) throw bad()
+      return {seat:prior.seat,next:prior.next_name,look:prior.look,receipt:prior.receipt}
+    }
+    if(prior && (prior.next_name!==title || cycle<prior.cycle || (cycle===prior.cycle && turn!==prior.turn+1))) throw new VipError('角色记录不一致，请使用最新存档')
+    const row=await tx.prepare('SELECT COUNT(*) AS total FROM mu_hero_history').first<{total:number}>()
+    const seat=Number(row?.total)
+    if(seat>=capacity)throw new VipError('城内展位已满，请联系管理员扩建')
+    for(const label of prior?[next]:[title,next]){
+      const r=await tx.prepare('INSERT INTO mu_hero_names(label,owner,hero) VALUES(?,?,?) ON CONFLICT(label) DO NOTHING').bind(label.toLowerCase(),owner,id).run()
+      if(!r.meta.changes&&label===title&&await tx.prepare('SELECT hero FROM mu_hero_names WHERE label=? AND owner=? AND hero=?').bind(label.toLowerCase(),owner,id).first())continue
+      if(!r.meta.changes)throw new VipError(label+' 已被使用，请更换名字')
+    }
+    const receipt=crypto.randomUUID()
+    await tx.prepare('INSERT INTO mu_hero_history(seat,owner,hero,cycle,turn,title,next_name,look,receipt) VALUES(?,?,?,?,?,?,?,?,?)').bind(seat,owner,id,cycle,turn,title,next,look,receipt).run()
+    return {seat,next,look,receipt}
+  })
+}

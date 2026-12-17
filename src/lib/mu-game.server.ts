@@ -27,6 +27,24 @@ export async function serveMu(request: Request, path: string) {
   const fail = (status: number) => new Response(null, { status, headers })
   const signal = path === 'signal'
   const cloud = path === 'save'
+  if (path === 'heroes') {
+    const url = new URL(request.url)
+    try {
+      const { heroBoard, recordHero } = await import('./mu-heroes.server')
+      if (request.method === 'GET') return Response.json(await heroBoard(leaderboardDb()), { headers })
+      if (request.method !== 'POST' || request.headers.get('origin') !== url.origin) return fail(403)
+      const user = await account(request, true)
+      if (!user) return fail(401)
+      if (request.headers.get('x-mu-account') !== user.scope) return fail(403)
+      if (!request.headers.get('content-type')?.startsWith('application/json')) return fail(415)
+      const size = Number(request.headers.get('content-length'))
+      if (!size || size > 4096) return fail(413)
+      return Response.json(await recordHero(leaderboardDb(), user.scope, await request.json()), { headers })
+    } catch (e) {
+      if (e instanceof VipError) return Response.json({error:e.message}, {headers,status:409})
+      return fail(503)
+    }
+  }
   const vip = path === 'vip'
   if ((vip || cloud) && !['GET','POST'].includes(request.method)) return fail(405)
   if (!vip && !cloud && signal !== (request.method === 'POST')) return fail(405)
