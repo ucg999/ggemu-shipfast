@@ -39,7 +39,6 @@ export function DefaultHomeTemplate(
     mostPlayedGames,
     onFilterChange,
     onHomeRecommendations,
-    onCoinsEarned,
     t,
   } = props
   const visibleMostPlayedGames = useMemo(() => mostPlayedGames.filter(game => !isHiddenHomeGame(game)), [mostPlayedGames])
@@ -128,9 +127,6 @@ export function DefaultHomeTemplate(
   const [randomPopupGame, setRandomPopupGame] = useState<PublicGame | null>(null)
   const [randomPopupMultiplier, setRandomPopupMultiplier] = useState(2)
   const [isRandomGameLoading, setIsRandomGameLoading] = useState(false)
-  const [challengeCompleted, setChallengeCompleted] = useState(false)
-  const [challengeReward, setChallengeReward] = useState(10)
-  const [streakDays, setStreakDays] = useState(0)
   const loadRandomGame = useServerFn(getRandomPlayableGame)
   const loadGameDetail = useServerFn(getGameDetail)
   const loadLiveRooms = useServerFn(searchLiveRooms)
@@ -204,12 +200,6 @@ export function DefaultHomeTemplate(
     return games.slice(0, 3)
   }, [featuredPopularGame, visibleHomeGames])
 
-  useEffect(() => {
-    const progress = readDailyChallengeProgress()
-    setChallengeCompleted(progress.completedToday)
-    setChallengeReward(getDailyChallengeReward(progress))
-    setStreakDays(progress.streak)
-  }, [])
 
   async function showOneRandomGame() {
     if (isRandomGameLoading) return
@@ -225,13 +215,6 @@ export function DefaultHomeTemplate(
         if (isHiddenHomeGame(game)) continue
         setRandomPopupGame(game)
         setRandomPopupMultiplier(member ? pickWeightedRandomCoinMultiplier() : 1)
-        const progress = completeDailyChallenge()
-        if (progress.newlyCompleted) {
-          onCoinsEarned?.(progress.streak * 10)
-        }
-        setChallengeCompleted(true)
-        setChallengeReward(progress.streak * 10)
-        setStreakDays(progress.streak)
         break
       }
     } finally {
@@ -538,14 +521,11 @@ export function DefaultHomeTemplate(
 
       <div className="lg:hidden">
         <HomeMostPlayedGamesSection
-          challengeCompleted={challengeCompleted}
-          challengeReward={challengeReward}
           games={mobileVideoGames}
           isRandomGameLoading={isRandomGameLoading}
           lang={lang}
           mobile
           onRandomGame={showOneRandomGame}
-          streakDays={streakDays}
           wantedTimeMultiplier={100}
         />
         <div className="flex flex-col items-center gap-1 px-4 pb-5">
@@ -775,67 +755,11 @@ function isHiddenHomeGame(game: { _id?: string; id?: string; name?: string; url_
   return identity.includes('美女天蚕变') || identity.includes('wownewfantasia')
 }
 
-const DAILY_CHALLENGE_STORAGE_KEY = 'game-adventure-daily-challenge'
-
-type DailyChallengeProgress = {
-  completedToday: boolean
-  lastCompletedDate: string
-  newlyCompleted: boolean
-  streak: number
-}
-
-function readDailyChallengeProgress(): DailyChallengeProgress {
-  const today = getLocalDateKey(new Date())
-
-  try {
-    const stored = window.localStorage.getItem(DAILY_CHALLENGE_STORAGE_KEY)
-    const parsed = stored ? (JSON.parse(stored) as Partial<DailyChallengeProgress>) : null
-    return {
-      completedToday: parsed?.lastCompletedDate === today,
-      lastCompletedDate: parsed?.lastCompletedDate ?? '',
-      newlyCompleted: false,
-      streak: Math.max(0, Number(parsed?.streak) || 0),
-    }
-  } catch {
-    return { completedToday: false, lastCompletedDate: '', newlyCompleted: false, streak: 0 }
-  }
-}
-
-function completeDailyChallenge(): DailyChallengeProgress {
-  const current = readDailyChallengeProgress()
-  if (current.completedToday) return current
-
-  const now = new Date()
-  const today = getLocalDateKey(now)
-  const yesterday = new Date(now)
-  yesterday.setDate(now.getDate() - 1)
-  const streak = current.lastCompletedDate === getLocalDateKey(yesterday) ? current.streak + 1 : 1
-  const next = { completedToday: true, lastCompletedDate: today, newlyCompleted: true, streak }
-
-  try {
-    window.localStorage.setItem(DAILY_CHALLENGE_STORAGE_KEY, JSON.stringify(next))
-  } catch {
-    // The challenge still works for the current visit when storage is unavailable.
-  }
-
-  return next
-}
-
 function getLocalDateKey(date: Date) {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
-}
-
-function getDailyChallengeReward(progress: DailyChallengeProgress) {
-  if (progress.completedToday) return Math.max(1, progress.streak) * 10
-
-  const yesterday = new Date()
-  yesterday.setDate(yesterday.getDate() - 1)
-  return progress.lastCompletedDate === getLocalDateKey(yesterday)
-    ? (progress.streak + 1) * 10
-    : 10
 }
 
 function RandomGameModal({

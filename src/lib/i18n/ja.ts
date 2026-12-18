@@ -87,7 +87,7 @@ export const jaMessages = {
     blogPostFallback: 'ブログ記事',
     latestGamesSection: '最新ゲーム',
     dailyRandom: '今日のランダムゲーム',
-    dailyChallenge: 'デイリーチャレンジ',
+    dailyChallenge: '毎日チェックイン',
     challengeCompleted: '本日達成済み',
     streakDays: '{days}日連続',
     randomGame: 'ランダムゲーム',

@@ -87,7 +87,7 @@ export const zhTwMessages = {
     blogPostFallback: '部落格文章',
     latestGamesSection: '最新遊戲',
     dailyRandom: '每日隨機玩一玩',
-    dailyChallenge: '今日挑戰',
+    dailyChallenge: '每日簽到',
     challengeCompleted: '今日已完成',
     streakDays: '連續 {days} 天',
     randomGame: '隨機遊戲',

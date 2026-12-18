@@ -90,7 +90,7 @@ export const enMessages = {
     blogPostFallback: 'Blog post',
     latestGamesSection: 'Latest Games',
     dailyRandom: 'Daily Random Picks',
-    dailyChallenge: 'Daily Challenge',
+    dailyChallenge: 'Daily Check-in',
     challengeCompleted: 'Completed Today',
     streakDays: '{days}-day streak',
     randomGame: 'Random game',

@@ -1,3 +1,4 @@
+import { useAccountCheckin } from '#/lib/use-account-checkin'
 import { Link } from '@tanstack/react-router'
 import { Fragment, useEffect, useRef, useState } from 'react'
 
@@ -15,7 +16,6 @@ import { CardScrollRow } from './card-scroll-row'
 import { CoinFruitCard } from '#/components/coin-fruit-card'
 import { PokeArenaCard } from '#/components/poke-arena-card'
 import { RedBlueArenaCard } from '#/components/red-blue-arena-card'
-import { useMemberSession } from '#/lib/member-client'
 import { markWantedFeaturedGame } from '#/components/wanted-playtime-tracker'
 import { getCachedImageUrl } from '#/lib/image-url'
 import { isCartridgeLibraryNew } from '#/lib/cartridge-library-update'
@@ -69,30 +69,28 @@ export function HomeLatestGamesRow({
 }
 
 export function HomeMostPlayedGamesSection({
-  challengeCompleted = false,
-  challengeReward = 10,
   games,
   lang,
   mobile = false,
   isRandomGameLoading = false,
   onRandomGame,
-  streakDays = 0,
   wantedTimeMultiplier,
 }: {
-  challengeCompleted?: boolean
-  challengeReward?: number
   games: Array<PublicGame>
   lang: Locale
   mobile?: boolean
   isRandomGameLoading?: boolean
   onRandomGame: () => void | Promise<void>
-  streakDays?: number
   wantedTimeMultiplier?: number
 }) {
   const items = games.slice(0, mobile ? 3 : 5)
   const [activeMobileVideo, setActiveMobileVideo] = useState(0)
   const t = getI18n(lang).home
-  const member = useMemberSession()
+  const accountCheckin = useAccountCheckin()
+  const member = accountCheckin.member
+  const challengeCompleted = accountCheckin.state.completed
+  const challengeReward = accountCheckin.state.reward
+  const streakDays = accountCheckin.state.streak
 
   useEffect(() => {
     setActiveMobileVideo(0)
@@ -101,6 +99,26 @@ export function HomeMostPlayedGamesSection({
   return (
     <section className="bg-base-100">
       <div className={mobile ? 'w-full px-3 py-1 sm:px-4' : 'w-full px-4 pt-1 sm:px-6 lg:px-8'}>
+        {member && <div aria-label="每日签到" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-warning/10 px-3 py-3">
+          <button
+            className={`btn shrink-0 rounded-full border-0 ${mobile ? 'btn-xs' : 'btn-sm'} ${
+              challengeCompleted ? 'bg-success/15 text-success' : 'bg-warning text-warning-content'
+            }`}
+            disabled={accountCheckin.busy || (challengeCompleted && !accountCheckin.pending)}
+            onClick={() => void accountCheckin.checkIn()}
+            type="button"
+          >
+            <i className={challengeCompleted ? 'ri-checkbox-circle-fill' : 'ri-fire-fill'} />
+            {accountCheckin.busy ? '签到中…' : accountCheckin.pending ? '补领签到奖励' : challengeCompleted ? '今日已签到' : '每日签到'}
+            {!challengeCompleted && <span className="font-bold">+{challengeReward}</span>}
+          </button>
+          {streakDays > 0 ? (
+            <span className="shrink-0 text-xs font-semibold text-base-content/60">
+              {formatCopy(t.streakDays, { days: streakDays })}
+            </span>
+          ) : null}
+          <span className="text-xs text-base-content/60">同一账号每天签到一次，手机电脑同步</span>
+        </div>}
         <div className="flex items-center gap-2">
           <h2 className="text-left text-sm lg:text-lg font-semibold text-base-content">
             {t.dailyRandom}
@@ -115,23 +133,7 @@ export function HomeMostPlayedGamesSection({
           >
             <SlotMachineIcon className={mobile ? 'h-5 w-10' : 'h-7 w-14'} />
           </button>
-          <button
-            className={`btn shrink-0 rounded-full border-0 ${mobile ? 'btn-xs' : 'btn-sm'} ${
-              challengeCompleted ? 'bg-success/15 text-success' : 'bg-warning text-warning-content'
-            }`}
-            disabled={isRandomGameLoading || challengeCompleted}
-            onClick={onRandomGame}
-            type="button"
-          >
-            <i className={challengeCompleted ? 'ri-checkbox-circle-fill' : 'ri-fire-fill'} />
-            {challengeCompleted ? t.challengeCompleted : t.dailyChallenge}
-            <span className="font-bold">+{challengeReward}</span>
-          </button>
-          {streakDays > 0 ? (
-            <span className="shrink-0 text-xs font-semibold text-base-content/60">
-              {formatCopy(t.streakDays, { days: streakDays })}
-            </span>
-          ) : null}
+
         </div>
         <div className={mobile ? 'mt-1 grid grid-cols-2 gap-2' : 'mt-1 grid grid-cols-6 gap-2'}>
           {mobile ? (
