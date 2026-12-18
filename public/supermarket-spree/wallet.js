@@ -300,11 +300,18 @@
     }catch(e){failStartup?.(e);notice.textContent=e.message;render();}
   }
   async function switchGame(){
-    // Only the requesting tab retries, so closing it cancels the handoff.
-    if(unloading||closing||active||spinning||busy||funding||pendingWork||(!ready&&record))return false;
-    closing=true;ready=false;render();
-    try{await refund(false);return true;}
-    catch(error){closing=false;ready=true;render();throw error;}
+    if(unloading)return false;
+    // Fence late spins and account callbacks before discarding only this game's credit.
+    unloading=true;closing=true;ready=false;render();
+    try{
+      await funding?.catch(()=>{});
+      await finishPending();
+      // Finish a committed transfer first; never erase an unresolved journal.
+      record=null;save();active=false;spinning=false;
+      frame.remove();owned=false;releaseSession?.();
+      notice.textContent='已切换到另一页面，本页游戏余币已作废';
+      render();return true;
+    }catch(error){unloading=false;closing=false;ready=true;render();throw error;}
   }
   const startSession=async lock=>{if(!lock){notice.textContent=automaticMode?'已有自动用币游戏打开，请先退出那款游戏':'已有用币游戏打开或正在退币，请先退出后再进入';render();return;}owned=true;
     // Load the game and reconcile the wallet concurrently so neither waits on the other.

@@ -18,14 +18,14 @@
       if (!lock) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.textContent = '强制启动';
+        button.textContent = '强制进入（旧页余币作废）';
         button.style.pointerEvents = 'auto';
         notice.replaceChildren(button);
         button.onclick = async () => {
           if (pending || leaving) return;
           pending = new AbortController();
           button.disabled = true;
-          button.textContent = '等待上一局结算…';
+          button.textContent = '正在关闭旧页面…';
           const timer = setTimeout(() => pending?.abort(), 30000);
           const retry = setInterval(() => {
             if (!pending || leaving) { clearInterval(retry); return; }
@@ -38,7 +38,7 @@
           } catch (error) {
             if (!leaving) {
               button.disabled = false;
-              button.textContent = '请完成旧页结算，点此重试';
+              button.textContent = '旧页未响应，点此重试';
             }
           } finally {
             clearInterval(retry);

@@ -96,6 +96,12 @@
 /65/assets/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
+/74/assets/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/74/shared/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
 /65/shared/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
@@ -170,3 +176,8 @@
 /shared/wanted-session.js
   Cache-Control: no-cache, max-age=0, must-revalidate
 
+
+/135/assets/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/135/shared/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

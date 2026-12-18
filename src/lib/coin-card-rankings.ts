@@ -1,4 +1,6 @@
 export const netBoards = {
+  'coin-wildbountyshowdown': { title: '排行榜', unit: '币' },
+  'coin-mahjongways2': { title: '排行榜', unit: '币' },
   'coin-cjbq': { title: '排行榜', unit: '币' },
   'coin-xydn': { title: '排行榜', unit: '币' },
   'coin-ougonhai': { title: '单次最高退币', unit: '币' },

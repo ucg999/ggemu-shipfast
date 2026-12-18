@@ -17,7 +17,7 @@ function installPgAssets(files) {
 // Build one browser-cacheable file per game. Only include fingerprinted static
 // JSON, never API replays, wallet state or unversioned configuration.
 export function preparePgAssets(root) {
-  for (const game of ['65', '104', '114', '115']) {
+  for (const game of ['65', '74', '104', '114', '115', '135']) {
     const dir = join(root, game)
     const files = {}
     for (const name of readdirSync(dir, { recursive: true }).sort()) {

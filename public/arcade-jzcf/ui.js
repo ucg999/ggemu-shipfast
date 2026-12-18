@@ -52,7 +52,7 @@
     const guess = mask & 0x600;
     if (!guess) guessRejected = false;
     if (guess && !previousGuessMask && window.Module?.jzcfWalletState?.collect) {
-      try { window.JzcfFairGuess.prepare(HEAPU8); }
+      try { window.JzcfFairGuess.prepare(HEAPU8, guess); }
       catch (error) { status.textContent = error.message; guessRejected = true; }
     }
     if ((mask & 0x1800) && !guess && window.Module?.jzcfWalletState?.collect) window.JzcfFairGuess.restore(HEAPU8);

@@ -79,3 +79,7 @@ ROM 放在服务端私有资源，通过 `/api/arcade-rom?game=jzcf` 短时凭�
 资金报告：`tmp/jzcf-wallet-20261204/client-funds-audit.txt`、`backend-contract.txt`；UI 资料：`E:/game/tmp/jzcf-site-ui-20261204`；真实浏览器资料：`E:/game/tmp/jzcf-site-integration-20261204`。没有声称手机真机或生产会员资金验收。
 
 最终整机汇总为该目录 `acceptance.json` 和 `README.md`，保留早期失败记录与修复后的针对性复验，不用夹具替代原机回归。旧 `http://127.0.0.1:3181/` 已改为跳转到网站同源入口，旧独立页面备份在 `E:/game/tmp/jzcf-standalone-history-20261204/index-before-site-wallet.html`。
+
+## 比倍难度调整（本地，未部署）
+
+按用户最新指定，比大、比小的单次胜率均设为30%，替换此前均匀50%的网页随机取面。采用无模偏差随机采样，选中侧六种点数均分30%，另一侧均分70%；原机显示、动画、翻倍及输分结算仍执行原程序。主游戏返奖参数、ROM和核心不变。同时按大、小拒绝，不重复抽样放行。穷举240个有效随机字节，对两种选择均验证72次胜出及原指令恢复；尚未完成本轮原机实玩验证。

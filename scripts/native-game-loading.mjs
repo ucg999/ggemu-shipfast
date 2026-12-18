@@ -21,7 +21,7 @@ export function nativeGameLoadingPlugin() {
           return res.end('Not found')
         }
         if(['/arcade-tswxp/tswxp.zip','/arcade-dahuaxy/dahuaxy.zip'].includes(pathname)){res.statusCode=404;return res.end('Not found')}
-        if (!/^\/(65|114|104|115)\/.+\.(js|json|css|png|jpg|jpeg|webp|mp3|ogg|woff2?|bin)$/.test(pathname)) return next()
+        if (!/^\/(65|74|135|114|104|115)\/.+\.(js|json|css|png|jpg|jpeg|webp|mp3|ogg|woff2?|bin)$/.test(pathname)) return next()
         const file = path.resolve(root, '.' + pathname)
         if (!file.startsWith(root + path.sep)) return next()
         try {

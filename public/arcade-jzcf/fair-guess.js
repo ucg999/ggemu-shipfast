@@ -8,7 +8,8 @@
   let address = -1;
   const byte = new Uint8Array(1);
   window.JzcfFairGuess = {
-    prepare(heap) {
+    prepare(heap, choice) {
+      if (choice !== 0x200 && choice !== 0x400) throw Error("请只选择比大或比小");
       if (address < 0) {
         const matches = [];
         for (let i = heap.indexOf(signature[0],offset); i >= 0; i = heap.indexOf(signature[0],i+1)) {
@@ -17,10 +18,14 @@
         if(matches.length !== 1) throw Error('猜大小未能确认原机版本');
         address = matches[0];
       }
-      // 252 is divisible by 12. Reject the four excess byte values.
-      do { crypto.getRandomValues(byte); } while (byte[0] >= 252);
-      const face = byte[0] % 12;
-      heap.set([0x75,0x5b,face < 6 ? face+1 : face+2,0x02,0x18,0x2c],address);
+      // 240 is divisible by 60: 18 winning and 42 losing outcomes.
+      // Each side has six faces, equally likely within that side.
+      do { crypto.getRandomValues(byte); } while (byte[0] >= 240);
+      const roll = byte[0] % 60;
+      const win = roll < 18;
+      const big = (choice === 0x200) === win;
+      const face = roll % 6 + (big ? 8 : 1);
+      heap.set([0x75,0x5b,face,0x02,0x18,0x2c],address);
     },
     restore(heap) { if(address >= 0) heap.set(signature.slice(0,6),address); },
   };

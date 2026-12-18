@@ -3,7 +3,7 @@ export async function recoverAutomaticGameRefunds(onMember:(id:string,balance:nu
  if(!navigator.locks)return;
  await navigator.locks.request('ggemu-automatic-coin-game',{ifAvailable:true},async lock=>{
   if(!lock)return;
-  for(const game of ['mahjongways','emojiriches','wildbandito','supermarketspree'])try{
+  for(const game of ['wildbountyshowdown','mahjongways2','mahjongways','emojiriches','wildbandito','supermarketspree'])try{
    const key=game+'-wallet-v1',fractionKey=game+'-fractions-v1',balanceKey='game-adventure-coin-balance';
    const read=()=>JSON.parse(localStorage.getItem(key)||'null');
    let record=read();if(!record)continue;
