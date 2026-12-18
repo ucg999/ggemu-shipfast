@@ -54,7 +54,7 @@ async function checkDebit(body:any){
   const before=await saveFiles(body.before),after=await saveFiles(body.after)
   const file='char_'+body.role+'.dat'
   const bytes=Uint8Array.from(atob(before[file]),c=>c.charCodeAt(0))
-  if(bytes.length!==1336||String.fromCharCode(...bytes.slice(19,30)).split('\0')[0]!==body.role)throw Error()
+  if(![1336,1472].includes(bytes.length)||String.fromCharCode(...bytes.slice(19,30)).split('\0')[0]!==body.role)throw Error()
   const v=new DataView(bytes.buffer),count=v.getUint32(1332,true)
   if(count<body.qty||count>99999)throw Error()
   v.setUint32(1332,count-body.qty,true)

@@ -36,7 +36,7 @@ export const zhTwMessages = {
     siteName: '懷舊遊戲廳',
     siteSlogan: '線上遊戲——即點即玩',
     copyright: '版權所有 © 2026 懷舊遊戲廳',
-    disclaimer: `所有遊戲 ROM／程式均由使用者提交或收集自網際網路，版權歸其各自權利人所有。如有任何問題，請寄信至 ${siteConfig.SITE_EMAIL}，我們會移除對應內容。`,
+    disclaimer: '小站為非商業性盈利網站，資源資訊均轉載自網際網路，版權歸其各自所有者所有。[小站沒有儲值，也沒有售賣會員及VIP帳號，更沒有購買、打賞、捐贈等相關行為]',
     footer: '你們可以在【小紅書】【抖音】【影片號】等各大平台找到我們的推薦影片。',
   },
   deals: {
