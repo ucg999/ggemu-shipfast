@@ -1,7 +1,9 @@
 import type { DatabaseLike } from './postgres-d1.server'
 import { VipError } from './mu-vip.server'
+import heroPositions from './mu-hero-positions.json'
 
-const capacity = 1314 // permanent safe tiles from the Lorencia map
+// Frozen random placement order. Never reshuffle existing seats on refresh.
+const capacity = heroPositions.length
 let setup: Promise<void> | undefined
 function init(db: DatabaseLike) {
   return setup ??= (async () => {
@@ -11,7 +13,11 @@ function init(db: DatabaseLike) {
 }
 export async function heroBoard(db: DatabaseLike) {
   await init(db)
-  return (await db.prepare('SELECT seat,title,look,turn FROM mu_hero_history ORDER BY seat').all()).results
+  const rows = (await db.prepare('SELECT seat,title,look,turn FROM mu_hero_history ORDER BY seat').all<{seat:number;title:string;look:string;turn:number}>()).results
+  return rows.map(row => {
+    const [map,x,y] = heroPositions[row.seat] ?? [0,144,126]
+    return {...row,map,x,y}
+  })
 }
 
 // The browser runs the simulation. Verify snapshot consistency here, not proof of combat.
