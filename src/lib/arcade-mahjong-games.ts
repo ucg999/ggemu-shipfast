@@ -23,6 +23,8 @@ export const CLASSIC_OLD_GAMES = [
 ] as const satisfies readonly PublicGame[]
 
 export const ARCADE_MAHJONG_NEW_GAMES = [
+  { name: '不倒翁一代', platform: 'HTML5', url_slug: 'bu-dao-weng-1-html5-2008', game_cover: 'https://storage.ggemu.com/games/6b22270bde1fa3e1c43e89ee/game_cover.webp' },
+  { name: '不倒翁二代', platform: 'HTML5', url_slug: 'bu-dao-weng-2-html5-2008', game_cover: 'https://storage.ggemu.com/games/6b222789de1fa3e1c43e9f1d/game_cover.webp' },
   { name: '超级憋七', platform: 'HTML5', url_slug: 'super-bie-qi-html5-2008', game_cover: 'https://storage.ggemu.com/games/6b1fed1e41359e9e4a4b403f/game_cover.webp' },
   { name: '西游斗牛', platform: 'HTML5', url_slug: 'xi-you-dou-niu-html5-2008', game_cover: 'https://storage.ggemu.com/games/6b1febf141359e9e4a4afab3/game_cover.webp' },
   { name: '黄金牌', platform: 'ARCADE', url_slug: 'huang-jin-pai-arcade-1991', game_cover: 'https://storage.ggemu.com/games/6b16678447faa39557f756c9/game_cover.jpg' },
