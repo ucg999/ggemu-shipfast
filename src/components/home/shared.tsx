@@ -99,7 +99,8 @@ export function HomeMostPlayedGamesSection({
   return (
     <section className="bg-base-100">
       <div className={mobile ? 'w-full px-3 py-1 sm:px-4' : 'w-full px-4 pt-1 sm:px-6 lg:px-8'}>
-        {member && <div aria-label="每日签到" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-warning/10 px-3 py-3">
+        <div className={mobile ? 'flex items-center justify-between gap-2' : undefined}>
+        {member && <div aria-label="每日签到" className={mobile ? 'flex shrink-0 items-center' : 'mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-warning/10 px-3 py-3'}>
           <button
             className={`btn shrink-0 rounded-full border-0 ${mobile ? 'btn-xs' : 'btn-sm'} ${
               challengeCompleted ? 'bg-success/15 text-success' : 'bg-warning text-warning-content'
@@ -112,12 +113,12 @@ export function HomeMostPlayedGamesSection({
             {accountCheckin.busy ? '签到中…' : accountCheckin.pending ? '补领签到奖励' : challengeCompleted ? '今日已签到' : '每日签到'}
             {!challengeCompleted && <span className="font-bold">+{challengeReward}</span>}
           </button>
-          {streakDays > 0 ? (
+          {!mobile && streakDays > 0 ? (
             <span className="shrink-0 text-xs font-semibold text-base-content/60">
               {formatCopy(t.streakDays, { days: streakDays })}
             </span>
           ) : null}
-          <span className="text-xs text-base-content/60">同一账号每天签到一次，手机电脑同步</span>
+          {!mobile && <span className="text-xs text-base-content/60">同一账号每天签到一次，手机电脑同步</span>}
         </div>}
         <div className="flex items-center gap-2">
           <h2 className="text-left text-sm lg:text-lg font-semibold text-base-content">
@@ -134,6 +135,7 @@ export function HomeMostPlayedGamesSection({
             <SlotMachineIcon className={mobile ? 'h-5 w-10' : 'h-7 w-14'} />
           </button>
 
+        </div>
         </div>
         <div className={mobile ? 'mt-1 grid grid-cols-2 gap-2' : 'mt-1 grid grid-cols-6 gap-2'}>
           {mobile ? (

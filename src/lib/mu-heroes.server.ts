@@ -67,6 +67,20 @@ export async function recordHero(db: DatabaseLike, owner: string, input: unknown
      data.getUint32(1340,true)!==9||bytes.slice(1344).some(Boolean)||
      new TextDecoder().decode(bytes.slice(19,30)).split('\0')[0]!==id||
      (parseInt(look.slice(0,2),16)>>5)!==(bytes[32]>>4)||bytes[32]>50) throw bad()
+  // The first 12 ten-byte inventory records are equipment. Decode both index formats.
+  let series = -1
+  for (let slot = (bytes[32] >> 4) === 3 ? 3 : 2; slot <= 6; slot++) {
+    const at = 88 + slot * 10
+    const index = bytes[at] | ((bytes[at+7] & 128) << 1) | ((bytes[at+9] & 240) << 5)
+    const section = index < 512 ? index >> 5 : Math.floor((index - 512) / 480)
+    const sub = index < 512 ? index % 32 : (index - 512) % 480 + 32
+    const level = (bytes[at+1] >> 3) & 15
+    if (section !== slot + 5 || level < 10 || (series !== -1 && series !== sub))
+      throw new VipError('请穿齐同系列防具，每件至少 +10，魔剑士免头盔')
+    if (parseInt(look.slice(22+slot*2,24+slot*2),16) !== level)
+      throw new VipError('装备已变化，请重新提交形象')
+    series = sub
+  }
   await init(db)
   if(!db.transaction) throw new Error('Transaction required')
   return db.transaction(async tx=>{

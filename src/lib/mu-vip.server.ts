@@ -55,12 +55,12 @@ async function checkDebit(body:any){
   const file='char_'+body.role+'.dat'
   const bytes=Uint8Array.from(atob(before[file]),c=>c.charCodeAt(0))
   if(![1336,1472].includes(bytes.length)||String.fromCharCode(...bytes.slice(19,30)).split('\0')[0]!==body.role)throw Error()
-  const v=new DataView(bytes.buffer),count=v.getUint32(1332,true)
+  const v=new DataView(bytes.buffer),offset=body.action==='life'?1328:1332,count=v.getUint32(offset,true)
   if(count<body.qty||count>99999)throw Error()
-  v.setUint32(1332,count-body.qty,true)
+  v.setUint32(offset,count-body.qty,true)
   before[file]=btoa(String.fromCharCode(...bytes))
   if(JSON.stringify(before)!==JSON.stringify(after))throw Error()
- }catch{throw new VipError('创造宝石不足或存档校验失败')}
+ }catch{throw new VipError('兑换宝石不足或存档校验失败')}
 }
 export async function muAction(db:DatabaseLike,coins:DatabaseLike,user:MuMember,body:any){
  const {scope,id}=user
@@ -78,7 +78,9 @@ export async function muAction(db:DatabaseLike,coins:DatabaseLike,user:MuMember,
   return {ok:true}
  }
  if(body.action==='support'){
-  if(![body.id,body.name].every(v=>typeof v==='string'&&v.trim()&&v.length<=40&&!/[\x00-\x1f]/.test(v)))throw new VipError('请填写 ID 和名称')
+  if(![body.id,body.name].every(v=>typeof v==='string'&&v.trim()&&v.length<=40&&!/[\x00-\x1f]/.test(v)))throw new VipError('请填写网站 ID 和名称')
+  const member=await coins.prepare('SELECT player_number FROM members WHERE id=?').bind(id).first<{player_number:number}>()
+  if(!member||String(member.player_number)!==body.id.trim())throw new VipError('请填写当前登录账号的网站 ID')
   await db.prepare('INSERT INTO mu_support(owner,player_id,player_name,recorded) VALUES(?,?,?,?) ON CONFLICT(owner) DO UPDATE SET player_id=excluded.player_id,player_name=excluded.player_name,recorded=excluded.recorded').bind(scope,body.id.trim(),body.name.trim(),Date.now()).run()
   return {ok:true}
  }
@@ -99,12 +101,12 @@ export async function muAction(db:DatabaseLike,coins:DatabaseLike,user:MuMember,
   return {ok:true}
  }
  const {action,requestId,qty,day}=body
- if(!['buy','creation','bless'].includes(action)||typeof requestId!=='string'||!/^[0-9a-f-]{36}$/.test(requestId))throw new VipError('请求无效')
+ if(!['buy','creation','life','bless'].includes(action)||typeof requestId!=='string'||!/^[0-9a-f-]{36}$/.test(requestId))throw new VipError('请求无效')
  const buy=action==='buy'
  const status=await muStatus(db,coins,user)
  if(!buy){
   if(!Number.isInteger(qty)||qty<1||qty>10||!/^\d{4}-\d\d-\d\d$/.test(day))throw new VipError('每次可兑换 1 至 10 颗')
-  if(status.tier===3&&action==='creation')await checkDebit(body)
+  if(['creation','life'].includes(action))await checkDebit(body)
  }
  const op=buy?buyPrefix+requestId:dayKey(day)
  if(!coins.transaction)throw Error('transaction unavailable')
@@ -113,18 +115,20 @@ export async function muAction(db:DatabaseLike,coins:DatabaseLike,user:MuMember,
   if(!member)throw new VipError('请重新登录')
   const old=await tx.prepare('SELECT amount,reason FROM member_coin_transactions WHERE member_id=? AND idempotency_key=?').bind(id,op).first<{amount:number;reason:string}>()
   if(old){
-   if(!buy&&(old.reason!==(action==='bless'?'MU祝福|':'MU创造|')+requestId||Number(old.amount)!==qty*1000))throw new VipError('今天已经兑换过，请明天再来')
+   if(!buy&&(old.reason!==(action==='bless'?'MU祝福|':action==='life'?'MU生命|':'MU创造|')+requestId||![qty*1000,...(action==='creation'?[10000]:[])].includes(Number(old.amount))))throw new VipError('今天已经兑换过，请明天再来')
    return {ok:true,duplicate:true}
   }
+  if(!buy&&qty!==1)throw new VipError('每天限兑换一次，每次最多 1 颗')
   if(action==='bless')throw new VipError('兑换已改为创造宝石，请刷新游戏')
   const now=Date.now()
   if(buy&&status.tier>1)throw new VipError('不能降级兑换')
-  if(!buy&&(status.tier!==3||status.expiry<=now))throw new VipError('请先开通 VIP3')
+  if(!buy&&(status.tier!==(action==='life'?2:3)||status.expiry<=now))throw new VipError('VIP等级与兑换宝石不匹配')
   if(!buy&&day!==muDay(now))throw new VipError('日期已变化，请重新兑换')
-  const amount=buy?-1000:qty*1000
+  const amount=buy?-1000:action==='creation'?10000:1000
   const balance=Number(member.coin_balance)+amount
+  if(balance>999999)throw new VipError('会员币空间不足')
   if(balance<0)throw new VipError('会员币不足')
-  const reason=buy?(Math.max(now,await vip1(tx,id))+month)+'|MU VIP1 30天':'MU创造|'+requestId
+  const reason=buy?(Math.max(now,await vip1(tx,id))+month)+'|MU VIP1 30天':(action==='life'?'MU生命|':'MU创造|')+requestId
   await tx.prepare('UPDATE members SET coin_balance=? WHERE id=?').bind(balance,id).run()
   await tx.prepare('INSERT INTO member_coin_transactions(member_id,amount,balance_after,reason,idempotency_key) VALUES (?,?,?,?,?)').bind(id,amount,balance,reason,op).run()
   return {ok:true}
