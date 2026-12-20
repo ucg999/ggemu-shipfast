@@ -100,6 +100,24 @@ export async function recordHero(db: DatabaseLike, owner: string, input: unknown
     const prior=await tx.prepare('SELECT title,next_name,look,turn,cycle,seat,receipt FROM mu_hero_history WHERE owner=? AND hero=? ORDER BY seat DESC LIMIT 1').bind(owner,id).first<{title:string;next_name:string;look:string;turn:number;cycle:number;seat:number;receipt:string}>()
     if(prior && prior.turn===turn && prior.cycle===cycle){
       if(prior.title!==title) throw bad()
+      if(action.livePreview===true && prior.next_name!==next)
+        throw new VipError('本轮已预留新名字「'+prior.next_name+'」，请用该名字继续转生')
+      if(action.livePreview===true && prior.look!==look){
+        // Only repair a missing wing on the same character and round.
+        const wingAt=88+7*10
+        const wing=bytes[wingAt] | ((bytes[wingAt+7]&128)<<1) | ((bytes[wingAt+9]&240)<<5)
+        const sub=wing-384
+        const byte=(v:string,i:number)=>parseInt(v.slice(i*2,i*2+2),16)
+        const missing=(byte(prior.look,5)&12)===12 && (byte(prior.look,9)&7)===0
+        const matches=sub>=0 && sub<=6 && (byte(look,5)&12)===Math.min(sub,3)*4 &&
+          (byte(look,9)&7)===Math.max(0,sub-2) && byte(look,18)===((bytes[wingAt+1]>>3)&15)
+        const withoutWing=(v:string)=>v.slice(0,36).match(/../g)!.map((h,i)=>parseInt(h,16)&(i===5?243:i===9?248:255)).join(',')
+        if(!missing||!matches||withoutWing(prior.look)!==withoutWing(look))
+          throw new VipError('本轮已有展示记录，请恢复首次提交的武器、防具及宠物后再试')
+        await tx.prepare('UPDATE mu_hero_history SET look=? WHERE seat=? AND owner=? AND hero=? AND receipt=?')
+          .bind(look,prior.seat,owner,id,prior.receipt).run()
+        return {seat:prior.seat,next:prior.next_name,look,receipt:prior.receipt}
+      }
       return {seat:prior.seat,next:prior.next_name,look:prior.look,receipt:prior.receipt}
     }
     if(prior && (prior.next_name!==title || cycle<prior.cycle || (cycle===prior.cycle && turn!==prior.turn+1))) throw new VipError('角色记录不一致，请使用最新存档')
