@@ -1,3 +1,9 @@
+import qianddEncoded from '#/lib/private/qiandd.encrypted.base64?raw'
+let qianddBytes:Promise<Uint8Array>|undefined
+const loadQianddRom=()=>qianddBytes??=decryptRom(qianddEncoded,import.meta.env.DEV?process.env.XYDN_ROM_KEY:(env as unknown as {XYDN_ROM_KEY?:string}).XYDN_ROM_KEY,'qiandd').catch(error=>{qianddBytes=undefined;throw error})
+import meirenxjEncoded from '#/lib/private/meirenxj.encrypted.base64?raw'
+let meirenxjBytes:Promise<Uint8Array>|undefined
+const loadMeirenxjRom=()=>meirenxjBytes??=decryptRom(meirenxjEncoded,import.meta.env.DEV?process.env.XYDN_ROM_KEY:(env as unknown as {XYDN_ROM_KEY?:string}).XYDN_ROM_KEY,'meirenxj').catch(error=>{meirenxjBytes=undefined;throw error})
 import baowangEncoded from '#/lib/private/baowang.encrypted.base64?raw'
 let baowangBytes:Promise<Uint8Array>|undefined
 const loadBaowangRom=()=>baowangBytes??=decryptRom(baowangEncoded,import.meta.env.DEV?process.env.XYDN_ROM_KEY:(env as unknown as {XYDN_ROM_KEY?:string}).XYDN_ROM_KEY,'baowang').catch(error=>{baowangBytes=undefined;throw error})
@@ -31,7 +37,9 @@ let dahuaxyRom:Uint8Array|undefined
 let rom:Uint8Array|undefined
 const load=()=>rom??=(Uint8Array.from(atob(encoded.trim()),c=>c.charCodeAt(0)))
 const configuration=()=>import.meta.env.DEV?{...env,ROM_ACCESS_SECRET:env.ROM_ACCESS_SECRET||process.env.ROM_ACCESS_SECRET}:env
-const activeHandle=({request}:{request:Request})=>new URL(request.url).searchParams.get('game')==='baowang'?protectedRom(request,configuration() as unknown as RomEnvironment,loadBaowangRom,Date.now(),'baowang'):
+const activeHandle=({request}:{request:Request})=>new URL(request.url).searchParams.get('game')==='qiandd'?protectedRom(request,configuration() as unknown as RomEnvironment,loadQianddRom,Date.now(),'qiandd'):
+new URL(request.url).searchParams.get('game')==='meirenxj'?protectedRom(request,configuration() as unknown as RomEnvironment,loadMeirenxjRom,Date.now(),'meirenxj'):
+new URL(request.url).searchParams.get('game')==='baowang'?protectedRom(request,configuration() as unknown as RomEnvironment,loadBaowangRom,Date.now(),'baowang'):
  new URL(request.url).searchParams.get('game')==='cjbq'?protectedRom(request,configuration() as unknown as RomEnvironment,loadCjbqRom,Date.now(),'cjbq'):new URL(request.url).searchParams.get('game')==='xydn'?protectedRom(request,configuration() as unknown as RomEnvironment,loadXydnRom,Date.now(),'xydn'):new URL(request.url).searchParams.get('game')==='sdmg2641c' ? protectedRom(request, configuration() as unknown as RomEnvironment, ()=>sdmg2641cBytes??=Uint8Array.from(atob(sdmg2641cEncoded),c=>c.charCodeAt(0)),Date.now(),'sdmg2641c') : new URL(request.url).searchParams.get('game')==='ougonhaib1' ? protectedRom(request, configuration() as unknown as RomEnvironment, ()=>ougonhaib1Bytes??=Uint8Array.from(atob(ougonhaib1Encoded),c=>c.charCodeAt(0)),Date.now(),'ougonhaib1') : new URL(request.url).searchParams.get('game')==='tenkaibb'
  ? protectedRom(request,configuration() as unknown as RomEnvironment,loadTenkaibbRom,Date.now(),'tenkaibb')
  : new URL(request.url).searchParams.get('game')==='cjddzsp'?protectedRom(request,configuration() as unknown as RomEnvironment,loadCjddzspRom,Date.now(),'cjddzsp'):new URL(request.url).searchParams.get('game')==='jzcf'?protectedRom(request,configuration() as unknown as RomEnvironment,()=>jzcfRom??=Uint8Array.from(atob(jzcfEncoded.trim()),c=>c.charCodeAt(0)),Date.now(),'jzcf'):new URL(request.url).searchParams.get('game')==='msaiche'?protectedRom(request,configuration() as unknown as RomEnvironment,()=>msaicheRom??=Uint8Array.from(atob(msaicheEncoded.trim()),c=>c.charCodeAt(0)),Date.now(),'msaiche'):new URL(request.url).searchParams.get('game')==='dahuaxy'?protectedRom(request,configuration() as unknown as RomEnvironment,()=>dahuaxyRom??=Uint8Array.from(atob(dahuaxyEncoded.trim()),c=>c.charCodeAt(0)),Date.now(),'dahuaxy'):protectedRom(request,configuration() as unknown as RomEnvironment,load)

@@ -1,6 +1,6 @@
 <!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="preload" as="script" href="core.js" fetchpriority="high">
 <link rel="preload" as="fetch" crossorigin href="baowang.lay">
-<script defer src="/shared/arcade-core-cache.js?v=1"></script>
+<script defer src="/shared/hourly-data.js"></script><script defer src="/shared/arcade-core-cache.js?v=1"></script>
 <script defer src="preload.js?v=bw2"></script>
 <link rel="stylesheet" href="/shared/arcade-interface-lock.css?v=settings3">
 <script defer src="/shared/arcade-interface-lock.js?v=settings3"></script>
@@ -10,14 +10,14 @@
 *{box-sizing:border-box;touch-action:manipulation;user-select:none}
 body{margin:0;height:100dvh;display:grid;place-items:center;background:radial-gradient(#43382d,#0c0b0a);overflow:hidden}
 main{--bar:clamp(52px,7dvh,70px);width:min(100vw,calc((100dvh - var(--bar))*1080/1713));container-type:inline-size}
-nav{position:relative;display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:1.5cqw;height:var(--bar);padding:3px 1.5cqw 17px;background:linear-gradient(#575451,#1d1c1b);border-bottom:1px solid #151311}
+nav{position:relative;display:grid;grid-template-columns:1.15fr 1.42fr 1fr 1fr;gap:1.5cqw;height:var(--bar);padding:3px 1.5cqw 17px;background:linear-gradient(#575451,#1d1c1b);border-bottom:1px solid #151311}
 section{position:relative;background-size:100% 100%;overflow:hidden}
 #face{aspect-ratio:1080/1229;background-image:url(background.webp);container-type:inline-size}
 #pad{aspect-ratio:1080/484;background:url(mianban.webp) 50% top/120.55% 103.31% no-repeat}
 canvas{width:100%;height:100%;position:absolute}
 button{position:absolute;cursor:pointer;padding:0;border:0;background:transparent}
 #pad button:active,#pad .press{background:#ffffff80;box-shadow:inset 0 0 12px white}
-:is(#coin,#rankBtn,#refund){
+:is(#coin,#rankBtn,#refund,#betAll){
  position:relative;isolation:isolate;
  border:1px solid #423e39;border-radius:1.2cqw;
  background:linear-gradient(140deg,#716e68,#f1ede6 28%,#908981 47%,#554f4c 75%,#c8c4bc);
@@ -25,14 +25,14 @@ button{position:absolute;cursor:pointer;padding:0;border:0;background:transparen
  color:#242121;font:800 clamp(12px,3.95cqw,19px)/1 "Microsoft YaHei",sans-serif;
  letter-spacing:.35cqw;text-indent:.35cqw;text-shadow:0 1px #ffffff99;
 }
-:is(#coin,#rankBtn,#refund)::before{
+:is(#coin,#rankBtn,#refund,#betAll)::before{
  content:"";position:absolute;inset:.55cqw;z-index:-1;border-radius:.72cqw;
  background:repeating-linear-gradient(0deg,#fff1 0 1px,#211b1408 1px 2px),
  linear-gradient(108deg,#aaa59e,#d0ccc5 32%,#b4afa9 68%,#968f87);
  box-shadow:inset 0 0 0 1px #534f4a,inset 0 .55cqw .4cqw #fff9,inset 0 -.65cqw .5cqw #51494288;
 }
-:is(#coin,#rankBtn,#refund):active::before{filter:brightness(.86);box-shadow:inset 0 .5cqw .9cqw #211d19cc}
-:is(#coin,#rankBtn,#refund):active{padding-top:.5cqw}
+:is(#coin,#rankBtn,#refund,#betAll):active::before{filter:brightness(.86);box-shadow:inset 0 .5cqw .9cqw #211d19cc}
+:is(#coin,#rankBtn,#refund,#betAll):active{padding-top:.5cqw}
 #statusText{position:absolute;top:45%;left:50%;transform:translateX(-50%);background:#16120bef;color:wheat;padding:10px;border-radius:8px;pointer-events:none}
 dialog{background:#242220;color:#eee5d7;border:1px solid #ab9882;border-radius:15px;padding:20px;width:min(90vw,380px);font:15px/1.6 system-ui}
 dialog::backdrop{background:#000a}
@@ -42,12 +42,13 @@ dialog h2{margin:0;font-size:20px}
 dialog footer{display:flex;justify-content:space-between}
 #notice{position:absolute;bottom:0;left:0;right:0;color:#fff1cd;pointer-events:none;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:12px/16px system-ui}
 </style>
-<main><nav aria-label="机台功能"><button id=rankBtn>排行榜</button><button id=refund>退币占榜</button><button id=coin title="单击投 1，双击投 1000" data-k=Coin>投币</button><div id="notice" role="status"></div></nav><section id=face><canvas id=screen1 width=1080 height=1229></canvas><span id=statusText>正在启动豹王</span></section><section id=pad></section></main>
+<main><nav aria-label="机台功能"><button id=rankBtn>排行榜</button><button id=refund>退币占榜</button><button id=betAll title="八项各押 1 分，共 8 分">全押</button><button id=coin title="单击投 1，双击投 1000" data-k=Coin>投币</button><div id="notice" role="status"></div></nav><section id=face><canvas id=screen1 width=1080 height=1229></canvas><span id=statusText>正在启动豹王</span></section><section id=pad></section></main>
 <script>
 const ctx=screen1.getContext('2d'),keys=['Payout','Left','Right','Low','High','Start',...Array.from({length:8},(_,i)=>'Bet'+(8-i))],names=['退币','左移','右移','小','大','开始','BAR','七','双星','鼓','铃铛','西瓜','橙子','苹果']
 let online=false,muted=false
 function hit(k){if(!online||!window.machineKey)return;if(k==="Payout"&&tap){clearTimeout(tap);tap=null}window.machineKey(k);let el=pad.querySelector('[data-k="'+k+'"]');if(el){el.classList.add('press');setTimeout(()=>el.classList.remove('press'),140)}}
 let tap,hold,active
+document.getElementById('betAll').onclick=()=>hit('BetAll')
 coin.onclick=()=>{
  if(tap){clearTimeout(tap);tap=null;hit('Bulk')}
  else tap=setTimeout(()=>{tap=null;hit('Coin')},320)
@@ -91,6 +92,8 @@ const items=[...xml.querySelectorAll('view element[name]')].map(el=>[el.getAttri
 let lastLight='',changed=-Infinity
 window.baowangLightsActive=()=>online && performance.now()-changed<550
 window.drawBoard=v=>{
+// Each pair starts with the units digit. The native cap is 80 per position.
+Module.bwBetCapped=v.slice(0,16).some((digit,index)=>index%2===1 && digit===0x7f)
 online=true;statusText.hidden=true
 const lights=v.slice(26,50).join('')
 if(lights!==lastLight){lastLight=lights;changed=performance.now()}
@@ -114,4 +117,4 @@ boot()
 <script defer src="/shared/member-access.js"></script>
 <script defer src="/shared/coin-guest-trial.js"></script>
 <script defer src="/shared/coin-net-rank.js" data-game="coin-baowang"></script>
-<canvas id="canvas" width="64" height="64" hidden></canvas><script defer src="/arcade-msaiche/audio-buffer.js"></script><script defer src="/arcade-msaiche/audio.js"></script><script defer src="machine.js?v=bw2"></script><script type="module" src="./wallet.js?v=bw3"></script>
+<canvas id="canvas" width="64" height="64" hidden></canvas><script defer src="/arcade-msaiche/audio-buffer.js"></script><script defer src="/arcade-msaiche/audio.js"></script><script defer src="machine.js?v=bw2"></script><script type="module" src="./wallet.js?v=return1"></script>

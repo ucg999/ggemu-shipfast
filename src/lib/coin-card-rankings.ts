@@ -1,4 +1,6 @@
 export const netBoards = {
+  'coin-qiandd': { title: '钱多多净赢榜', unit: '币' },
+  'coin-meirenxj': { title: '美人心计净赢榜', unit: '币' },
   'coin-baowang': { title: '豹王净赢榜', unit: '币' },
   'coin-wildbountyshowdown': { title: '排行榜', unit: '币' },
   'coin-mahjongways2': { title: '排行榜', unit: '币' },
@@ -25,7 +27,7 @@ export const netBoards = {
   'coin-fruit': { title: '排行榜', unit: '币' },
 } as const
 export const isNetBoard = (id: string): id is keyof typeof netBoards => Object.hasOwn(netBoards, id)
-export const fruitArcadeIds = ['coin-baowang', 'coin-fruit'] as const
+export const fruitArcadeIds = ['coin-qiandd', 'coin-meirenxj', 'coin-baowang', 'coin-fruit'] as const
 export const mahjongHallIds = ['coin-ougonhai','coin-tenkaibb','coin-mjelctrb','coin-sdmg2p','coin-wlcc','coin-mgdh','coin-lthyp'] as const
 export const cardBoards = {
   'mahjong-hall': { title: '累计得币榜', unit: '币' },

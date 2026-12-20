@@ -5,6 +5,8 @@ import { COIN_ENTERTAINMENT_GAMES } from './coin-entertainment-games.ts'
 
 // New library entries must add an audited integration here before release.
 const custom: Record<string,string> = {
+ 'coin-qiandd':'public/arcade-qiandd/wallet.js',
+ 'coin-meirenxj':'public/arcade-meirenxj/wallet.js',
  'coin-baowang':'public/arcade-baowang/wallet.js',
  'coin-wildbountyshowdown':'public/wild-bounty-showdown/wallet.js',
  'coin-mahjongways2':'public/mahjong-ways-2/wallet.js',

@@ -52,10 +52,11 @@
     const guess = mask & 0x600;
     if (!guess) guessRejected = false;
     if (guess && !previousGuessMask && window.Module?.jzcfWalletState?.collect) {
-      try { window.JzcfFairGuess.prepare(HEAPU8, guess); }
+      try { window.JzcfFairGuess.prepare(HEAPU8, guess); window.JzcfWallet.markGuess(); }
       catch (error) { status.textContent = error.message; guessRejected = true; }
     }
     if ((mask & 0x1800) && !guess && window.Module?.jzcfWalletState?.collect) window.JzcfFairGuess.restore(HEAPU8);
+    if (mask & 0x1100) window.JzcfWallet.cancelGuess();
     if (guessRejected) mask &= ~0x600;
     previousGuessMask = guess;
     // Coin and payout use the wallet's atomic command bridge, never UI bits.
@@ -66,12 +67,14 @@
   function resumeAudio() { window.JzcfPlayer?.resumeAudio?.(); }
   function pulse(bit) {
     if (pulses.has(bit) || !canPress(bit)) return;
+    if (bit === 11 && !window.JzcfWallet.takeLeftMove()) return;
     resumeAudio(); pulses.set(bit, setTimeout(() => { pulses.delete(bit); applyInputs(); }, 140)); applyInputs();
   }
   for (const button of buttons) {
     const bit = Number(button.dataset.bit); button.disabled = true;
     button.addEventListener('pointerdown', event => {
       if (event.button !== 0 || !canPress(bit)) return;
+      if (bit === 11) { event.preventDefault(); pulse(bit); return; }
       event.preventDefault(); resumeAudio();
       clearTimeout(releases.get(event.pointerId)); releases.delete(event.pointerId);
       pointers.set(event.pointerId, { bit, since: performance.now(), releasing: false }); button.setPointerCapture(event.pointerId); applyInputs();
@@ -117,7 +120,7 @@
     if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.('input,select,textarea,summary') || (event.target.closest?.('button') && ['Enter','Space'].includes(event.code))) return;
     if (event.code === 'KeyC' || event.code === 'KeyR') { event.preventDefault(); if (!event.repeat) void walletAction(event.code === 'KeyC' ? 'fund' : 'cashout'); return; }
     const bit = keyBits[event.code]; if (!canPlay() || bit === undefined) return;
-    event.preventDefault(); if (event.repeat || !canPress(bit)) return; resumeAudio(); keys.set(event.code, bit); applyInputs();
+    event.preventDefault(); if (event.repeat || !canPress(bit)) return; if (bit === 11) return pulse(bit); resumeAudio(); keys.set(event.code, bit); applyInputs();
   });
   window.addEventListener('keyup', event => { if (keys.delete(event.code)) { event.preventDefault(); applyInputs(); } });
   window.addEventListener('blur', releaseInputs); window.addEventListener('pagehide', releaseInputs);

@@ -1,0 +1,119 @@
+<?xml version="1.0"?>
+<mamelayout version="2">
+    <element name="background"><image file="background.png" /></element>
+    <element name="bgs"><image file="mianban.png" /></element>
+    <element name="digit" defstate="0"><led7seg><color red="1.0" green="0.0" blue="0.0" /></led7seg></element>
+    <element name="led" defstate="1"><disk state="0"><color red="1" green="1" blue="0" /></disk></element>
+    <element name="anjian">
+        <rect state="0"><color red="0.0" green="0.0" blue="0.0" alpha="0.0" /></rect>
+        <rect state="1"><color red="0.0" green="0.0" blue="0.0" alpha="0.3" /></rect>
+    </element>
+    <element name="anjian2"><rect state="0"><color alpha="0.0" /></rect><image state="1" file="anjian2.png" blend="multiply" /></element>
+
+    <view name="水果机">
+        <bounds left="0" top="0" right="1080" bottom="1650" />
+        <element ref="background"><bounds x="0" y="0" width="1080" height="1200" /></element>
+        <bezel element="bgs"><bounds x="0" y="1200" width="1080" height="450" /></bezel>
+
+        <element name="led4" ref="led"><bounds x="239" y="247" width="31" height="31" /></element>
+        <element name="led5" ref="led"><bounds x="294" y="247" width="31" height="31" /></element>
+        <element name="led6" ref="led"><bounds x="408" y="247" width="31" height="31" /></element>
+        <element name="led7" ref="led"><bounds x="525" y="247" width="31" height="31" /></element>
+        <element name="led8" ref="led"><bounds x="640" y="247" width="31" height="31" /></element>
+        <element name="led9" ref="led"><bounds x="756" y="247" width="31" height="31" /></element>
+        <element name="led10" ref="led"><bounds x="812" y="247" width="31" height="31" /></element>
+
+        <element name="led3" ref="led"><bounds x="239" y="302" width="31" height="31" /></element>
+        <element name="led11" ref="led"><bounds x="812" y="302" width="31" height="31" /></element>
+
+        <element name="led2" ref="led"><bounds x="239" y="414" width="31" height="31" /></element>
+        <element name="led12" ref="led"><bounds x="812" y="414" width="31" height="31" /></element>
+
+        <element name="led1" ref="led"><bounds x="239" y="525" width="31" height="31" /></element>
+        <element name="led30" ref="led"><bounds x="525" y="529" width="31" height="31" /></element>
+        <element name="led13" ref="led"><bounds x="812" y="525" width="31" height="31" /></element>
+
+        <element name="led0" ref="led"><bounds x="239" y="637" width="31" height="31" /></element>
+        <element name="led14" ref="led"><bounds x="812" y="637" width="31" height="31" /></element>
+
+        <element name="led23" ref="led"><bounds x="239" y="748" width="31" height="31" /></element>
+        <element name="led15" ref="led"><bounds x="812" y="748" width="31" height="31" /></element>
+
+        <element name="led22" ref="led"><bounds x="239" y="806" width="31" height="31" /></element>
+        <element name="led21" ref="led"><bounds x="294" y="806" width="31" height="31" /></element>
+        <element name="led20" ref="led"><bounds x="408" y="806" width="31" height="31" /></element>
+        <element name="led19" ref="led"><bounds x="525" y="806" width="31" height="31" /></element>
+        <element name="led18" ref="led"><bounds x="640" y="806" width="31" height="31" /></element>
+        <element name="led17" ref="led"><bounds x="756" y="806" width="31" height="31" /></element>
+        <element name="led16" ref="led"><bounds x="812" y="806" width="31" height="31" /></element>
+
+        <element name="led29" ref="led"><bounds x="240" y="932" width="31" height="31" /></element>
+        <element name="led28" ref="led"><bounds x="355" y="932" width="31" height="31" /></element>
+        <element name="led27" ref="led"><bounds x="468" y="932" width="31" height="31" /></element>
+        <element name="led26" ref="led"><bounds x="583" y="932" width="31" height="31" /></element>
+        <element name="led25" ref="led"><bounds x="699" y="932" width="31" height="31" /></element>
+        <element name="led24" ref="led"><bounds x="813" y="932" width="31" height="31" /></element>
+
+
+        <!-- 上左分數顯示 -->
+        <element name="digit23" ref="digit"><bounds x="253" y="98" width="40" height="60" /></element>
+        <element name="digit22" ref="digit"><bounds x="308" y="98" width="40" height="60" /></element>
+        <element name="digit21" ref="digit"><bounds x="364" y="98" width="40" height="60" /></element>
+        <element name="digit20" ref="digit"><bounds x="418" y="98" width="40" height="60" /></element>
+
+        <!-- 上右分數顯示 -->
+        <element name="digit19" ref="digit"><bounds x="621" y="98" width="40" height="60" /></element>
+        <element name="digit18" ref="digit"><bounds x="675" y="98" width="40" height="60" /></element>
+        <element name="digit17" ref="digit"><bounds x="730" y="98" width="40" height="60" /></element>
+        <element name="digit16" ref="digit"><bounds x="784" y="98" width="40" height="60" /></element>
+
+        <!-- 中間分數顯示 -->
+        <element name="digit25" ref="digit"><bounds x="495" y="650" width="40" height="60" /></element>
+        <element name="digit24" ref="digit"><bounds x="549" y="650" width="40" height="60" /></element>
+
+               <!-- 8個押注顯示 -->
+        <element name="digit15" ref="digit"><bounds x="99" y="1068" width="40" height="60" /></element>
+        <element name="digit14" ref="digit"><bounds x="153" y="1068" width="40" height="60" /></element>
+
+        <element name="digit13" ref="digit"><bounds x="211" y="1068" width="40" height="60" /></element>
+        <element name="digit12" ref="digit"><bounds x="265" y="1068" width="40" height="60" /></element>
+
+        <element name="digit11" ref="digit"><bounds x="324" y="1068" width="40" height="60" /></element>
+        <element name="digit10" ref="digit"><bounds x="378" y="1068" width="40" height="60" /></element>
+
+        <element name="digit9" ref="digit"><bounds x="438" y="1068" width="40" height="60" /></element>
+        <element name="digit8" ref="digit"><bounds x="492" y="1068" width="40" height="60" /></element>
+
+        <element name="digit7" ref="digit"><bounds x="552" y="1068" width="40" height="60" /></element>
+        <element name="digit6" ref="digit"><bounds x="606" y="1068" width="40" height="60" /></element>
+
+        <element name="digit5" ref="digit"><bounds x="666" y="1068" width="40" height="60" /></element>
+        <element name="digit4" ref="digit"><bounds x="720" y="1068" width="40" height="60" /></element>
+
+        <element name="digit3" ref="digit"><bounds x="780" y="1068" width="40" height="60" /></element>
+        <element name="digit2" ref="digit"><bounds x="834" y="1068" width="40" height="60" /></element>
+
+        <element name="digit1" ref="digit"><bounds x="893" y="1068" width="40" height="60" /></element>
+        <element name="digit0" ref="digit"><bounds x="947" y="1068" width="40" height="60" /></element>
+
+        <!-- 上排 8 個功能按鈕遮罩 (KEYS2) -->
+        <bezel element="anjian" inputtag=":KEYS2" inputmask="0x40"><bounds x="110" y="1285" width="73" height="85" /></bezel>
+        <bezel element="anjian" inputtag=":KEYS2" inputmask="0x08"><bounds x="222" y="1285" width="77" height="91" /></bezel>
+        <bezel element="anjian" inputtag=":KEYS2" inputmask="0x02"><bounds x="341" y="1285" width="71" height="91" /></bezel>
+        <bezel element="anjian" inputtag=":KEYS2" inputmask="0x80"><bounds x="454" y="1285" width="71" height="91" /></bezel>
+        <bezel element="anjian" inputtag=":KEYS2" inputmask="0x04"><bounds x="565" y="1285" width="74" height="91" /></bezel>
+        <bezel element="anjian" inputtag=":KEYS2" inputmask="0x20"><bounds x="679" y="1285" width="72" height="91" /></bezel>
+        <bezel element="anjian" inputtag=":KEYS2" inputmask="0x10"><bounds x="793" y="1285" width="70" height="91" /></bezel>
+        <bezel element="anjian" inputtag=":KEYS2" inputmask="0x01"><bounds x="902" y="1285" width="77" height="91" /></bezel>
+
+        <!-- 下排 8 個押分按鈕遮罩 (KEYS1) -->
+        <bezel element="anjian" inputtag=":KEYS1" inputmask="0x80"><bounds x="86" y="1470" width="79" height="93" /></bezel>
+        <bezel element="anjian" inputtag=":KEYS1" inputmask="0x40"><bounds x="202" y="1470" width="81" height="93" /></bezel>
+        <bezel element="anjian" inputtag=":KEYS1" inputmask="0x20"><bounds x="325" y="1470" width="80" height="93" /></bezel>
+        <bezel element="anjian" inputtag=":KEYS1" inputmask="0x10"><bounds x="446" y="1470" width="81" height="93" /></bezel>
+        <bezel element="anjian" inputtag=":KEYS1" inputmask="0x08"><bounds x="566" y="1470" width="80" height="93" /></bezel>
+        <bezel element="anjian" inputtag=":KEYS1" inputmask="0x04"><bounds x="688" y="1470" width="77" height="93" /></bezel>
+        <bezel element="anjian" inputtag=":KEYS1" inputmask="0x02"><bounds x="810" y="1470" width="78" height="93" /></bezel>
+        <bezel element="anjian" inputtag=":KEYS1" inputmask="0x01"><bounds x="929" y="1470" width="70" height="93" /></bezel>
+    </view>
+</mamelayout>

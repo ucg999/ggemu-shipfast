@@ -24,7 +24,7 @@ test('fruit arcade totals positive receipts across games before selecting three 
   await score('coin-elsewhere','other',500)
   const rows = await arcadeGainLeaders(db,fruitArcadeIds)
   assert.equal(rows[0].memberId,'both')
-  assert.deepEqual(rows.map(row=>row.value),[100,80,80])
+  assert.deepEqual(rows.map(row=>row.value),[50*fruitArcadeIds.length,80,80])
 })
 
 test('classic mahjong hall combines seven games only', async t => {

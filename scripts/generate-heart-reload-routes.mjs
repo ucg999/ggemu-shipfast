@@ -9,8 +9,17 @@ for (const g of [...arcadeLibrary,...mdMinitoolGames,...COIN_ENTERTAINMENT_GAMES
   if (href.endsWith('.html')) {
     const file='public'+href
     const html=fs.readFileSync(file,'utf8')
-    if (!html.includes('/shared/hourly-data.js')) fs.writeFileSync(file,html.replace(/<\/head>/i,'<script defer src="/shared/hourly-data.js"></script></head>'))
+    if (!/<script\b[^>]*\bsrc\s*=\s*["']\/shared\/hourly-data\.js(?:\?[^"']*)?["']/i.test(html)) {
+      const script='<script defer src="/shared/hourly-data.js"></script>'
+      // Compact game pages can omit both head tags and the body tag.
+      const anchor=/<\/head\s*>|<body\b|<script\b|<\/html\s*>/i
+      const updated=html.replace(anchor, match => script + match)
+      if (updated===html) throw new Error('Cannot install heart counter in '+file)
+      fs.writeFileSync(file,updated)
+    }
   }
 }
 const file='public/shared/hourly-data.js', source=fs.readFileSync(file,'utf8')
-fs.writeFileSync(file,source.replace(/const reloadRoutes = .*?; \/\/ generated routes/, 'const reloadRoutes = '+JSON.stringify(routes)+'; // generated routes'))
+const marker=/const reloadRoutes = .*?; \/\/ generated routes/
+if (!marker.test(source)) throw new Error('Missing heart route marker in '+file)
+fs.writeFileSync(file,source.replace(marker, 'const reloadRoutes = '+JSON.stringify(routes)+'; // generated routes'))

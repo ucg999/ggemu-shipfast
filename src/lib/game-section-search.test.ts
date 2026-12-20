@@ -23,9 +23,9 @@ test('coin game type keywords work in simplified and traditional Chinese', () =>
 })
 
 test('fruit arcade and individual fruit machines resolve to their game entries', () => {
-  expect(searchGameSections('娱乐电玩城','zh-CN').map(g=>g.id).sort()).toEqual(['coin-baowang','coin-fruit'])
+  expect(searchGameSections('娱乐电玩城','zh-CN').map(g=>g.id).sort()).toEqual(['coin-baowang','coin-fruit','coin-meirenxj','coin-qiandd'])
   for (const keyword of ['水果机','水果機'])
-    expect(searchGameSections(keyword,'zh-CN').filter(g=>g.section==='coin').map(g=>g.title).sort()).toEqual(['金猪赐福','金钱豹','豹王'].sort())
+    expect(searchGameSections(keyword,'zh-CN').filter(g=>g.section==='coin').map(g=>g.title).sort()).toEqual(['金猪赐福','金钱豹','豹王','美人心计','钱多多'].sort())
 })
 
 test.each(['GTA6', 'gta6', 'GTA 6', 'GTA VI', '侠盗猎车手6', 'Grand Theft Auto VI'])('PC game alias %s opens the detail page', query => {

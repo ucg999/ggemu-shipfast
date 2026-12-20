@@ -14,7 +14,7 @@ const mahjongIds = new Set(['coin-tenkaibb','coin-mjelctrb','coin-lthyp','coin-m
 function coinKeywords(id: string) {
   if (mahjongHallIds.some(game => game === id)) return '麻将 麻將 麻雀 mahjong 经典麻将馆 經典麻將館'
   if (mahjongIds.has(id)) return '麻将 麻將 麻雀 mahjong'
-  if (id === 'coin-baowang' || id === 'coin-fruit') return '水果机 水果機 娱乐电玩城 娛樂電玩城'
+  if (id === 'coin-qiandd' || id === 'coin-meirenxj' || id === 'coin-baowang' || id === 'coin-fruit') return '水果机 水果機 娱乐电玩城 娛樂電玩城'
   if (id === 'coin-jzcf') return '水果机 水果機'
   return ''
 }

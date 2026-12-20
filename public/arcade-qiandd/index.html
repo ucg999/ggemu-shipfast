@@ -1,0 +1,126 @@
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="preload" as="script" href="core.js" fetchpriority="high">
+<link rel="preload" as="fetch" crossorigin href="qiandd.lay">
+<script defer src="/shared/hourly-data.js"></script><script defer src="/shared/arcade-core-cache.js?v=1"></script>
+<script defer src="preload.js?v=qdd1"></script>
+<link rel="stylesheet" href="/shared/arcade-interface-lock.css?v=settings3">
+<script defer src="/shared/arcade-interface-lock.js?v=settings3"></script>
+<script type="module" src="/shared/wanted-static-game.js?v=presence-1"></script>
+<title>钱多多 · 网站币版</title>
+<style>
+*{box-sizing:border-box;touch-action:manipulation;user-select:none}
+body{margin:0;height:100dvh;display:grid;place-items:center;background:radial-gradient(#43382d,#0c0b0a);overflow:hidden}
+main{--bar:clamp(52px,7dvh,70px);width:min(100vw,calc((100dvh - var(--bar))*1080/1650));container-type:inline-size}
+nav{position:relative;display:grid;grid-template-columns:1.15fr 1.42fr 1fr 1fr;gap:1.5cqw;height:var(--bar);padding:3px 1.5cqw 17px;background:linear-gradient(#575451,#1d1c1b);border-bottom:1px solid #151311}
+section{position:relative;background-size:100% 100%;overflow:hidden}
+#face{aspect-ratio:1080/1200;background-image:url(background.webp);container-type:inline-size}
+
+#pad{aspect-ratio:1080/450;background:url(mianban.webp) center/100% 100% no-repeat}
+nav{background:linear-gradient(#724625,#271508)}
+#rankBtn,#refund,#betAll,#coin{background:linear-gradient(#fff6ed,#f9c4ce 49%,#ec9dab 52%,#f4bfc8);color:#69182e;text-shadow:0 1px #fff;border-color:#b17d53}
+canvas{width:100%;height:100%;position:absolute}
+button{position:absolute;cursor:pointer;padding:0;border:0;background:transparent}
+#pad button:active,#pad .press{background:#ffffff80;box-shadow:inset 0 0 12px white}
+:is(#coin,#rankBtn,#refund,#betAll){
+ position:relative;isolation:isolate;
+ border:1px solid #423e39;border-radius:1.2cqw;
+ background:linear-gradient(140deg,#716e68,#f1ede6 28%,#908981 47%,#554f4c 75%,#c8c4bc);
+ box-shadow:0 .35cqw .6cqw #130f0ce0,inset 0 1px #ffffff99;
+ color:#472507;font:800 clamp(12px,3.95cqw,19px)/1 "Microsoft YaHei",sans-serif;
+ letter-spacing:.35cqw;text-indent:.35cqw;text-shadow:0 1px #ffffff99;
+}
+:is(#coin,#rankBtn,#refund,#betAll)::before{
+ content:"";position:absolute;inset:.55cqw;z-index:-1;border-radius:.72cqw;
+ background:repeating-linear-gradient(0deg,#fff1 0 1px,#211b1408 1px 2px),
+ linear-gradient(108deg,#dfa464,#ffdfac 32%,#eabc86 68%,#c68e54);
+ box-shadow:inset 0 0 0 1px #534f4a,inset 0 .55cqw .4cqw #fff9,inset 0 -.65cqw .5cqw #51494288;
+}
+:is(#coin,#rankBtn,#refund,#betAll):active::before{filter:brightness(.86);box-shadow:inset 0 .5cqw .9cqw #211d19cc}
+:is(#coin,#rankBtn,#refund,#betAll):active{padding-top:.5cqw}
+#statusText{position:absolute;top:45%;left:50%;transform:translateX(-50%);background:#16120bef;color:wheat;padding:10px;border-radius:8px;pointer-events:none}
+dialog{background:#242220;color:#eee5d7;border:1px solid #ab9882;border-radius:15px;padding:20px;width:min(90vw,380px);font:15px/1.6 system-ui}
+dialog::backdrop{background:#000a}
+dialog button{position:static;color:#272119;background:linear-gradient(#f9f4ed,#b6a99b);padding:9px 14px;border-radius:7px;font:bold 15px system-ui}
+dialog button:disabled{opacity:.5}
+dialog h2{margin:0;font-size:20px}
+dialog footer{display:flex;justify-content:space-between}
+#notice{position:absolute;bottom:0;left:0;right:0;color:#fff1cd;pointer-events:none;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:12px/16px system-ui}
+</style>
+<main><nav aria-label="机台功能"><button id=rankBtn>排行榜</button><button id=refund>退币占榜</button><button id=betAll title="八项各押 1 分，共 8 分">全押</button><button id=coin title="单击投 1，双击投 1000" data-k=Coin>投币</button><div id="notice" role="status"></div></nav><section id=face><canvas id=screen1 width=1080 height=1200></canvas><span id=statusText>正在启动钱多多</span></section><section id=pad></section></main>
+<script>
+const ctx=screen1.getContext('2d'),keys=['Payout','Single','Double','High','Low','Left','Right','Start',...Array.from({length:8},(_,i)=>'Bet'+(8-i))],names=['退币','单','双','大','小','左移','右移','开始','BAR','七','双星','西瓜','铃铛','李子','橙子','苹果']
+let online=false,muted=false
+function hit(k){if(!online||!window.machineKey)return;if(k==="Payout"&&tap){clearTimeout(tap);tap=null}window.machineKey(k);let el=pad.querySelector('[data-k="'+k+'"]');if(el){el.classList.add('press');setTimeout(()=>el.classList.remove('press'),140)}}
+let tap,hold,active
+document.getElementById('betAll').onclick=()=>hit('BetAll')
+coin.onclick=()=>{
+ if(tap){clearTimeout(tap);tap=null;hit('Bulk')}
+ else tap=setTimeout(()=>{tap=null;hit('Coin')},320)
+}
+function stop(){clearTimeout(hold);active=null}
+function press(e){
+ let b=e.target,k=b.dataset.k
+ if(!k?.startsWith('Bet')||e.button!==0||active)return
+ active=e.pointerId;b.setPointerCapture(active);hit(k)
+ let delay=200
+ function again(){if(active===e.pointerId){hit(k);delay=Math.max(100,delay-20);hold=setTimeout(again,delay)}}
+ hold=setTimeout(again,260)
+}
+pad.onpointerdown=press
+pad.onpointermove=e=>{
+ if(active===e.pointerId && document.elementFromPoint(e.clientX,e.clientY)!==e.target)stop()
+}
+pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(active===e.pointerId)stop()}
+pad.oncontextmenu=e=>e.preventDefault()
+window.addEventListener('blur',stop)
+document.addEventListener('visibilitychange',stop)
+pad.onclick=e=>{let k=e.target.dataset.k;if(k&&(!k.startsWith('Bet')||!e.detail))hit(k)}
+onkeydown=e=>{if(document.querySelector('dialog[open]')||e.repeat)return;let k=({Space:'Start',KeyC:'Coin',ArrowLeft:'Left',ArrowRight:'Right'})[e.code]||(/^[1-8]$/.test(e.key)&&keys[7+Number(e.key)]);if(k){e.preventDefault();hit(k)}}
+async function boot(){
+const xml=new DOMParser().parseFromString(await(await fetch('qiandd.lay')).text(),'application/xml')
+function bounds(el){
+ const a=el.querySelector('bounds').attributes
+ if(a.x)return ['x','y','width','height'].map(k=>+a[k].value)
+ return [+a.left.value,+a.top.value,a.right.value-a.left.value,a.bottom.value-a.top.value]
+}
+xml.querySelectorAll('bezel[inputtag^=":KEYS"]').forEach((el,i)=>{
+ let [x,y,w,h]=bounds(el),b=document.createElement('button');b.dataset.k=keys[i];b.setAttribute('aria-label',names[i]);
+ b.style.cssText='left:'+x/10.8+'%;top:'+(y-1200)/4.5+'%;width:'+w/10.8+'%;height:'+h/4.5+'%;border-radius:12%'
+ pad.append(b)
+})
+const items=[...xml.querySelectorAll('view element[name]')].map(el=>[el.getAttribute('ref'),parseInt(el.getAttribute('name').match(/\d+/)[0]),...bounds(el)])
+let lastLight='',changed=-Infinity
+window.qianddLightsActive=()=>online && performance.now()-changed<550
+window.drawBoard=v=>{
+online=true;statusText.hidden=true
+const lights=v.slice(32,56).join('')
+if(lights!==lastLight){lastLight=lights;changed=performance.now()}
+ctx.clearRect(0,0,1080,1200)
+for(let [led,i,x,y,w,h] of items){
+if(led==='digit' && i<16){
+ // Center the two digits inside each narrow wooden display window.
+ x=143+(7-Math.floor(i/2))*113.5+(i%2?-40:4)
+ w=36
+}
+ctx.save();ctx.translate(x,y)
+if(led.startsWith('led')){
+if(v[i+32]===0){
+ ctx.shadowColor='#ffac00';ctx.shadowBlur=22;ctx.fillStyle='#ffe760'
+ ctx.beginPath();ctx.arc(w/2,h/2,14,0,Math.PI*2);ctx.fill()
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(w/2,h/2,8,0,Math.PI*2);ctx.fill()
+}
+}else{
+ctx.scale(w/40,h/60);ctx.lineWidth=6;ctx.lineCap='round'
+;[[6,2,34,2],[38,6,38,26],[38,34,38,54],[6,58,34,58],[2,34,2,54],[2,6,2,26],[6,30,34,30]].forEach(([a,b,c,d],j)=>{if(v[i]&(1<<j)){ctx.strokeStyle='#ff4934';ctx.shadowBlur=10;ctx.shadowColor='red';ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke()}})
+}ctx.restore()
+}
+}
+}
+boot()
+</script>
+<dialog id="settle"><h2>退币占榜</h2><p id="summary"></p><p id="info"></p><footer><button id="cancel">返回</button><button id="confirmPay" disabled>确认退币</button></footer></dialog>
+
+<button hidden id="coin-net-open"></button>
+<script defer src="/shared/member-access.js"></script>
+<script defer src="/shared/coin-guest-trial.js"></script>
+<script defer src="/shared/coin-net-rank.js" data-game="coin-qiandd"></script>
+<canvas id="canvas" width="64" height="64" hidden></canvas><script defer src="/arcade-msaiche/audio-buffer.js"></script><script defer src="/arcade-msaiche/audio.js"></script><script defer src="machine.js?v=bw2"></script><script type="module" src="./wallet.js?v=return1"></script>

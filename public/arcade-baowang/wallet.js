@@ -1,3 +1,6 @@
+import {returnMachine} from '/shared/machine-return.js'
+import { awardLeft } from '/shared/award-left.js'
+const shifts = awardLeft()
 import {browserLock,readBrowser,writeBrowser,BALANCE_EVENT} from '/shared/jzcf-wallet-journal.js'
 const $=id=>document.getElementById(id)
 const storage='baowang-wasm-wallet-v1'
@@ -19,7 +22,16 @@ function idle(){
  return !Module.msaicheBooting&&Module.msaicheCredit>=0&&!Module.msaicheActive&&!Module.msaicheCollect&&!Module.msaicheWin&&!Module.msaichePaying&&!Module.msaicheBetTotal
 }
 window.baowangPlaying=()=>owned&&!blocked&&!!row&&!!Module.msaicheActive&&!document.hidden
+let lastTurnover
 window.bwCheckpoint=()=>{
+ const turnover=Module.bwMeters?.[2]
+ if(turnover!==lastTurnover){
+  lastTurnover=turnover
+  shifts.start()
+ }
+ if(shifts.observe(Module.msaicheWin,Module.msaicheCredit,!Module.msaicheActive && Module.msaicheCredit>=0)){
+  if(['本次中奖已左移 2 次','请在中奖后左移'].includes($('notice').textContent)){clearTimeout(timeout);timeout=null;balance()}
+ }
  if(!owned||!row||row.pending||blocked||Module.msaicheCredit<0)return
  const cash=Module.msaicheCredit
  if(row.cash!==cash){
@@ -47,23 +59,10 @@ function refund(){
  localStorage.removeItem(storage);row=null
  return p.amount
 }
-async function recover(){
- if(!row)return
- await browserLock(()=>{
-  if(row.pending?.kind==='deposit'){
-   const p=row.pending
-   if(readBrowser()===p.before-p.amount)writeBrowser(p.before)
-   else if(readBrowser()!==p.before)throw Error('上次投币需核对')
-   row.pending=null;save()
-  }
-  if(!row.pending){row.pending={kind:'refund',amount:row.cash};save()}
-  const amount=refund()
-  message('上次机台余额已退回 '+amount+' 浏览币')
- })
-}
 async function deposit(amount){
  if(!idle())throw Error('请先完成本局并收分')
  await browserLock(async()=>{
+  if(leaving)return
   const cash=Module.msaicheCredit,before=readBrowser()
   if(before<amount)throw Error('浏览币不足 · 当前 '+before)
   if(cash+amount>9999)throw Error('机台余额上限 9999')
@@ -128,26 +127,52 @@ window.machineKey=k=>run(async()=>{
  const start=k==='Start'&&!Module.msaicheCollect&&!Module.msaicheWin
  if((bet||start)&&!window.UcgCoinTrial.check('baowang'))return
  if(!row?.invested)throw Error('请先投币 · 浏览币 '+readBrowser())
+ if(k==='Left'){
+  const reason=shifts.take(Module.msaicheWin,!Module.msaicheActive)
+  if(reason)throw Error(reason)
+ }
+ const all=k==='BetAll'
+ if(all){
+  if(Module.msaicheActive||Module.msaicheCollect||Module.msaicheWin||Module.msaichePaying)throw Error('请先完成本局并收分')
+  if(Module.msaicheCredit<8)throw Error('全押需要 8 分，请先投币')
+  if(Module.bwBetCapped)throw Error('已有押注达到 80 分上限')
+ }
+ if(['High','Low','Single','Double'].includes(k))shifts.guess(Module.msaicheWin,Module.msaicheCredit)
+ else if(k==='Right'||k==='Start')shifts.cancelGuess()
  const previous=Module.bwMeters[2]
- const bit=bet?Number(k.slice(3))-1:bits[k]
+ const bit=all?0:bet?Number(k.slice(3))-1:bits[k]
  if(bit===undefined)return
- Module.msaicheInput=1<<bit
+ Module.msaicheInput=all?0xff:1<<bit
  await sleep(bet?50:105)
  Module.msaicheInput=0
  await sleep(bet?34:75)
  if(start&&Module.bwMeters[2]>previous)window.UcgCoinTrial.consume('baowang')
 })
+let leaving=false
+const departure=new Promise(resolve=>window.addEventListener('pagehide',()=>{
+ leaving=true
+ if(owned){
+  try{window.bwCheckpoint()}catch{/* Keep last saved balance. */}
+  owned=false
+  try{if(row)localStorage.setItem('ucg-machine-exit',crypto.randomUUID())}catch{/* Durable receipt retained. */}
+  Module.msaicheInput=0
+  Module.msaicheWalletHold=true
+ }
+ resolve()
+},{once:true}))
 navigator.locks.request('baowang-session',{ifAvailable:true},async lock=>{
  if(!lock){message('豹王已在其他标签页打开');return}
  try{
-  row=JSON.parse(localStorage.getItem(storage)||'null')
+  const amount=await returnMachine('baowang')
+  if(leaving)return
   balance()
   await window.UcgMemberAccess.check(false).catch(()=>null)
-  if(row)await recover()
+  if(leaving)return
+  if(amount!==undefined)message('上次机台余额已退回 '+amount+' 浏览币')
   else message('可用浏览币 '+readBrowser())
   owned=true
  }catch(e){message(e.message);return}
- await new Promise(resolve=>window.addEventListener('pagehide',resolve,{once:true}))
- owned=false
+ await departure
+ try{await returnMachine('baowang')}catch{/* Lobby or next visit retries the receipt. */}
 })
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})

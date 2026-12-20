@@ -1,3 +1,5 @@
+import { awardLeft } from '/shared/award-left.js'
+const shifts = awardLeft()
 import { SESSION_LOCK, BALANCE_KEY, BALANCE_EVENT, ROUND_PRICE, uuid, readBrowser, readJournal, saveJournal, payBrowserDeposit, finishRefund, recoverHeld, postWallet, roundSlot, storeRoundData, changeRound, flushJzcfRanks } from '/shared/jzcf-wallet-journal.js?v=net-season-2';
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -86,7 +88,7 @@ async function saveRound() {
       const slot = row.round?.slot === 0 ? 1 : 0;
       const fields = Object.fromEntries(roundFields.map(key => [key, state[key]]));
       storeRoundData(slot, data);
-      await changeRound(row, {...fields, slot, hash, invested:row.invested}, -ROUND_PRICE);
+      await changeRound(row, {...fields, slot, hash, leftMoves:row.leftMoves || 0, invested:row.invested}, -ROUND_PRICE);
       saveFeedback('已保存');
     } catch (error) {
       if (row.roundChange) throw error;
@@ -102,6 +104,8 @@ async function restoreRound(saved) {
   const laterDeposits = saved.invested - round.invested;
   if (laterDeposits > 0) await changeRound(saved, round, laterDeposits);
   else if (saved.credit !== round.credit) { saved.credit = round.credit; saveJournal(saved); }
+  saved.leftMoves = Math.max(saved.leftMoves || 0, round.leftMoves || 0);
+  shifts.restore(native().win, saved.leftMoves);
   previousActive = native().active;
   saveFeedback('已恢复');
 }
@@ -180,6 +184,16 @@ const wallet = window.JzcfWallet = {
   },
   openFunding() { el('coin-amount')?.focus(); },
   memberId: () => member?.id || null,
+  markGuess() { shifts.guess(native().win, native().credit); },
+  cancelGuess() { shifts.cancelGuess(); },
+  takeLeftMove() {
+    if (!canPlay()) return false;
+    const reason = shifts.take(native().win, native().collect);
+    if (reason) { saveFeedback(reason); return false; }
+    row.leftMoves = shifts.used();
+    try { save(); return true; }
+    catch (error) { row.leftMoves--; shifts.restore(native().win, row.leftMoves); saveFeedback(error.message); return false; }
+  },
   canStart() {
     if (!canPlay()) return false;
     const s = native(); if (s.active && !s.collect) return false;
@@ -196,7 +210,15 @@ const wallet = window.JzcfWallet = {
       Module.jzcfInput = 0;
       Module.jzcfWalletHold = !(sessionCanRun(s) && updatingCredit(s));
     }
-    if (s.active && !previousActive && awaitingStart) { if (!member?.id) window.UcgCoinTrial?.consume('jzcf'); awaitingStart = false; }
+    if (s.active && !previousActive && awaitingStart) {
+      shifts.start();
+      if (!member?.id) window.UcgCoinTrial?.consume('jzcf');
+      awaitingStart = false;
+    }
+    if (row && s.valid && shifts.observe(s.win, s.credit, s.collect)) {
+      row.leftMoves = 0;
+      if (['本次中奖已左移 2 次','请在中奖后左移'].includes(el('save-feedback')?.textContent)) show('save-feedback', '');
+    }
     previousActive = !!s.active;
     try { if (!busy && !closing && performance.now() - lastSnapshot >= 100 && row?.credit !== s.credit) { snapshot(); lastSnapshot = performance.now(); } }
     catch (error) { busy = true; message = error.message; freeze(); }

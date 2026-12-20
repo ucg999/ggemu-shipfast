@@ -2,6 +2,8 @@ import type { Locale } from './ggemu'
 
 // Prepend new releases; this order powers the latest-games view.
 const COIN_ENTERTAINMENT_CATALOG = [
+  { id: 'coin-qiandd', name: '钱多多', poster: 'qiandd', path: '/arcade-qiandd/index.html' },
+  { id: 'coin-meirenxj', name: '美人心计', poster: 'meirenxj', path: '/arcade-meirenxj/index.html' },
   { id: 'coin-baowang', name: '豹王', poster: 'baowang', path: '/arcade-baowang/index.html' },
   { id: 'coin-wildbountyshowdown', name: '狂野赏金对决', poster: 'wild-bounty-showdown-happy', path: '/wild-bounty-showdown/index.html' },
   { id: 'coin-mahjongways2', name: '麻将胡了2', poster: 'mahjong-ways-2-wild', path: '/mahjong-ways-2/index.html' },

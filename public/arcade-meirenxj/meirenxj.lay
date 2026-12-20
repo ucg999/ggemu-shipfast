@@ -1,0 +1,239 @@
+<?xml version="1.0"?>
+<!--
+license:CC0-1.0
+-->
+
+<mamelayout version="2">
+  <element name="background0"><image file="background0.png" /></element>
+  <element name="background1"><image file="background1.png" /></element>
+  <element name="background2"><image file="background2.png" /></element>
+  <element name="keyboard"><image file="keyboard.png"/></element>
+  <element name="coin"><image state="1" file="coin.png"/></element>
+  <element name="anjian2"><rect state="0"><color alpha="0.0" /></rect><image state="1" file="anjian2.png" blend="multiply" /></element>
+
+
+	<element name="digit" defstate="0">
+		<led7seg>
+			<color red="1.0" green="0.0" blue="0.0" />
+		</led7seg>
+	</element>
+
+	<element name="ledr" defstate="1">
+		<text string=""></text>
+		<rect state="0">
+				<color red="1" green="0" blue="0" />
+				<bounds x="0" y="0" width="1" height="1" />
+		</rect>
+	</element>
+
+	<element name="ledg" defstate="1">
+		<text string=""></text>
+		<rect state="0">
+				<color red="0" green="1" blue="0" />
+				<bounds x="0" y="0" width="1" height="1" />
+		</rect>
+	</element>
+
+	<element name="ledb" defstate="1">
+		<text string=""></text>
+		<rect state="0">
+				<color red="0.25" green="0.25" blue="1" />
+				<bounds x="0" y="0" width="1" height="1" />
+		</rect>
+	</element>
+
+
+                <view name="Default Layout">
+		<!-- 將畫布底部總高度延伸至 1732 (1232 + 500) -->
+		<bounds left="0" top="0" right="1301" bottom="1732" />
+		<element ref="background0"><bounds left="0" top="0" right="1301" bottom="1232" /></element>
+                <element ref="background1"><bounds left="0" top="0" right="1301" bottom="1232" /></element>
+                <element ref="background2"><bounds left="0" top="0" right="1301" bottom="1232" /></element>
+		<!-- keyboard放置正下方 -->
+		<element ref="keyboard"><bounds left="-80" top="1242" right="1380" bottom="1732" /></element>
+
+
+		<!-- LEDs -->
+
+		<element name="led4"  ref="ledr"><bounds x="117" y="150" width="104" height="104" /></element>
+		<element name="led5"  ref="ledg"><bounds x="224" y="150" width="104" height="104" /></element>
+		<element name="led6"  ref="ledr"><bounds x="329" y="150" width="104" height="104" /></element>
+		<element name="led7"  ref="ledg"><bounds x="435" y="150" width="104" height="104" /></element>
+		<element name="led8"  ref="ledr"><bounds x="541" y="150" width="104" height="104" /></element>
+		<element name="led9"  ref="ledg"><bounds x="647" y="150" width="104" height="104" /></element>
+		<element name="led10" ref="ledr"><bounds x="753" y="150" width="104" height="104" /></element>
+
+		<element name="led3"  ref="ledg"><bounds x="117" y="256" width="104" height="104" /></element>
+		<element name="led11" ref="ledg"><bounds x="753" y="256" width="104" height="104" /></element>
+
+		<element name="led2"  ref="ledr"><bounds x="117" y="362" width="104" height="104" /></element>
+		<element name="led12" ref="ledr"><bounds x="753" y="362" width="104" height="104" /></element>
+
+		<element name="led1"  ref="ledg"><bounds x="117" y="468" width="104" height="104" /></element>
+		<element name="led13" ref="ledg"><bounds x="753" y="468" width="104" height="104" /></element>
+
+		<element name="led0"  ref="ledr"><bounds x="117" y="574" width="104" height="104" /></element>
+		<element name="led14" ref="ledr"><bounds x="753" y="574" width="104" height="104" /></element>
+
+		<element name="led23" ref="ledg"><bounds x="117" y="680" width="104" height="104" /></element>
+		<element name="led15" ref="ledg"><bounds x="753" y="680" width="104" height="104" /></element>
+
+		<element name="led22" ref="ledr"><bounds x="117" y="786" width="104" height="104" /></element>
+		<element name="led21" ref="ledg"><bounds x="224" y="786" width="104" height="104" /></element>
+		<element name="led20" ref="ledr"><bounds x="329" y="786" width="104" height="104" /></element>
+		<element name="led19" ref="ledg"><bounds x="435" y="786" width="104" height="104" /></element>
+		<element name="led18" ref="ledr"><bounds x="541" y="786" width="104" height="104" /></element>
+		<element name="led17" ref="ledg"><bounds x="647" y="786" width="104" height="104" /></element>
+		<element name="led16" ref="ledr"><bounds x="753" y="786" width="104" height="104" /></element>
+
+		<element name="led29" ref="ledr"><bounds x="215" y="900" width="70" height="70" /></element>
+		<element name="led28" ref="ledr"><bounds x="320" y="900" width="70" height="70" /></element>
+		<element name="led27" ref="ledr"><bounds x="418" y="900" width="70" height="70" /></element>
+		<element name="led26" ref="ledr"><bounds x="510" y="900" width="70" height="70" /></element>
+		<element name="led25" ref="ledr"><bounds x="610" y="900" width="70" height="70" /></element>
+		<element name="led24" ref="ledr"><bounds x="705" y="900" width="70" height="70" /></element>
+
+		<element name="led30" ref="ledr"><bounds x="455" y="460" width="70" height="70" /></element>
+
+		<element ref="background1">
+			<bounds left="0" top="0" right="1301" bottom="1232" />
+	   </element>
+
+
+
+		<element ref="background2">
+			<bounds left="0" top="0" right="1301" bottom="1232" />
+	   </element>
+
+		<!-- Top 7seg display modules -->
+
+
+
+		<element name="digit28" ref="digit">
+			<bounds left="228" top="73" right="268" bottom="131" />
+		</element>
+		<element name="digit23" ref="digit">
+			<bounds left="279" top="73" right="319" bottom="131" />
+		</element>
+		<element name="digit22" ref="digit">
+			<bounds left="330" top="73" right="370" bottom="131" />
+		</element>
+		<element name="digit21" ref="digit">
+			<bounds left="381" top="73" right="421" bottom="131" />
+		</element>
+		<element name="digit20" ref="digit">
+			<bounds left="432" top="73" right="472" bottom="131" />
+		</element>
+
+
+
+		<element name="digit26" ref="digit">
+			<bounds left="500" top="73" right="540" bottom="131" />
+		</element>
+		<element name="digit19" ref="digit">
+			<bounds left="551" top="73" right="591" bottom="131" />
+		</element>
+		<element name="digit18" ref="digit">
+			<bounds left="602" top="73" right="642" bottom="131" />
+		</element>
+		<element name="digit17" ref="digit">
+			<bounds left="653" top="73" right="693" bottom="131" />
+		</element>
+		<element name="digit16" ref="digit">
+			<bounds left="704" top="73" right="744" bottom="131" />
+		</element>
+
+
+		<!-- Middle 7seg display module -->
+
+		<element name="digit31" ref="digit">
+			<bounds left="408" top="620" right="443" bottom="671" />
+		</element>
+		<element name="digit30" ref="digit">
+			<bounds left="453" top="620" right="488" bottom="671" />
+		</element>
+		<element name="digit25" ref="digit">
+			<bounds left="497" top="620" right="532" bottom="671" />
+		</element>
+		<element name="digit24" ref="digit">
+			<bounds left="541" top="620" right="576" bottom="671" />
+		</element>
+
+
+		<!-- Bottom 7seg display modules -->
+
+
+		<element name="digit15" ref="digit">
+			<bounds left="110" top="983" right="144" bottom="1031" />
+		</element>
+		<element name="digit14" ref="digit">
+			<bounds left="153" top="983" right="187" bottom="1031" />
+		</element>
+		<element name="digit13" ref="digit">
+			<bounds left="211" top="983" right="245" bottom="1031" />
+		</element>
+		<element name="digit12" ref="digit">
+			<bounds left="254" top="983" right="288" bottom="1031" />
+		</element>
+		<element name="digit11" ref="digit">
+			<bounds left="312" top="983" right="346" bottom="1031" />
+		</element>
+		<element name="digit10" ref="digit">
+			<bounds left="355" top="983" right="389" bottom="1031" />
+		</element>
+		<element name="digit9" ref="digit">
+			<bounds left="411" top="983" right="445" bottom="1031" />
+		</element>
+		<element name="digit8" ref="digit">
+			<bounds left="454" top="983" right="488" bottom="1031" />
+		</element>
+		<element name="digit7" ref="digit">
+			<bounds left="510" top="983" right="544" bottom="1031" />
+		</element>
+		<element name="digit6" ref="digit">
+			<bounds left="553" top="983" right="587" bottom="1031" />
+		</element>
+		<element name="digit5" ref="digit">
+			<bounds left="611" top="983" right="645" bottom="1031" />
+		</element>
+		<element name="digit4" ref="digit">
+			<bounds left="654" top="983" right="688" bottom="1031" />
+		</element>
+		<element name="digit3" ref="digit">
+			<bounds left="711" top="983" right="745" bottom="1031" />
+		</element>
+		<element name="digit2" ref="digit">
+			<bounds left="754" top="983" right="788" bottom="1031" />
+		</element>
+		<element name="digit1" ref="digit">
+			<bounds left="811" top="983" right="845" bottom="1031" />
+		</element>
+		<element name="digit0" ref="digit">
+			<bounds left="854" top="983" right="888" bottom="1031" />
+		</element>
+
+        <!-- 上排 8 個功能按鈕遮罩 (KEYS2) -->
+        <bezel element="anjian2" inputtag=":KEYS2" inputmask="0x40"><bounds x="124" y="1357" width="92" height="73" /></bezel>
+        <bezel element="anjian2" inputtag=":KEYS2" inputmask="0x08"><bounds x="279" y="1357" width="92" height="73" /></bezel>
+        <bezel element="anjian2" inputtag=":KEYS2" inputmask="0x80"><bounds x="421" y="1357" width="92" height="73" /></bezel>
+        <bezel element="anjian2" inputtag=":KEYS2" inputmask="0x02"><bounds x="568" y="1357" width="92" height="73" /></bezel>
+        <bezel element="anjian2" inputtag=":KEYS2" inputmask="0x04"><bounds x="705" y="1357" width="92" height="73" /></bezel>
+        <bezel element="anjian2" inputtag=":KEYS2" inputmask="0x20"><bounds x="842" y="1357" width="92" height="73" /></bezel>
+        <bezel element="anjian2" inputtag=":KEYS2" inputmask="0x10"><bounds x="976" y="1357" width="92" height="73" /></bezel>
+        <bezel element="anjian2" inputtag=":KEYS2" inputmask="0x01"><bounds x="1114" y="1357" width="90" height="73" /></bezel>
+
+        <!-- 下排 8 個押分按鈕遮罩 (KEYS1) -->
+        <bezel element="anjian2" inputtag=":KEYS1" inputmask="0x80"><bounds x="108" y="1517" width="90" height="73" /></bezel>
+        <bezel element="anjian2" inputtag=":KEYS1" inputmask="0x40"><bounds x="261" y="1517" width="90" height="73" /></bezel>
+        <bezel element="anjian2" inputtag=":KEYS1" inputmask="0x20"><bounds x="413" y="1517" width="91" height="73" /></bezel>
+        <bezel element="anjian2" inputtag=":KEYS1" inputmask="0x10"><bounds x="565" y="1517" width="90" height="73" /></bezel>
+        <bezel element="anjian2" inputtag=":KEYS1" inputmask="0x08"><bounds x="707" y="1517" width="94" height="73" /></bezel>
+        <bezel element="anjian2" inputtag=":KEYS1" inputmask="0x04"><bounds x="845" y="1517" width="90" height="73" /></bezel>
+        <bezel element="anjian2" inputtag=":KEYS1" inputmask="0x02"><bounds x="986" y="1517" width="90" height="73" /></bezel>
+        <bezel element="anjian2" inputtag=":KEYS1" inputmask="0x01"><bounds x="1127" y="1517" width="90" height="73" /></bezel>
+
+        <!-- 投幣 -->
+        <bezel element="coin" inputtag=":P3" inputmask="0x01"><bounds x="1029" y="140" width="180" height="140" /></bezel>
+
+  </view>
+</mamelayout>

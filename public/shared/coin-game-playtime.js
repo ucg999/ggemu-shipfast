@@ -13,6 +13,8 @@ const PATHS = {
   '/arcade-mjelctrb/': 'coin-mjelctrb',
   '/arcade-mjelct3b/': 'coin-mjelct3b',
   '/arcade-cjddzsp/': 'coin-cjddzsp',
+  '/arcade-qiandd/': 'coin-qiandd',
+  '/arcade-meirenxj/': 'coin-meirenxj',
   '/arcade-baowang/': 'coin-baowang',
   '/arcade-jzcf/': 'coin-jzcf',
   '/kof97-boss/': 'coin-kof97boss', '/supermarket-spree/': 'coin-supermarketspree',
