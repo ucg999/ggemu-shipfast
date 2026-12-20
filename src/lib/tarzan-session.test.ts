@@ -14,13 +14,15 @@ test('exit waits for current bet, refunds once, and leaves only on success',asyn
  const t=setup('member');t.game.bet=5;t.button.onclick();await t.tick();assert.equal(t.refunds(),0);
  t.game.bet=0;await t.tick();await t.tick();assert.equal(t.refunds(),1);assert.deepEqual(t.exits,['/zh-CN/mahjong']);
 });
-test('guest completes round, gets refund and exit prompt without another wager',async()=>{
- const t=setup();t.game.bet=5;await t.tick();t.game.bet=0;await t.tick();await t.tick();
- assert.equal(t.refunds(),1);assert.equal(t.window.tarzanSessionClosing,true);assert.match(t.status.textContent,/你还没有账号/);assert.deepEqual(t.exits,[]);
+test('guest only settles at five rounds',async()=>{
+ const t=setup();let left=4;t.window.UcgCoinTrial={remaining:()=>left};
+ t.game.bet=5;await t.tick();t.game.bet=0;await t.tick();await t.tick();assert.equal(t.refunds(),0);
+ left=0;t.game.bet=5;await t.tick();t.game.bet=0;await t.tick();await t.tick();
+ assert.equal(t.refunds(),1);assert.equal(t.window.tarzanSessionClosing,false);assert.match(t.status.textContent,/5局游客/);assert.deepEqual(t.exits,[]);
 });
-test('account discovered mid-round switches only after browser round is settled',async()=>{
+test('login during a round keeps browser funds across rounds',async()=>{
  const t=setup();t.game.bet=5;await t.tick();t.state.memberId='member';t.state.guest=false;await t.tick();assert.equal(t.refunds(),0);
- t.game.bet=0;await t.tick();await t.tick();assert.equal(t.refunds(),1);assert.equal(t.window.tarzanSessionClosing,false);
+ t.game.bet=0;await t.tick();await t.tick();assert.equal(t.refunds(),0);assert.equal(t.state.browserRound,true);
 });
 test('failed refund keeps game and does not navigate',async()=>{
  const t=setup('member');t.fail(true);t.button.onclick();await t.tick();await t.tick();assert.deepEqual(t.exits,[]);assert.match(t.status.textContent,/offline/);

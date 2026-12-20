@@ -1,7 +1,7 @@
 'use strict';
 const canvas=document.querySelector('#canvas'),status=document.querySelector('#status'),retry=document.querySelector('#retry');
 let ready=false;const keys=new Map();
-const cumulativeWins=window.createArcadeWins('tarzanc',1);
+const cumulativeWins=window.createArcadeWins('tarzanc',50);
 window.tarzanWins=cumulativeWins;
 window.tarzanGame={loaded:false,credit:0,win:0,best:0,played:false,lastInput:0};
 function resumeAudio(){if(!tarzanGame.paused&&!document.hidden&&window.jsmame_web_audio)jsmame_web_audio.get_context()?.resume().catch(()=>{});}

@@ -19,8 +19,8 @@
     if(game.bet>0){sawBet=true;stableSince=0;return;}
     if(sawBet){finished=true;sawBet=false;}
     const state=wallet.state();
-    const switching=state.browserRound&&!!state.memberId;
-    if(!leaving&&!(switching&&(finished||!state.invested))&&!(finished&&state.guest&&!window.UcgMemberAccess?.member&&window.UcgCoinTrial?.remaining('tarzanc')===0))return;
+    // Login changes ranking identity only. Browser credits stay in the machine.
+    if(!leaving&&!(finished&&state.guest&&!window.UcgMemberAccess?.member&&window.UcgCoinTrial?.remaining('tarzanc')===0))return;
     if(!stableSince){stableSince=Date.now();return;}
     if(Date.now()-stableSince<1000||game.paused||document.hidden||state.busy)return;
     window.tarzanSessionClosing=true;settling=true;
@@ -29,8 +29,7 @@
       await wallet.settle();
       finished=false;stableSince=0;
       if(leaving){done=true;location.replace('/zh-CN/mahjong');return;}
-      if(switching){window.tarzanSessionClosing=false;status.textContent='浏览器游戏币已退回，下一局使用账号游戏币';}
-      else{status.textContent='5局游客试玩已结束，余币已退回，登录账号后可继续玩';exit.textContent='退出游戏';}
+      window.tarzanSessionClosing=false; status.textContent='5局游客试玩已结束，余币已退回，登录账号后可继续玩';
     }catch(error){status.textContent=error.message+'；点击退币退出重试';stableSince=Date.now();}
     finally{settling=false;}
   }

@@ -1,6 +1,12 @@
 (()=>{
  'use strict';
- const POINTS_PER_COIN=1;
+ const POINTS_PER_COIN=50;
+ const remainderKey='tarzanc-browser-point-remainder';
+ function savedPoints(){
+  const points=Number(localStorage.getItem(remainderKey)||0);
+  if(!Number.isInteger(points)||points<0||points>=POINTS_PER_COIN)throw Error('余分记录需核对');
+  return points;
+ }
  function startWallet(){
  const endpoint='/api/raiden?game=tarzanc',coin=document.querySelector('#paid-coin'),out=document.querySelector('#cashout'),notice=document.querySelector('#account-status'),runtime=crypto.randomUUID();
  let busy=false,owner=null,member=null,accountPromise=null,preparing=null,syncing=null,stockLoaded=false,autoPrepare=false,fundsEmpty=false,nextRetry=0;
@@ -25,10 +31,11 @@
   if(tarzanGame.win>0){pulse('Digit1','1');const until=performance.now()+5000;while(tarzanGame.win>0&&performance.now()<until)await sleep(100);}
   if(!read(browserReturn,null)&&!tarzanGame.credit&&!tarzanGame.bet&&!tarzanGame.win){browserRound=false;localStorage.removeItem('tarzanc-round-source');invested=0;showBalances();notice.textContent='本局已结清';return;}
   let row=read(browserReturn,null);
-  if(!row){if(tarzanGame.bet>0||tarzanGame.win>0)throw Error('请先收分、完成本局再退币');const amount=Math.floor(tarzanGame.credit/POINTS_PER_COIN);if(browserCoins()+amount>999999)throw Error('浏览器游戏币空间不足，请先使用游戏币');row={amount,before:browserCoins(),phase:'prepared',rankMember:localStorage.getItem('tarzanc-net-owner'),rankId:crypto.randomUUID(),rankPrincipal:invested};save(browserReturn,row);}
+  if(!row){if(tarzanGame.bet>0||tarzanGame.win>0)throw Error('请先收分、完成本局再退币');const amount=Math.floor(tarzanGame.credit/POINTS_PER_COIN);if(browserCoins()+amount>999999)throw Error('浏览器游戏币空间不足，请先使用游戏币');row={amount,remainder:tarzanGame.credit%POINTS_PER_COIN,before:browserCoins(),phase:'prepared',rankMember:localStorage.getItem('tarzanc-net-owner'),rankId:crypto.randomUUID(),rankPrincipal:invested};save(browserReturn,row);}
   if(row.phase==='prepared'){if(browserCoins()!==row.before&&browserCoins()!==row.before+row.amount)throw Error('浏览器余额已变化，请保留页面核对');if(browserCoins()===row.before)writeBrowser(row.before+row.amount);row.phase='clearing';save(browserReturn,row);}
+  if(row.remainder!==undefined)localStorage.setItem(remainderKey,String(row.remainder));
   window.CoinNetRank?.record(row.rankMember,row.rankId,row.rankPrincipal??0,row.amount,row.rankPrincipal!==undefined);
-  notice.textContent='已退回 '+row.amount+' 个浏览器游戏币';showBalances();await clearReturned(row,browserReturn);browserRound=false;localStorage.removeItem('tarzanc-round-source');invested=0;showBalances();
+  notice.textContent='已退回 '+row.amount+' 浏览币'+(row.remainder?'，剩余 '+row.remainder+' 分下次投币自动带入':'');showBalances();await clearReturned(row,browserReturn);browserRound=false;localStorage.removeItem('tarzanc-round-source');invested=0;showBalances();
  }
 
  function showBalances(){
@@ -106,7 +113,9 @@
   if(browserRound||(!invested&&!tarzanGame.credit&&!tarzanGame.win)){
    if(member&&read(key('pending-return'),null))throw Error('请先点退币完成上次会员返还');
    if(browserCoins()<1&&!read('tarzanc-browser-deposit',null))throw Error('浏览币不足，请到账号中转出会员币');
-   await browserLock(()=>lock(async()=>{let pending=read('tarzanc-browser-deposit',null);if(pending&&pending.runtime===runtime)throw Error('入分待核对，请勿重复投币');const amount=pending?.amount||Math.min(selectedCount(),browserCoins()),before=browserCoins();if(tarzanGame.credit+amount*POINTS_PER_COIN>999999)throw Error('游戏余分已达上限，请先退币');if(!pending){pending={before,amount,runtime,rankId:crypto.randomUUID(),rankMember:member?.id||null};save('tarzanc-browser-deposit',pending);writeBrowser(before-amount);}else{if(before===pending.before)writeBrowser(before-amount);else if(before!==pending.before-amount)throw Error('上次投币余额已变化，请保留页面核对');}if(!tarzanGame.credit&&!tarzanGame.bet&&!tarzanGame.win)invested=0;if(pending.rankMember)localStorage.setItem('tarzanc-net-owner',pending.rankMember);else localStorage.removeItem('tarzanc-net-owner');browserRound=true;localStorage.setItem('tarzanc-round-source','browser');await window.tarzanDeliverCoins(amount*POINTS_PER_COIN);invested+=amount;localStorage.removeItem('tarzanc-browser-deposit');showBalances();notice.textContent='已投入 '+amount+' 个浏览器游戏币';}));return;
+   await browserLock(()=>lock(async()=>{let pending=read('tarzanc-browser-deposit',null);if(pending&&pending.runtime===runtime)throw Error('入分待核对，请勿重复投币');const amount=pending?.amount||Math.min(selectedCount(),browserCoins()),before=browserCoins();const carry=pending?.carry??savedPoints();
+   const points=pending?.points??amount*POINTS_PER_COIN+carry;
+   if(tarzanGame.credit+points>999999)throw Error('游戏余分已达上限，请先退币');if(!pending){pending={before,amount,points,carry,runtime,rankId:crypto.randomUUID(),rankMember:member?.id||null};save('tarzanc-browser-deposit',pending);writeBrowser(before-amount);}else{if(before===pending.before)writeBrowser(before-amount);else if(before!==pending.before-amount)throw Error('上次投币余额已变化，请保留页面核对');}if(!tarzanGame.credit&&!tarzanGame.bet&&!tarzanGame.win)invested=0;if(pending.rankMember)localStorage.setItem('tarzanc-net-owner',pending.rankMember);else localStorage.removeItem('tarzanc-net-owner');browserRound=true;localStorage.setItem('tarzanc-round-source','browser');await window.tarzanDeliverCoins(points);if(carry)localStorage.removeItem(remainderKey);invested+=amount;localStorage.removeItem('tarzanc-browser-deposit');showBalances();notice.textContent='已投入 '+amount+' 浏览币，入分 '+points+(carry?'（含上次余分 '+carry+'）':'');}));return;
   }
   throw Error('浏览币不足或旧会员币牌局未结清，请先退币');
  });}
