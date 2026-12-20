@@ -12,7 +12,8 @@ export const miniLibraryGames = [
 const mahjongIds = new Set(['coin-tenkaibb','coin-mjelctrb','coin-lthyp','coin-mgdh','coin-mahjongways','coin-sdmg2p','coin-wlcc','coin-ougonhai'])
 function coinKeywords(id: string) {
   if (mahjongIds.has(id)) return '麻将 麻將 麻雀 mahjong'
-  if (id === 'coin-jzcf' || id === 'coin-fruit') return '水果机 水果機'
+  if (id === 'coin-baowang' || id === 'coin-fruit') return '水果机 水果機 娱乐电玩城 娛樂電玩城'
+  if (id === 'coin-jzcf') return '水果机 水果機'
   return ''
 }
 const sections = {

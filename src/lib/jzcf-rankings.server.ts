@@ -14,6 +14,17 @@ export async function recordJzcfResult(db: DatabaseLike, member: { id: string; d
   ])
 }
 
+// Match the individual boards: only positive settlement gains count.
+export async function arcadeGainLeaders(db: DatabaseLike, ids: readonly string[]) {
+  const { results } = await db.prepare(`
+    SELECT s.player_id, p.nickname, SUM(s.score) AS net
+    FROM leaderboard_submissions s JOIN leaderboard_players p ON p.player_id=s.player_id
+    WHERE s.game_id IN (${ids.map(() => '?').join(',')}) AND s.score > 0
+    GROUP BY s.player_id,p.nickname ORDER BY net DESC,s.player_id LIMIT 3
+  `).bind(...ids.map(id => id + '-net-v1')).all<{player_id:string;nickname:string;net:number}>()
+  return results.map(r => ({memberId:r.player_id, name:r.nickname, value:Number(r.net)}))
+}
+
 export async function jzcfTopTen(db: DatabaseLike, game = jzcfSeason) {
   // Older split receipts lack round IDs. Preserve their net total as the starting score.
   if (game === 'coin-wlcc-net-v1' || game === 'coin-tarzanc-net-v1') {

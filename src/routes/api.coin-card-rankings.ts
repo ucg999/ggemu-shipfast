@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { cardBoards, isNetBoard, type CardBoardId } from '#/lib/coin-card-rankings'
+import { fruitArcadeIds, cardBoards, isNetBoard, type CardBoardId } from '#/lib/coin-card-rankings'
 import { readCommunityLeaders } from '#/lib/community-rankings.server'
 import { extraCashoutGame, tenkaibbLeaders } from '#/lib/tenkaibb-rankings.server'
-import { jzcfSeason, jzcfTopTen } from '#/lib/jzcf-rankings.server'
+import { arcadeGainLeaders, jzcfSeason, jzcfTopTen } from '#/lib/jzcf-rankings.server'
 import { originalGameDb } from '#/lib/member-auth.server'
 import { pokeStores } from '#/lib/poke-arena.server'
 import { readPokeMetricLeaders } from '#/lib/poke-arena-store'
@@ -12,6 +12,7 @@ import { cachedPublicRanking } from '#/lib/edge-ranking-cache.server'
 import { rankingPlayerNumbers } from '#/lib/ranking-player-numbers.server'
 
 async function leaders(id: CardBoardId): Promise<{ memberId: string; name: string; value: number }[]> {
+  if (id === 'fruit-arcade') return arcadeGainLeaders(originalGameDb(), fruitArcadeIds)
   if (id === 'coin-poke-arena') {
     const rows = await readPokeMetricLeaders((await pokeStores()).game, 'pokemon_count', 3)
     return rows.map(row => ({memberId:row.member_id, name:row.nickname, value:Number(row.value)}))

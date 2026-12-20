@@ -1,0 +1,153 @@
+import {browserLock,readBrowser,writeBrowser,BALANCE_EVENT} from '/shared/jzcf-wallet-journal.js'
+const $=id=>document.getElementById(id)
+const storage='baowang-wasm-wallet-v1'
+const dlg=$('settle'),ok=$('confirmPay'),info=$('info')
+const sleep=n=>new Promise(r=>setTimeout(r,n))
+let row=null,busy=false,timeout,quote,owned=false,sequence=0,blocked=false
+function save(){
+ if(row)localStorage.setItem(storage,JSON.stringify(row))
+ else localStorage.removeItem(storage)
+}
+function message(text){
+ $('notice').textContent=text;$('notice').hidden=false
+ clearTimeout(timeout);timeout=setTimeout(()=>$('notice').hidden=true,3000)
+}
+function balance(){$('coin').title='浏览币 '+readBrowser()+' · 单击投 1，双击投 1000'}
+window.addEventListener(BALANCE_EVENT,balance)
+window.addEventListener('storage',balance)
+function idle(){
+ return !Module.msaicheBooting&&Module.msaicheCredit>=0&&!Module.msaicheActive&&!Module.msaicheCollect&&!Module.msaicheWin&&!Module.msaichePaying&&!Module.msaicheBetTotal
+}
+window.baowangPlaying=()=>owned&&!blocked&&!!row&&!!Module.msaicheActive&&!document.hidden
+window.bwCheckpoint=()=>{
+ if(!owned||!row||row.pending||blocked||Module.msaicheCredit<0)return
+ const cash=Module.msaicheCredit
+ if(row.cash!==cash){
+  row.cash=cash
+  try{save()}catch{blocked=true;message('保存失败，请保留页面并检查浏览器存储')}
+ }
+}
+async function change(before,delta){
+ const seq=++sequence
+ Module.msaicheWalletHold=false
+ Module.msaicheWalletCommand={id:row.id,seq,before,delta}
+ const until=performance.now()+10000
+ while(Module.msaicheWalletAck?.seq!==seq){
+  if(performance.now()>until)throw Error('机台未响应，请刷新恢复')
+  await sleep(15)
+ }
+ return Module.msaicheWalletAck.ok
+}
+function refund(){
+ const p=row.pending
+ if(p.before===undefined){p.before=readBrowser();save()}
+ if(readBrowser()===p.before)writeBrowser(p.before+p.amount)
+ else if(readBrowser()!==p.before+p.amount)throw Error('浏览币有变化，请保留记录核对')
+ if(row.member)window.CoinNetRank.record(row.member,row.id,row.invested,p.amount)
+ localStorage.removeItem(storage);row=null
+ return p.amount
+}
+async function recover(){
+ if(!row)return
+ await browserLock(()=>{
+  if(row.pending?.kind==='deposit'){
+   const p=row.pending
+   if(readBrowser()===p.before-p.amount)writeBrowser(p.before)
+   else if(readBrowser()!==p.before)throw Error('上次投币需核对')
+   row.pending=null;save()
+  }
+  if(!row.pending){row.pending={kind:'refund',amount:row.cash};save()}
+  const amount=refund()
+  message('上次机台余额已退回 '+amount+' 浏览币')
+ })
+}
+async function deposit(amount){
+ if(!idle())throw Error('请先完成本局并收分')
+ await browserLock(async()=>{
+  const cash=Module.msaicheCredit,before=readBrowser()
+  if(before<amount)throw Error('浏览币不足 · 当前 '+before)
+  if(cash+amount>9999)throw Error('机台余额上限 9999')
+  if(cash!==(row?.cash??0))throw Error('机台余额有变化，请刷新核对')
+  row??={id:crypto.randomUUID(),cash:0,invested:0,member:window.UcgMemberAccess.member?.id||null}
+  row.pending={kind:'deposit',amount,before};save()
+  writeBrowser(before-amount)
+  if(!await change(cash,amount)){
+   writeBrowser(before);row.pending=null;save();throw Error('投币未入机，余额已退回')
+  }
+  row.cash=cash+amount;row.invested+=amount;row.pending=null;save()
+  message('已投 '+amount+' · 剩余 '+readBrowser()+' 浏览币')
+ })
+}
+function openPay(){
+ stop();ok.disabled=true;quote=null
+ if(!dlg.open)dlg.showModal()
+ const cash=Module.msaicheCredit,invested=row?.invested||0
+ $('summary').textContent='浏览币 '+readBrowser()+' · 已投 '+invested+' · 可退 '+Math.max(cash,0)+' · 净赢 '+(cash-invested)
+ if(!invested){info.textContent='请先投币';return}
+ if(!idle()){info.textContent='请完成本局并收分后再退币';return}
+ if(readBrowser()+cash>999999){info.textContent='浏览币将超过上限，请先腾出余额';return}
+ info.textContent=row.member?'退回浏览币，按本局账号得币记榜。':'游客退回浏览币，不计入会员榜。'
+ quote=cash;ok.disabled=false
+}
+async function run(fn){
+ if(!owned||blocked){message('请确认没有其他豹王标签页，刷新后重试');return}
+ if(busy)return
+ busy=true
+ try{await fn()}catch(e){
+  if(row?.pending)blocked=true
+  message(e.message);if(dlg.open)info.textContent=e.message
+ }finally{busy=false}
+}
+$('rankBtn').onclick=()=>$('coin-net-open').click()
+$('cancel').onclick=()=>dlg.close()
+$('refund').onclick=()=>window.hit('Payout')
+ok.onclick=()=>run(async()=>{
+ if(quote===null||ok.disabled)return
+ ok.disabled=true
+ if(!idle()||Module.msaicheCredit!==quote)return openPay()
+ await browserLock(async()=>{
+  if(readBrowser()+quote>999999)throw Error('浏览币将超过上限')
+  row.pending={kind:'refund',amount:quote};save()
+  if(!await change(quote,-quote)){
+   row.pending=null;save();throw Error('请先完成本局并收分')
+  }
+  const amount=refund()
+  Module.msaicheWalletHold=false
+  dlg.close();message('已退 '+amount+' 浏览币 · 余额 '+readBrowser())
+ })
+})
+const bits={Start:8,High:9,Low:10,Right:12,Left:13}
+window.machineKey=k=>run(async()=>{
+ if(k==='Payout')return openPay()
+ if(k==='Coin'||k==='Bulk'){
+  if(window.UcgCoinTrial.check('baowang'))await deposit(k==='Bulk'?1000:1)
+  return
+ }
+
+ const bet=k.startsWith('Bet')
+ const start=k==='Start'&&!Module.msaicheCollect&&!Module.msaicheWin
+ if((bet||start)&&!window.UcgCoinTrial.check('baowang'))return
+ if(!row?.invested)throw Error('请先投币 · 浏览币 '+readBrowser())
+ const previous=Module.bwMeters[2]
+ const bit=bet?Number(k.slice(3))-1:bits[k]
+ if(bit===undefined)return
+ Module.msaicheInput=1<<bit
+ await sleep(105)
+ Module.msaicheInput=0
+ await sleep(75)
+ if(start&&Module.bwMeters[2]>previous)window.UcgCoinTrial.consume('baowang')
+})
+navigator.locks.request('baowang-session',{ifAvailable:true},async lock=>{
+ if(!lock){message('豹王已在其他标签页打开');return}
+ try{
+  row=JSON.parse(localStorage.getItem(storage)||'null')
+  balance()
+  await window.UcgMemberAccess.check(false).catch(()=>null)
+  if(row)await recover()
+  else message('可用浏览币 '+readBrowser())
+  owned=true
+ }catch(e){message(e.message);return}
+ await new Promise(resolve=>window.addEventListener('pagehide',resolve,{once:true}))
+ owned=false
+})
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})

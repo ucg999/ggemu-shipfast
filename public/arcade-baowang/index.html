@@ -1,0 +1,101 @@
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/shared/arcade-interface-lock.css?v=settings3">
+<script defer src="/shared/arcade-interface-lock.js?v=settings3"></script>
+<script type="module" src="/shared/wanted-static-game.js?v=presence-1"></script>
+<title>豹王 · 网站币版</title>
+<style>
+*{box-sizing:border-box;touch-action:manipulation;user-select:none}
+body{margin:0;height:100dvh;display:grid;place-items:center;background:radial-gradient(#43382d,#0c0b0a);overflow:hidden}
+main{width:min(100vw,63.04dvh)}
+section{position:relative;background-size:100% 100%;overflow:hidden}
+#face{aspect-ratio:1080/1229;background-image:url(background.png);container-type:inline-size}
+#pad{aspect-ratio:1080/484;background:url(mianban.png) 50% top/120.55% 103.31% no-repeat}
+canvas{width:100%;height:100%;position:absolute}
+button{position:absolute;cursor:pointer;padding:0;border:0;background:transparent}
+#pad button:active,#pad .press{background:#ffd26855;box-shadow:inset 0 0 12px gold}
+:is(#coin,#rankBtn,#refund){
+ right:1%;top:.6%;width:17%;height:7%;isolation:isolate;
+ border:1px solid #423e39;border-radius:1.2cqw;
+ background:linear-gradient(140deg,#716e68,#f1ede6 28%,#908981 47%,#554f4c 75%,#c8c4bc);
+ box-shadow:0 .35cqw .6cqw #130f0ce0,inset 0 1px #ffffff99;
+ color:#242121;font:800 3.95cqw/1 "Microsoft YaHei",sans-serif;
+ letter-spacing:.35cqw;text-indent:.35cqw;text-shadow:0 1px #ffffff99;
+}
+:is(#coin,#rankBtn,#refund)::before{
+ content:"";position:absolute;inset:.55cqw;z-index:-1;border-radius:.72cqw;
+ background:repeating-linear-gradient(0deg,#fff1 0 1px,#211b1408 1px 2px),
+ linear-gradient(108deg,#aaa59e,#d0ccc5 32%,#b4afa9 68%,#968f87);
+ box-shadow:inset 0 0 0 1px #534f4a,inset 0 .55cqw .4cqw #fff9,inset 0 -.65cqw .5cqw #51494288;
+}
+:is(#coin,#rankBtn,#refund):active::before{filter:brightness(.86);box-shadow:inset 0 .5cqw .9cqw #211d19cc}
+:is(#coin,#rankBtn,#refund):active{padding-top:.5cqw}
+#statusText{position:absolute;top:45%;left:50%;transform:translateX(-50%);background:#16120bef;color:wheat;padding:10px;border-radius:8px;pointer-events:none}
+@media(min-aspect-ratio: 5/4){main{width:100vw;display:grid;grid-template-columns:min(52vw,87.87dvh) 1fr;align-items:center}#pad{width:min(100%,223dvh);justify-self:center}}
+
+#face #rankBtn{left:1%;right:auto;width:19%;font-size:3.45cqw}
+#face #refund{left:39%;width:22%;font-size:3.25cqw}
+dialog{background:#242220;color:#eee5d7;border:1px solid #ab9882;border-radius:15px;padding:20px;width:min(90vw,380px);font:15px/1.6 system-ui}
+dialog::backdrop{background:#000a}
+dialog button{position:static;color:#272119;background:linear-gradient(#f9f4ed,#b6a99b);padding:9px 14px;border-radius:7px;font:bold 15px system-ui}
+dialog button:disabled{opacity:.5}
+dialog h2{margin:0;font-size:20px}
+dialog footer{display:flex;justify-content:space-between}
+#notice{position:fixed;top:12%;left:50%;transform:translateX(-50%);background:#181614ee;color:#fff1cd;padding:10px;border-radius:8px;pointer-events:none;text-align:center}
+</style>
+<main><section id=face><canvas id=screen1 width=1080 height=1229></canvas><button id=rankBtn>排行榜</button><button id=coin title="单击投 1，双击投 1000" data-k=Coin>投币</button><button id=refund>退币占榜</button><span id=statusText>正在启动豹王</span></section><section id=pad></section></main>
+<script>
+const ctx=screen1.getContext('2d'),keys=['Payout','Left','Right','Low','High','Start',...Array.from({length:8},(_,i)=>'Bet'+(8-i))],names=['退币','左移','右移','小','大','开始','BAR','七','双星','鼓','铃铛','西瓜','橙子','苹果']
+let online=false,muted=false
+function hit(k){if(!online||!window.machineKey)return;if(k==="Payout"&&tap){clearTimeout(tap);tap=null}window.machineKey(k);let el=pad.querySelector('[data-k="'+k+'"]');if(el){el.classList.add('press');setTimeout(()=>el.classList.remove('press'),140)}}
+let tap,hold,active
+coin.onclick=()=>{
+ if(tap){clearTimeout(tap);tap=null;hit('Bulk')}
+ else tap=setTimeout(()=>{tap=null;hit('Coin')},320)
+}
+function stop(){clearTimeout(hold);active=null}
+function press(e){
+ let b=e.target,k=b.dataset.k
+ if(!k?.startsWith('Bet')||e.button!==0||active)return
+ active=e.pointerId;b.setPointerCapture(active);hit(k)
+ function again(){if(active===e.pointerId){hit(k);hold=setTimeout(again,230)}}
+ hold=setTimeout(again,370)
+}
+pad.onpointerdown=press
+pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(active===e.pointerId)stop()}
+pad.oncontextmenu=e=>e.preventDefault()
+window.addEventListener('blur',stop)
+document.addEventListener('visibilitychange',stop)
+pad.onclick=e=>{let k=e.target.dataset.k;if(k&&(!k.startsWith('Bet')||!e.detail))hit(k)}
+onkeydown=e=>{if(document.querySelector('dialog[open]')||e.repeat)return;let k=({Space:'Start',KeyC:'Coin',ArrowLeft:'Left',ArrowRight:'Right'})[e.code]||(/^[1-8]$/.test(e.key)&&keys[5+Number(e.key)]);if(k){e.preventDefault();hit(k)}}
+async function boot(){
+const xml=new DOMParser().parseFromString(await(await fetch('baowang.lay')).text(),'application/xml')
+function bounds(el){return ['x','y','width','height'].map(a=>+el.querySelector('bounds').getAttribute(a))}
+xml.querySelectorAll('bezel[inputtag]').forEach((el,i)=>{
+ let [x,y,w,h]=bounds(el),b=document.createElement('button');b.dataset.k=keys[i];b.setAttribute('aria-label',names[i]);b.style.cssText='left:'+(x-9)/10.8+'%;top:'+((i<6?y-1285:180)/4.84)+'%;width:'+(w+18)/10.8+'%;height:'+(i<6?32:54)+'%';pad.append(b)})
+const items=[...xml.querySelectorAll('view element[name]')].map(el=>[el.getAttribute('ref')==='led',parseInt(el.getAttribute('name').match(/\d+/)[0]),...bounds(el)])
+let lastLight='',changed=-Infinity
+window.baowangLightsActive=()=>online && performance.now()-changed<550
+window.drawBoard=v=>{
+online=true;statusText.hidden=true
+const lights=v.slice(26,50).join('')
+if(lights!==lastLight){lastLight=lights;changed=performance.now()}
+ctx.clearRect(0,0,1080,1229)
+for(let [led,i,x,y,w,h] of items){
+ctx.save();ctx.translate(x,y)
+if(led){
+if(v[i+26]===0){ctx.shadowColor='#ffac00';ctx.shadowBlur=28;ctx.fillStyle='#ffff61';ctx.beginPath();ctx.arc(w/2,h/2,16,0,Math.PI*2);ctx.fill();ctx.fillStyle='white';ctx.beginPath();ctx.arc(w/2,h/2,8,0,Math.PI*2);ctx.fill()}
+}else{
+ctx.lineWidth=6;ctx.lineCap='round'
+;[[6,2,34,2],[38,6,38,26],[38,34,38,54],[6,58,34,58],[2,34,2,54],[2,6,2,26],[6,30,34,30]].forEach(([a,b,c,d],j)=>{if(v[i]&(1<<j)){ctx.strokeStyle='#ff4934';ctx.shadowBlur=10;ctx.shadowColor='red';ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke()}})
+}ctx.restore()
+}
+}
+}
+boot()
+</script>
+<dialog id="settle"><h2>退币占榜</h2><p id="summary"></p><p id="info"></p><footer><button id="cancel">返回</button><button id="confirmPay" disabled>确认退币</button></footer></dialog>
+<div hidden id="notice" role="status"></div>
+<button hidden id="coin-net-open"></button>
+<script src="/shared/member-access.js"></script>
+<script src="/shared/coin-guest-trial.js"></script>
+<script src="/shared/coin-net-rank.js" data-game="coin-baowang"></script>
+<canvas id="canvas" width="64" height="64" hidden></canvas><script src="/arcade-msaiche/audio-buffer.js"></script><script src="/arcade-msaiche/audio.js"></script><script src="machine.js"></script><script type="module" src="./wallet.js?v=1389"></script>
