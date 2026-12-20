@@ -10,9 +10,9 @@ function save(){
 }
 function message(text){
  $('notice').textContent=text;$('notice').hidden=false
- clearTimeout(timeout);timeout=setTimeout(()=>$('notice').hidden=true,3000)
+ clearTimeout(timeout);timeout=setTimeout(()=>{timeout=null;balance()},3000)
 }
-function balance(){$('coin').title='浏览币 '+readBrowser()+' · 单击投 1，双击投 1000'}
+function balance(){if(!timeout)$('notice').textContent='浏览币 '+readBrowser()+' · 单击投 1，双击投 1000';$('coin').title='浏览币 '+readBrowser()+' · 单击投 1，双击投 1000'}
 window.addEventListener(BALANCE_EVENT,balance)
 window.addEventListener('storage',balance)
 function idle(){
