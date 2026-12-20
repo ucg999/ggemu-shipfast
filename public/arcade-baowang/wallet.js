@@ -132,9 +132,9 @@ window.machineKey=k=>run(async()=>{
  const bit=bet?Number(k.slice(3))-1:bits[k]
  if(bit===undefined)return
  Module.msaicheInput=1<<bit
- await sleep(105)
+ await sleep(bet?50:105)
  Module.msaicheInput=0
- await sleep(75)
+ await sleep(bet?34:75)
  if(start&&Module.bwMeters[2]>previous)window.UcgCoinTrial.consume('baowang')
 })
 navigator.locks.request('baowang-session',{ifAvailable:true},async lock=>{

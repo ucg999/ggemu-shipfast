@@ -16,7 +16,7 @@ section{position:relative;background-size:100% 100%;overflow:hidden}
 #pad{aspect-ratio:1080/484;background:url(mianban.webp) 50% top/120.55% 103.31% no-repeat}
 canvas{width:100%;height:100%;position:absolute}
 button{position:absolute;cursor:pointer;padding:0;border:0;background:transparent}
-#pad button:active,#pad .press{background:#ffd26855;box-shadow:inset 0 0 12px gold}
+#pad button:active,#pad .press{background:#ffffff80;box-shadow:inset 0 0 12px white}
 :is(#coin,#rankBtn,#refund){
  position:relative;isolation:isolate;
  border:1px solid #423e39;border-radius:1.2cqw;
@@ -57,10 +57,14 @@ function press(e){
  let b=e.target,k=b.dataset.k
  if(!k?.startsWith('Bet')||e.button!==0||active)return
  active=e.pointerId;b.setPointerCapture(active);hit(k)
- function again(){if(active===e.pointerId){hit(k);hold=setTimeout(again,230)}}
- hold=setTimeout(again,370)
+ let delay=200
+ function again(){if(active===e.pointerId){hit(k);delay=Math.max(100,delay-20);hold=setTimeout(again,delay)}}
+ hold=setTimeout(again,260)
 }
 pad.onpointerdown=press
+pad.onpointermove=e=>{
+ if(active===e.pointerId && document.elementFromPoint(e.clientX,e.clientY)!==e.target)stop()
+}
 pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(active===e.pointerId)stop()}
 pad.oncontextmenu=e=>e.preventDefault()
 window.addEventListener('blur',stop)
@@ -71,7 +75,18 @@ async function boot(){
 const xml=new DOMParser().parseFromString(await(await fetch('baowang.lay')).text(),'application/xml')
 function bounds(el){return ['x','y','width','height'].map(a=>+el.querySelector('bounds').getAttribute(a))}
 xml.querySelectorAll('bezel[inputtag]').forEach((el,i)=>{
- let [x,y,w,h]=bounds(el),b=document.createElement('button');b.dataset.k=keys[i];b.setAttribute('aria-label',names[i]);b.style.cssText='left:'+(x-9)/10.8+'%;top:'+((i<6?y-1285:180)/4.84)+'%;width:'+(w+18)/10.8+'%;height:'+(i<6?32:54)+'%';pad.append(b)})
+ let [x,y,w,h]=bounds(el),b=document.createElement('button');b.dataset.k=keys[i];b.setAttribute('aria-label',names[i]);
+ // Match the eight translucent keycaps in the cropped panel artwork.
+ if(i>=6){
+   const center=[48,184,324,466,606,747,884,1024][i-6]
+   x=center-55;y=306;w=110;h=111
+   b.style.borderRadius='14%'
+ }else{
+   x-=9;y-=1285;w+=18;h=32*4.84
+ }
+ b.style.cssText+=';left:'+x/10.8+'%;top:'+y/4.84+'%;width:'+w/10.8+'%;height:'+h/4.84+'%'
+ pad.append(b)
+})
 const items=[...xml.querySelectorAll('view element[name]')].map(el=>[el.getAttribute('ref')==='led',parseInt(el.getAttribute('name').match(/\d+/)[0]),...bounds(el)])
 let lastLight='',changed=-Infinity
 window.baowangLightsActive=()=>online && performance.now()-changed<550
@@ -99,4 +114,4 @@ boot()
 <script defer src="/shared/member-access.js"></script>
 <script defer src="/shared/coin-guest-trial.js"></script>
 <script defer src="/shared/coin-net-rank.js" data-game="coin-baowang"></script>
-<canvas id="canvas" width="64" height="64" hidden></canvas><script defer src="/arcade-msaiche/audio-buffer.js"></script><script defer src="/arcade-msaiche/audio.js"></script><script defer src="machine.js?v=bw2"></script><script type="module" src="./wallet.js?v=bw2"></script>
+<canvas id="canvas" width="64" height="64" hidden></canvas><script defer src="/arcade-msaiche/audio-buffer.js"></script><script defer src="/arcade-msaiche/audio.js"></script><script defer src="machine.js?v=bw2"></script><script type="module" src="./wallet.js?v=bw3"></script>
