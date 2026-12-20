@@ -15,9 +15,10 @@ test('game names resolve to the correct version and entry', () => {
 })
 
 test('coin game type keywords work in simplified and traditional Chinese', () => {
+  expect(searchGameSections('经典麻将馆','zh-CN').map(g=>g.id).sort()).toEqual(['coin-lthyp','coin-mgdh','coin-mjelctrb','coin-ougonhai','coin-sdmg2p','coin-tenkaibb','coin-wlcc'])
   for (const keyword of ['麻将','麻將']) {
     expect(searchGameSections('赚币 '+keyword,'zh-CN').map(g=>g.id).sort()).toEqual(
-      ['coin-tenkaibb','coin-mjelctrb','coin-lthyp','coin-mgdh','coin-mahjongways','coin-sdmg2p','coin-wlcc','coin-ougonhai'].sort())
+      ['coin-tenkaibb','coin-mjelctrb','coin-lthyp','coin-mgdh','coin-mahjongways','coin-mahjongways2','coin-sdmg2p','coin-wlcc','coin-ougonhai'].sort())
   }
 })
 

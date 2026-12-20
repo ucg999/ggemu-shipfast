@@ -15,13 +15,24 @@ export async function recordJzcfResult(db: DatabaseLike, member: { id: string; d
 }
 
 // Match the individual boards: only positive settlement gains count.
-export async function arcadeGainLeaders(db: DatabaseLike, ids: readonly string[]) {
+export async function arcadeGainLeaders(db: DatabaseLike, ids: readonly string[], metric: "net" | "mahjong" = "net") {
+  const legacy = metric === 'mahjong' && ids.includes('coin-wlcc')
+  const boards = ids.map(id => {
+    if (legacy && id === 'coin-wlcc') return 'coin-wlcc-net-v1-profit'
+    if (metric === 'mahjong' && !['coin-mgdh','coin-lthyp'].includes(id))
+      return id.replace(/^coin-/, '') + '-single-cashout'
+    return id + '-net-v1'
+  })
+  const olderReceipts = legacy ? "UNION ALL SELECT player_id,SUM(score) FROM leaderboard_submissions WHERE game_id='coin-wlcc-net-v1' GROUP BY player_id HAVING SUM(score)>0" : ''
   const { results } = await db.prepare(`
     SELECT s.player_id, p.nickname, SUM(s.score) AS net
-    FROM leaderboard_submissions s JOIN leaderboard_players p ON p.player_id=s.player_id
-    WHERE s.game_id IN (${ids.map(() => '?').join(',')}) AND s.score > 0
+    FROM (
+      SELECT player_id,score FROM leaderboard_submissions
+      WHERE game_id IN (${boards.map(() => '?').join(',')}) AND score > 0
+      ${olderReceipts}
+    ) s JOIN leaderboard_players p ON p.player_id=s.player_id
     GROUP BY s.player_id,p.nickname ORDER BY net DESC,s.player_id LIMIT 3
-  `).bind(...ids.map(id => id + '-net-v1')).all<{player_id:string;nickname:string;net:number}>()
+  `).bind(...boards).all<{player_id:string;nickname:string;net:number}>()
   return results.map(r => ({memberId:r.player_id, name:r.nickname, value:Number(r.net)}))
 }
 

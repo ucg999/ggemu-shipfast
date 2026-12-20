@@ -6,7 +6,7 @@ import { SiteLayout } from './site-layout'
 import { RaidenVisitCount } from './raiden-visit-count'
 import { hourlyData } from '#/lib/hourly-data-client'
 import { CoinTodayRankingRail, CoinTotalRankingDialog, useCoinTimeRankings } from './coin-playtime-rankings'
-import { fruitArcadeIds, cardBoards, hasCardBoard, type CardRankings } from '#/lib/coin-card-rankings'
+import { mahjongHallIds, fruitArcadeIds, cardBoards, hasCardBoard, type CardRankings } from '#/lib/coin-card-rankings'
 import { PlayerAvatar } from './player-avatar'
 
 
@@ -67,24 +67,30 @@ export function CoinEntertainmentLibrary({ locale }: { locale: Locale }) {
     const timer = window.setInterval(refresh, 3_600_000)
     return () => { alive = false; clearInterval(timer); window.removeEventListener('ucg-hourly-data-refresh', manualRefresh); window.removeEventListener('ucg-heart-queued', update); window.removeEventListener('ucg-hearts-synced', update) }
   }, [])
-  const [inArcade, setInArcade] = useState(false)
+  const [hash, setHash] = useState('')
   useEffect(() => {
-    const sync = () => setInArcade(window.location.hash === '#fruit-arcade')
+    const sync = () => setHash(window.location.hash.slice(1))
     sync()
     window.addEventListener('hashchange', sync)
     return () => window.removeEventListener('hashchange', sync)
   }, [])
   const arcadeTitle = locale === 'zh-TW' ? '娛樂電玩城' : locale === 'en' ? 'Fruit Arcade' : locale === 'ja' ? 'ゲームセンター' : '娱乐电玩城'
+  const hallTitle = locale === 'zh-TW' ? '經典麻將館' : locale === 'en' ? 'Classic Mahjong Hall' : locale === 'ja' ? 'クラシック麻雀館' : '经典麻将馆'
+  const collections: { id:string; name:string; poster:string; ids:readonly string[] }[] = [
+    {id:'mahjong-hall',name:hallTitle,poster:'mahjong-hall',ids:mahjongHallIds},
+    {id:'fruit-arcade',name:arcadeTitle,poster:'fruit-arcade',ids:fruitArcadeIds},
+  ]
+  const current = collections.find(group => group.id === hash)
   const games: {id:string; name:string; poster:string}[] = COIN_ENTERTAINMENT_GAMES.filter(game =>
-    fruitArcadeIds.some(id => id === game.id) === inArcade)
-  if (!inArcade) games.unshift({id:'fruit-arcade', name:arcadeTitle, poster:'fruit-arcade'})
-  const arcadeHearts = fruitArcadeIds.reduce((sum, id) => sum + (counts[id] ?? 0), 0)
-  const heartCount = (id: string) => id === 'fruit-arcade' ? arcadeHearts : counts[id] ?? 0
+    current ? current.ids.includes(game.id) : !collections.some(group => group.ids.includes(game.id)))
+  if (!current) games.unshift(...collections)
+  const heartCount = (id: string) => collections.find(group => group.id === id)?.ids.reduce(
+    (sum, child) => sum + (counts[child] ?? 0), 0) ?? counts[id] ?? 0
   if (sort === 'popular') games.sort((a, b) => heartCount(b.id) - heartCount(a.id))
   return <SiteLayout locale={locale}>
     <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <h1 className="mb-5 text-2xl font-black sm:text-4xl">{inArcade ? arcadeTitle : getCoinEntertainmentTitle(locale)}</h1>
-      {inArcade && <a href="#" className="mb-4 inline-block font-semibold hover:underline">← {getCoinEntertainmentTitle(locale)}</a>}
+      <h1 className="mb-5 text-2xl font-black sm:text-4xl">{current ? current.name : getCoinEntertainmentTitle(locale)}</h1>
+      {current && <a href="#" className="mb-4 inline-block font-semibold hover:underline">← {getCoinEntertainmentTitle(locale)}</a>}
       <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="游戏排序">
         {([['popular', '最受欢迎'], ['latest', '最新游戏']] as const).map(([value, label]) => <button
           key={value} type="button" aria-pressed={sort === value} onClick={() => setSort(value)}
@@ -96,8 +102,8 @@ export function CoinEntertainmentLibrary({ locale }: { locale: Locale }) {
       <CoinTodayRankingRail {...rankings} />
       <div className="grid grid-cols-2 items-start gap-4 md:grid-cols-3 lg:grid-cols-4">
         {games.map(game => {
-          const collection = game.id === 'fruit-arcade'
-          const href = collection ? '#fruit-arcade' : getCoinEntertainmentHref(game.id, locale)
+          const collection = collections.some(group => group.id === game.id)
+          const href = collection ? '#' + game.id : getCoinEntertainmentHref(game.id, locale)
           const events = collection ? {} : gameCardLinkEvents(game.id, 'arcade')
           const cover = `/coin-game-posters/${game.poster}.webp`
           const board = hasCardBoard(game.id) ? cardBoards[game.id] : undefined
@@ -110,8 +116,8 @@ export function CoinEntertainmentLibrary({ locale }: { locale: Locale }) {
                 <a href={href} {...events} className="flex min-w-0 flex-1 items-center gap-2">
                 <h2 className="min-w-0 flex-1 truncate text-xs font-medium sm:text-sm" title={game.name}>{game.name}</h2>
                 </a>
-                {collection ? <span className="flex shrink-0 items-center gap-1 text-xs text-rose-600" aria-label={arcadeTitle + '爱心总和 ' + arcadeHearts}>
-                  <span aria-hidden="true">♥</span>{arcadeHearts.toLocaleString(locale)}
+                {collection ? <span className="flex shrink-0 items-center gap-1 text-xs text-rose-600" aria-label={game.name + '爱心总和 ' + heartCount(game.id)}>
+                  <span aria-hidden="true">♥</span>{heartCount(game.id).toLocaleString(locale)}
                 </span> : <RaidenVisitCount game={game.id} title={game.name} />}
               </div>
             {board && <section className="border-t border-base-content/10 bg-base-100" aria-label={game.name + board.title + '前三名'}>

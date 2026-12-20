@@ -26,7 +26,9 @@ export const netBoards = {
 } as const
 export const isNetBoard = (id: string): id is keyof typeof netBoards => Object.hasOwn(netBoards, id)
 export const fruitArcadeIds = ['coin-baowang', 'coin-fruit'] as const
+export const mahjongHallIds = ['coin-ougonhai','coin-tenkaibb','coin-mjelctrb','coin-sdmg2p','coin-wlcc','coin-mgdh','coin-lthyp'] as const
 export const cardBoards = {
+  'mahjong-hall': { title: '累计得币榜', unit: '币' },
   'fruit-arcade': { title: '累计得币榜', unit: '币' },
   ...netBoards,
   'coin-poke-arena': { title: '宝可梦数量', unit: '只' },

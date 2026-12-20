@@ -4,7 +4,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
 import { previewDatabase } from './raiden-preview-database.server.ts'
 import { recordJzcfResult, arcadeGainLeaders } from './jzcf-rankings.server.ts'
-import { fruitArcadeIds } from './coin-card-rankings.ts'
+import { recordTenkaibbCashout } from './tenkaibb-rankings.server.ts'
+import { mahjongHallIds, fruitArcadeIds } from './coin-card-rankings.ts'
 
 test('fruit arcade totals positive receipts across games before selecting three players', async t => {
   const sqlite = new DatabaseSync(':memory:')
@@ -24,4 +25,21 @@ test('fruit arcade totals positive receipts across games before selecting three 
   const rows = await arcadeGainLeaders(db,fruitArcadeIds)
   assert.equal(rows[0].memberId,'both')
   assert.deepEqual(rows.map(row=>row.value),[100,80,80])
+})
+
+test('classic mahjong hall combines seven games only', async t => {
+  const sqlite = new DatabaseSync(':memory:')
+  t.after(() => sqlite.close())
+  sqlite.exec(readFileSync(new URL('../../migrations/0001_create_leaderboards.sql', import.meta.url), 'utf8'))
+  const db = previewDatabase(sqlite)
+  for (const game of ['ougonhai','tenkaibb','mjelctrb','sdmg2p'] as const) {
+    for (const amount of [3,7]) await recordTenkaibbCashout(db,{id:'a',displayName:'A'},
+      {sessionId:crypto.randomUUID(),amount}, `${game}-single-cashout`)
+  }
+  await recordJzcfResult(db,{id:'b',displayName:'B'},{sessionId:crypto.randomUUID(),invested:10,returned:500},'coin-mahjongways-net-v1')
+  for (const [board,returned] of [['mgdh',20],['lthyp',20],['wlcc',25],['wlcc',0],['wlcc-net-v1-profit',15]] as const) {
+    await recordJzcfResult(db,{id:'a',displayName:'A'},{sessionId:crypto.randomUUID(),invested:10,returned},
+      'coin-'+board+(board.endsWith('profit')?'':'-net-v1'))
+  }
+  assert.deepEqual(await arcadeGainLeaders(db,mahjongHallIds,'mahjong'),[{memberId:'a',name:'A',value:70}])
 })
