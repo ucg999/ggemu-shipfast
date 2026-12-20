@@ -39,7 +39,7 @@
       "hash": "13fc1900e2dc22582eae4eb536a260933e7e79d6a499cda5922a161549b6c0b8"
     },
     "trials.js": {
-      "hash": "d2cf2ef5db2b6b515998be4c5cf1aa6cd60b288b400255fecbb86cb489c587d1"
+      "hash": "3dc34454617c8ac573d019a1d3bb1dae42445df5c24c90b5cef5c75979b27cd2"
     },
     "zh-cn.js": {
       "hash": "e2fd3058dae580b30d7a23221e4dddcc2da8f631dc6ad5d432e0d2a376c1a1c6"
@@ -63,10 +63,10 @@
       "hash": "c85635bb75925330401c37e45da76e6a517d25af4fc0b42f11fc7c049938925a"
     },
     "shell_login.js": {
-      "hash": "b41f256a7d1a8112cdae060df1fc0dbb4525547d3518fa7713bec1849dca7510"
+      "hash": "1c4fdb921c18387ba10a8382931fe159d878e781856b3f4e4e368e1693bc1685"
     },
     "shell_login-touch.wasm": {
-      "hash": "cc5b8a50c3695e80c6f0a18f1b97fc73ec52f9f636b6ab012cd2c3ce014e7194"
+      "hash": "626f0f2e586444ed366c19ed23fc55830385e8f2bdbc646c4117c60ccdfebc09"
     },
     "solo-gear.js": {
       "hash": "3f709edcecf916c2f4beff1f344cbfdaa61be69e0a9c672225b599b639348dbb"

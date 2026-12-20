@@ -11,9 +11,14 @@ function init(db: DatabaseLike) {
     await db.prepare('CREATE TABLE IF NOT EXISTS mu_hero_history (seat INTEGER PRIMARY KEY, owner TEXT NOT NULL, hero TEXT NOT NULL, cycle INTEGER NOT NULL, turn INTEGER NOT NULL, title TEXT NOT NULL, next_name TEXT NOT NULL, look TEXT NOT NULL, receipt TEXT NOT NULL, UNIQUE(owner,hero,cycle,turn))').run()
   })().catch(e => { setup=undefined; throw e })
 }
-export async function heroBoard(db: DatabaseLike) {
+export async function heroBoard(db: DatabaseLike, map?: number, after = -1) {
   await init(db)
-  const rows = (await db.prepare('SELECT seat,title,look,turn FROM mu_hero_history ORDER BY seat').all<{seat:number;title:string;look:string;turn:number}>()).results
+  const seats = map === undefined ? [] : heroPositions.flatMap((p, seat) => p[0] === map && seat > after ? [seat] : [])
+  if (map !== undefined && !seats.length) return []
+  const query = map === undefined
+    ? db.prepare('SELECT seat,title,look,turn FROM mu_hero_history ORDER BY seat')
+    : db.prepare('SELECT seat,title,look,turn FROM mu_hero_history WHERE seat IN (' + seats.map(() => '?').join(',') + ') ORDER BY seat').bind(...seats)
+  const rows = (await query.all<{seat:number;title:string;look:string;turn:number}>()).results
   return rows.map(row => {
     const [map,x,y] = heroPositions[row.seat] ?? [0,144,126]
     return {...row,map,x,y}
