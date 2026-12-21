@@ -30,13 +30,13 @@ export async function serveMu(request: Request, path: string) {
   if (path === 'heroes') {
     const url = new URL(request.url)
     try {
-      const { heroBoard, recordHero } = await import('./mu-heroes.server')
+      const { wildHeroes, recordHero } = await import('./mu-heroes.server')
       if (request.method === 'GET') {
         const rawMap = url.searchParams.get('map'), rawAfter = url.searchParams.get('after')
         const map = rawMap === null ? undefined : Number(rawMap)
         const after = rawAfter === null ? -1 : Number(rawAfter)
         if ((map !== undefined && ![0,2,3].includes(map)) || !Number.isInteger(after) || after < -1 || after >= 1600) return fail(400)
-        return Response.json(await heroBoard(leaderboardDb(), map, after), { headers })
+        return Response.json(url.searchParams.get('wild')==='1' ? await wildHeroes(leaderboardDb(), after) : [], { headers })
       }
       if (request.method !== 'POST' || request.headers.get('origin') !== url.origin) return fail(403)
       const user = await account(request, true)

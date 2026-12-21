@@ -7,9 +7,21 @@ const capacity = heroPositions.length
 let setup: Promise<void> | undefined
 function init(db: DatabaseLike) {
   return setup ??= (async () => {
+    await db.prepare('CREATE TABLE IF NOT EXISTS mu_wild_heroes (seat INTEGER PRIMARY KEY, series INTEGER NOT NULL, combat TEXT NOT NULL)').run()
     await db.prepare('CREATE TABLE IF NOT EXISTS mu_hero_names (label TEXT PRIMARY KEY, owner TEXT NOT NULL, hero TEXT NOT NULL)').run()
     await db.prepare('CREATE TABLE IF NOT EXISTS mu_hero_history (seat INTEGER PRIMARY KEY, owner TEXT NOT NULL, hero TEXT NOT NULL, cycle INTEGER NOT NULL, turn INTEGER NOT NULL, title TEXT NOT NULL, next_name TEXT NOT NULL, look TEXT NOT NULL, receipt TEXT NOT NULL, UNIQUE(owner,hero,cycle,turn))').run()
   })().catch(e => { setup=undefined; throw e })
+}
+// Never expose the account, backpack, currency, character ID or save itself.
+function combatData(bytes: Uint8Array) {
+  const safe=new Uint8Array(1308)
+  for(const [start,end] of [[30,33],[48,208],[848,1028],[1044,1094]]) safe.set(bytes.subarray(start,end),start)
+  for(let i=0;i<12;i++)if(safe[88+i*10]!==255)safe.fill(0,91+i*10,95+i*10)
+  return btoa(String.fromCharCode(...safe))
+}
+export async function wildHeroes(db:DatabaseLike,after:number) {
+  await init(db)
+  return (await db.prepare('SELECT h.seat,h.title,h.turn,w.series,w.combat FROM mu_wild_heroes w JOIN mu_hero_history h ON h.seat=w.seat WHERE w.seat>? ORDER BY w.seat LIMIT 64').bind(after).all()).results
 }
 export async function heroBoard(db: DatabaseLike, map?: number, after = -1) {
   await init(db)
@@ -75,7 +87,7 @@ export async function recordHero(db: DatabaseLike, owner: string, input: unknown
   const data=new DataView(bytes.buffer)
   const turn=data.getUint32(1308,true)+1,cycle=data.getUint32(1312,true)
   if(turn>10000||data.getUint16(30,true)!==400||data.getUint32(1336,true)!==turn||
-     data.getUint32(1340,true)!==9||bytes.slice(1344).some(Boolean)||
+     data.getUint32(1340,true)!==9||bytes.slice(1344,1456).some(Boolean)||data.getUint32(1460,true)>3||data.getUint32(1464,true)!==0||
      new TextDecoder().decode(bytes.slice(19,30)).split('\0')[0]!==id||
      (parseInt(look.slice(0,2),16)>>5)!==(bytes[32]>>4)||bytes[32]>50) throw bad()
   // The first 12 ten-byte inventory records are equipment. Decode both index formats.
@@ -121,9 +133,39 @@ export async function recordHero(db: DatabaseLike, owner: string, input: unknown
       return {seat:prior.seat,next:prior.next_name,look:prior.look,receipt:prior.receipt}
     }
     if(prior && (prior.next_name!==title || cycle<prior.cycle || (cycle===prior.cycle && turn!==prior.turn+1))) throw new VipError('角色记录不一致，请使用最新存档')
+    if(data.getUint32(1468,true)!==0x48554e55)throw new VipError('请重新接取分身挑战')
+    // Recheck under the history lock in case another player submitted meanwhile.
+    const clearOnly=data.getUint32(1460,true)
+    const target=data.getUint32(1456,true)
+    const total=(v:DataView)=>[48,52,56,60].reduce((sum,i)=>sum+v.getUint32(i,true),0)
+    const points=total(data)
+    const candidates=await tx.prepare('SELECT w.seat,w.combat FROM mu_wild_heroes w JOIN mu_hero_history h ON h.seat=w.seat WHERE h.turn=?').bind(turn).all<{seat:number;combat:string}>()
+    const matched=candidates.results.some(row=>{
+      if(!clearOnly && target!==row.seat+1)return false
+      const stats=new DataView(Uint8Array.from(atob(row.combat),c=>c.charCodeAt(0)).buffer)
+      return Math.abs(total(stats)-points)*5<=points
+    })
+    if(clearOnly ? matched||target : !matched)throw new VipError('同转分身匹配已变化，请同步后输入 /reset 更新任务')
+    const item=(slot:number)=>{
+      const at=88+slot*10
+      const index=bytes[at] | ((bytes[at+7]&128)<<1) | ((bytes[at+9]&240)<<5)
+      const section=index<512?index>>5:Math.floor((index-512)/480)
+      return {index,section,level:(bytes[at+1]>>3)&15}
+    }
+    const weapons=[item(0),item(1)].filter(v=>v.section<=5&&v.index!==135&&v.index!==143)
+    if(!weapons.length||weapons.some(v=>v.level<10))throw new VipError('请装备至少一把 +10 以上武器，双持时两把都须达标')
+    if(item(7).index<384||item(7).index>390)throw new VipError('转生必须装备翅膀')
+    for(const slot of [0,1,7]){
+      const v=item(slot)
+      if(v.index!==8191&&parseInt(look.slice(22+slot*2,24+slot*2),16)!==v.level)throw new VipError('请重新读取装备')
+    }
+    if(prior){
+      const prev=await tx.prepare('SELECT series FROM mu_wild_heroes WHERE seat=?').bind(prior.seat).first<{series:number}>()
+      if(prev?.series===series)throw new VipError('请更换与上一次转生不同的防具套装')
+    }
     const row=await tx.prepare('SELECT COUNT(*) AS total FROM mu_hero_history').first<{total:number}>()
     const seat=Number(row?.total)
-    if(seat>=capacity)throw new VipError('城内展位已满，请联系管理员扩建')
+    if(seat>=capacity)throw new VipError('分身名额已满，请联系管理员扩建')
     for(const label of prior?[next]:[title,next]){
       const r=await tx.prepare('INSERT INTO mu_hero_names(label,owner,hero) VALUES(?,?,?) ON CONFLICT(label) DO NOTHING').bind(label.toLowerCase(),owner,id).run()
       if(!r.meta.changes&&label===title&&await tx.prepare('SELECT hero FROM mu_hero_names WHERE label=? AND owner=? AND hero=?').bind(label.toLowerCase(),owner,id).first())continue
@@ -131,6 +173,7 @@ export async function recordHero(db: DatabaseLike, owner: string, input: unknown
     }
     const receipt=crypto.randomUUID()
     await tx.prepare('INSERT INTO mu_hero_history(seat,owner,hero,cycle,turn,title,next_name,look,receipt) VALUES(?,?,?,?,?,?,?,?,?)').bind(seat,owner,id,cycle,turn,title,next,look,receipt).run()
+    await tx.prepare('INSERT INTO mu_wild_heroes(seat,series,combat) VALUES(?,?,?)').bind(seat,series,combatData(bytes)).run()
     return {seat,next,look,receipt}
   })
 }

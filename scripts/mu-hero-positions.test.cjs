@@ -28,6 +28,46 @@ const repair=await api.recordHero(db,'test',req)
 assert.equal(repair.seat,3);assert.equal(repair.look,fresh)
 assert.deepEqual(await api.recordHero(db,'test',req),repair)
 assert.equal((await api.heroBoard(db)).length,4)
+assert.deepEqual(await api.wildHeroes(db,-1),[])
+const hero=Buffer.alloc(1472)
+hero.write('Knight',19);hero.writeUInt16LE(400,30);hero.writeUInt32LE(9,1340)
+hero.writeUInt32LE(0x48554e55,1468);hero.fill(255,88,848)
+hero.write('hidden-wallet',320);hero.writeUInt32LE(800,48);hero[848]=17
+const gear=(slot,idx,level)=>{const at=88+slot*10;hero.fill(0,at,at+10);hero[at]=idx&255;hero[at+7]=(idx&256)>>1;hero[at+1]=level*8}
+function suit(sub){for(let i=2;i<=6;i++)gear(i,(i+5)*32+sub,10)}
+suit(1)
+const submit=(turn)=>{hero.writeUInt32LE(turn-1,1308);hero.writeUInt32LE(turn,1336)
+ return api.recordHero(db,'account',{id:'Knight',turn,title:'hero'+turn,next:'hero'+(turn+1),livePreview:true,look:'00'.repeat(11)+'0a00'+'0a'.repeat(5)+'00',save:hero.toString('base64')})}
+hero.writeUInt32LE(1,1460);gear(0,0,9)
+await assert.rejects(submit(1),/武器/)
+gear(0,0,10)
+await assert.rejects(submit(1),/翅膀/)
+gear(7,384,0)
+await submit(1)
+hero.writeUInt32LE(0,1460)
+await assert.rejects(submit(2),/同转分身/)
+hero.writeUInt32LE(1,1460)
+await assert.rejects(submit(2),/不同/)
+suit(2)
+const rival=Buffer.alloc(1308)
+const addRival=n=>{
+ rival.writeUInt32LE(n,48)
+ sql.prepare('INSERT OR REPLACE INTO mu_wild_heroes VALUES(?,?,?)').run(1,1,rival.toString('base64'))
+}
+sql.prepare('UPDATE mu_hero_history SET turn=2 WHERE seat=1').run()
+for(const n of [640,800,960]){
+ addRival(n)
+ await assert.rejects(submit(2),/同转分身/)
+}
+addRival(961)
+await submit(2)
+sql.prepare('DELETE FROM mu_wild_heroes WHERE seat=1').run()
+const fights=await api.wildHeroes(db,-1)
+assert.equal(fights.length,2)
+const snapshot=Buffer.from(fights[0].combat,'base64')
+assert.equal(snapshot.readUInt32LE(48),800);assert.equal(snapshot[848],17)
+assert.ok(!snapshot.includes('hidden-wallet')&&!snapshot.includes('Knight'))
+assert.equal((await api.wildHeroes(db,fights[0].seat)).length,1)
 assert.deepEqual(await api.recordHero(db,'test',{...req,mode:'verify',...repair}),{verified:true})
 }finally{sql.close()}});
 
