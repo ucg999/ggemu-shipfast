@@ -1,3 +1,4 @@
+import { settleWantedWeeks, readPreviousWantedChampion } from '#/lib/wanted-weekly-awards.server'
 import { MAX_BROWSER_COIN_BALANCE, MAX_MEMBER_COIN_BALANCE } from '../lib/member-coin-limits.ts'
 import { createFileRoute } from '@tanstack/react-router'
 
@@ -140,7 +141,7 @@ export const Route = createFileRoute('/api/wanted')({
         if (!member) return Response.json({ pendingRewards: [] }, { headers: { 'Cache-Control': 'private, no-store' } })
         await ensureFairTimeTable()
         await ensureCurrentWeekFairMigration(periodKey)
-        await cachedPublicRanking(`wanted-game-awards-v4-${periodKey}`, 3600, async () => {
+        await cachedPublicRanking(`wanted-game-awards-v5-${periodKey}`, 3600, async () => {
           await ensurePreviousWeekAwards()
           return true
         })
@@ -149,7 +150,7 @@ export const Route = createFileRoute('/api/wanted')({
       const publicRankingPromise = cachedPublicRanking(wantedRankingCacheKey(periodKey), 86400, async () => {
         await ensureFairTimeTable()
         await ensureCurrentWeekFairMigration(periodKey)
-        await cachedPublicRanking(`wanted-game-awards-v4-${periodKey}`, 3600, async () => {
+        await cachedPublicRanking(`wanted-game-awards-v5-${periodKey}`, 3600, async () => {
           await ensurePreviousWeekAwards()
           return true
         })
@@ -160,11 +161,7 @@ export const Route = createFileRoute('/api/wanted')({
         ORDER BY weighted_minutes DESC, updated_at ASC LIMIT 6
         `).bind(periodKey).all<WantedRow>()
         const posterAssignments = await ensureWantedPosterAssignments(periodKey, rows.results.slice(0, 3))
-        const lastWeekChampion = await leaderboardDb().prepare(`
-          SELECT member_id, display_name FROM wanted_weekly_awards
-          WHERE period_key < ? AND rank = 1
-          ORDER BY period_key DESC LIMIT 1
-        `).bind(periodKey).first<{ member_id: string | null; display_name: string }>()
+        const lastWeekChampion = await readPreviousWantedChampion(leaderboardDb(), periodKey)
         const ids = [...new Set([...rows.results.map(row => row.member_id), lastWeekChampion?.member_id].filter((id): id is string => Boolean(id)))]
         const players = ids.length ? (await memberDb().prepare(
           `SELECT id, player_number FROM members WHERE id IN (${ids.map(() => '?').join(',')})`
@@ -447,25 +444,5 @@ async function expireWantedRewards(participantKey: string) {
 }
 
 async function ensurePreviousWeekAwards() {
-  const db = leaderboardDb()
-  const currentKey = getWantedWeekKey(Date.now())
-  const periods = await db.prepare(`
-    SELECT period_key FROM (
-      SELECT DISTINCT period_key FROM wanted_weekly_fair_time WHERE period_key < ?
-
-    ) ORDER BY period_key ASC LIMIT 8
-  `).bind(currentKey).all<{ period_key: string }>()
-  for (const period of periods.results) {
-    const leaders = await db.prepare(`
-      SELECT participant_key, member_id, display_name, weighted_minutes
-      FROM wanted_weekly_fair_time WHERE period_key = ? AND weighted_minutes > 0 AND member_id IS NOT NULL
-      ORDER BY weighted_minutes DESC, updated_at ASC LIMIT 3
-    `).bind(period.period_key).all<WantedRow>()
-    if (leaders.results.length) await db.batch(leaders.results.map((row, index) => db.prepare(`
-      INSERT OR IGNORE INTO wanted_weekly_awards
-        (period_key, rank, participant_key, member_id, display_name, weighted_minutes, reward_coins)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).bind(period.period_key, index + 1, row.participant_key, row.member_id, row.display_name, row.weighted_minutes, WEEKLY_REWARDS[index] ?? 0)))
-
-  }
+  await settleWantedWeeks(leaderboardDb(), getWantedWeekKey(Date.now()))
 }
