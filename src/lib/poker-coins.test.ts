@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { pokerCoinAction, pokerCoinPayment, type PokerCoinState } from './poker-coin-game.ts'
 import { claimPokerWeeklyReward, executePokerCoin, executePokerFunding, POKER_COIN_SCHEMA, pokerWeekKey, readPokerRankings, readPokerWeeklyAwards, settlePokerWeeklyRewards, type PokerSql, type PokerStore } from './poker-coin-store.ts'
-import { pokerCreditLoadPlan, pokerEntryCreditAmount, pokerBrowserReturnPlan } from './poker-credit-policy.ts'
+import { pokerCreditLoadPlan, pokerBrowserReturnPlan } from './poker-credit-policy.ts'
 import { playPokerOffline, validatePokerOfflineSnapshot, type PokerOfflineSession } from './poker-offline.ts'
 
 test('lucky draws uniformly from every remaining card, rather than the weighted deck end',()=>{
@@ -248,12 +248,11 @@ test('WIN and visit net use actually credited prizes at the CREDIT limit',async(
   assert.equal((await db.query('SELECT visit_net_coins FROM poker_king_sessions')).rows[0].visit_net_coins,18)
 })
 
-test('loading uses only browser coins and entry units match the coin machine',()=>{
+test('manual deposits use only browser coins',()=>{
   assert.throws(()=>pokerCreditLoadPlan(100,60,4000),/浏览币不足/)
   assert.deepEqual(pokerCreditLoadPlan(100,200,0),{amount:100,browserAmount:100,memberAmount:0})
   assert.throws(()=>pokerCreditLoadPlan(100,60,39),/不足/)
-  assert.equal(pokerEntryCreditAmount(0,20),20);assert.equal(pokerEntryCreditAmount(0,19),0)
-  assert.equal(pokerEntryCreditAmount(100,1000),100)
+  assert.deepEqual(pokerCreditLoadPlan(37,60,0),{amount:37,browserAmount:37,memberAmount:0})
   const first=pokerBrowserReturnPlan({a:100,b:50,done:0},120)
   assert.equal(first.amount,120);assert.deepEqual(first.pending,{a:0,b:30,done:0})
   assert.equal(pokerBrowserReturnPlan(first.pending,100).amount,30)

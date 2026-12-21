@@ -1,6 +1,6 @@
 import { awardLeft } from '/shared/award-left.js'
 const shifts = awardLeft()
-import { SESSION_LOCK, BALANCE_KEY, BALANCE_EVENT, ROUND_PRICE, uuid, readBrowser, readJournal, saveJournal, payBrowserDeposit, finishRefund, recoverHeld, postWallet, roundSlot, storeRoundData, changeRound, flushJzcfRanks } from '/shared/jzcf-wallet-journal.js?v=net-season-2';
+import { SESSION_LOCK, BALANCE_KEY, BALANCE_EVENT, ROUND_PRICE, uuid, readBrowser, readJournal, saveJournal, payBrowserDeposit, finishRefund, recoverHeld, postWallet, roundSlot, storeRoundData, changeRound, flushJzcfRanks, retryMachineSessions } from '/shared/jzcf-wallet-journal.js?v=cycle1';
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const el = id => document.getElementById(id);
@@ -131,6 +131,48 @@ async function operation(fn) {
   })();
   await currentOperation;
 }
+// Original ROM reads the paired 24-bit meters at XRAM 0100/0104.
+// Only seed a fresh machine while held. A confirmed deposit distinguishes live
+// XRAM from the boot snapshot. Credit and win bytes are read-only here.
+let historyClosed = false;
+function seedMachineHistory(credit) {
+  if (historyClosed) return;
+  historyClosed = true;
+  try {
+    const {rounds,wagered,awards} = JSON.parse(localStorage.getItem('jzcf-public-totals-v1') || '{}');
+    if (![rounds,wagered,awards].every(n=>Number.isSafeInteger(n) && n>=0) || !rounds || rounds>wagered) return;
+    const heap = window.HEAPU8;
+    if (!heap || !credit) return;
+    const lo = credit & 255, hi = credit >>> 8, check = lo ^ hi ^ 85;
+    function fresh(i) {
+      if (heap[i]!==lo || heap[i+1]!==hi || heap[i+2]!==check ||
+          heap[i+3] || heap[i+4] || heap[i+5]!==85) return false;
+      for (let j=i-64;j<i;j+=4) {
+        if (heap[j] || heap[j+1] || heap[j+2] || heap[j+3]!==85) return false;
+      }
+      return true;
+    }
+    let base = -1;
+    for (let i=heap.indexOf(check,322)-2;i>=320 && i+261<heap.length;i=heap.indexOf(check,i+3)-2) {
+      if (!fresh(i) || !fresh(i+256)) continue;
+      if (base!==-1) return;
+      base=i-64;
+    }
+    if (base===-1) return;
+    // Leave headroom for local play while preserving the historical ratio.
+    const scale = Math.max(1,wagered/0x7fffff,awards/0x7fffff);
+    function meter(i,n) {
+      const value = Math.round(n/scale);
+      heap[i]=value; heap[i+1]=value>>>8; heap[i+2]=value>>>16;
+      heap[i+3]=85 ^ heap[i] ^ heap[i+1] ^ heap[i+2];
+    }
+    for (const i of [base,base+256]) {
+      meter(i,wagered);
+      meter(i+4,awards);
+    }
+  } catch { /* Missing cache or incompatible core: keep native startup state. */ }
+}
+
 async function fund(requested) {
   await operation(async () => {
     if (![1, 10, 100, 1000].includes(requested)) throw Error('请选择投币数量');
@@ -165,6 +207,7 @@ async function fund(requested) {
     await command(nativeBefore, p.amount, p.id);
     const funded = { ...row, credit: nativeBefore + p.amount, invested: row.invested + p.amount, deposit: null };
     saveJournal(funded); row = funded;
+    if (!nativeBefore && s.held && s.valid && s.idle) seedMachineHistory(funded.credit);
   });
 }
 async function cashout() { await operation(refund); }
@@ -212,12 +255,23 @@ const wallet = window.JzcfWallet = {
     }
     if (s.active && !previousActive && awaitingStart) {
       shifts.start();
+      if (row) {
+        const stats = row.stats ||= {rounds:0,wagered:0,awards:0};
+        stats.rounds++;
+        stats.wagered += Math.max(1,s.bet || 0,s.pending || 0);
+        stats.afterBet = s.credit;
+      }
       if (!member?.id) window.UcgCoinTrial?.consume('jzcf');
       awaitingStart = false;
     }
     if (row && s.valid && shifts.observe(s.win, s.credit, s.collect)) {
       row.leftMoves = 0;
       if (['本次中奖已左移 2 次','请在中奖后左移'].includes(el('save-feedback')?.textContent)) show('save-feedback', '');
+    }
+    if (s.valid && s.idle && row?.stats?.afterBet !== undefined && !busy && !closing) {
+      row.stats.awards += Math.max(0,s.credit-row.stats.afterBet);
+      delete row.stats.afterBet;
+      try { snapshot(); } catch (e) { message=e.message; busy=true; freeze(); }
     }
     previousActive = !!s.active;
     try { if (!busy && !closing && performance.now() - lastSnapshot >= 100 && row?.credit !== s.credit) { snapshot(); lastSnapshot = performance.now(); } }
@@ -255,7 +309,8 @@ window.addEventListener('pageshow', event => { if (event.persisted) location.rel
   await waitFor(() => window.Module?.jzcfReady && native().ready && native().valid, '游戏初始化尚未完成，请重试', 30000);
   if (closing) return;
   const saved = readJournal();
-  if (saved?.round) { await restoreRound(saved); row = saved; }
+  if (saved?.round) { historyClosed = true; await restoreRound(saved); row = saved; }
   if (closing) return;
   ready = true; busy = false; message = ''; freeze(); render();
+  retryMachineSessions();
 })().catch(error => { busy = true; message = error.message; freeze(); render(); });

@@ -1,9 +1,26 @@
-import { flushJzcfRanks } from '/shared/jzcf-wallet-journal.js?v=net-season-2';
+import { flushJzcfRanks } from '/shared/jzcf-wallet-journal.js?v=cycle1';
 
 const panel = document.getElementById('ranks');
 const rows = document.getElementById('rank-rows');
 const status = document.getElementById('rank-status');
 let request = 0;
+const totals = document.getElementById('machine-total');
+const rounds = document.getElementById('machine-rounds');
+const cache = 'jzcf-public-totals-v1';
+function showTotals(data) {
+  if (!Number.isSafeInteger(data?.invested) || data.invested < 0) return;
+  rounds.textContent=Number.isSafeInteger(data.rounds) && data.rounds>=0 ? data.rounds.toLocaleString('zh-CN') : '—';
+  totals.textContent=data.invested.toLocaleString('zh-CN');
+}
+try { showTotals(JSON.parse(localStorage.getItem(cache))); } catch {}
+window.addEventListener('jzcf-totals', event=>showTotals(event.detail));
+void fetch('/api/jzcf-rankings?machine=1',{cache:'no-store',priority:'low',signal:AbortSignal.timeout(8000)})
+  .then(r=>r.ok?r.json():null).then(data=>{
+    if(!data)return;
+    showTotals(data);
+    localStorage.setItem(cache,JSON.stringify(data));
+  }).catch(()=>{});
+
 function textCell(className, text) {
   const span = document.createElement('span');
   span.className = className;

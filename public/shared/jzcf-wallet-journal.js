@@ -169,7 +169,33 @@ export async function finishRefund(row, post = postWallet, onMember = () => {}) 
     localStorage.setItem(rankPrefix + row.id, JSON.stringify({ season:"jzcf-net-20261210", sessionId:row.id, expectedMember:row.rankMemberId, invested:row.invested, returned:p.amount }));
     void flushJzcfRanks();
   }
+  queueMachineSession(row,p.amount);
   clearJournal(row);
+}
+const machinePrefix = 'jzcf-stat-v1:';
+function queueMachineSession(row, returned) {
+  if (!row.invested) return;
+  try {
+    const {rounds=0,wagered=0,awards=0} = row.stats || {};
+    const key = machinePrefix + row.id;
+    localStorage.setItem(key, JSON.stringify({sessionId:row.id,invested:row.invested,returned,rounds,wagered,awards}));
+    sendMachineSession(key);
+  } catch { /* A reporting failure must not withhold a refund. */ }
+}
+function sendMachineSession(key) {
+  const body = localStorage.getItem(key);
+  if (!body) return;
+  void fetch('/api/jzcf-rankings?machine=1',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true})
+    .then(async response=>{
+      if (!response.ok) return;
+      localStorage.removeItem(key);
+      const data = await response.json();
+      localStorage.setItem('jzcf-public-totals-v1',JSON.stringify(data));
+      window.dispatchEvent(new CustomEvent('jzcf-totals',{detail:data}));
+    }).catch(()=>{});
+}
+export function retryMachineSessions() {
+  for (const key of Object.keys(localStorage)) if (key.startsWith(machinePrefix)) sendMachineSession(key);
 }
 // The old emulator no longer exists during recovery. Return its last confirmed
 // credit and any paid transfer that never reached a playable native frame.

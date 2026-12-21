@@ -7,11 +7,6 @@ export function pokerCreditLoadPlan(amount: number, browserCoins: number, _membe
   return { amount, browserAmount, memberAmount }
 }
 
-export function pokerEntryCreditAmount(rankMinimum: number, available: number) {
-  const unit = Math.max(20, rankMinimum)
-  return available >= unit ? unit : 0
-}
-
 export function pokerBrowserReturnPlan(pending: Record<string,number>, capacity: number) {
   const next={...pending},ids:string[]=[]
   let room=Math.max(0,Math.min(MAX_BROWSER_COIN_BALANCE,Math.floor(capacity))),amount=0

@@ -5,8 +5,8 @@ import { newLocalPokerSession,loadLocalPoker,localPokerExitPlan,type LocalPokerS
 import { playPokerOffline, type PokerOfflineSession } from './poker-offline'
 import { useEffect, useRef, useState } from 'react'
 import { getMemberSession, syncMemberCoinBalance, useMemberSession } from './member-client'
-import { readCoinBalance, addCoinBalance, spendBrowserCoinBalance, getCoinRank, COIN_BALANCE_EVENT, withBrowserCoinLock } from './coin-wallet'
-import { pokerCreditLoadPlan, pokerEntryCreditAmount } from './poker-credit-policy'
+import { readCoinBalance, addCoinBalance, spendBrowserCoinBalance, COIN_BALANCE_EVENT, withBrowserCoinLock } from './coin-wallet'
+import { pokerCreditLoadPlan } from './poker-credit-policy'
 import { pokerCoinAction, pokerCoinPayment, pokerCoinView, type PokerCoinAction, type PokerCoinState, type PokerCoinView } from './poker-coin-game'
 import type { PokerCoinResponse, PokerFundingAction, PokerFundingResponse, PokerRankings } from './poker-coin-store'
 
@@ -19,8 +19,8 @@ export function usePokerCoins(){
  const [resume,setResume]=useState<{state:PokerCoinView|null;version:number}>({state:null,version:0})
  const [rankings,setRankings]=useState<PokerRankings>({champions:[],coins:[],weeklyCoins:[]}),[rankingsLoaded,setRankingsLoaded]=useState(false),[rankingsBusy,setRankingsBusy]=useState(false),[rankingsError,setRankingsError]=useState('')
  const round=useRef<PokerCoinView|null>(null),guest=useRef<{state:PokerCoinState|null;credit:number}>({state:null,credit:0})
- const actor=useRef<string|null>(null),pending=useRef(false),generation=useRef(0),rankPending=useRef(false),ready=useRef(false),exiting=useRef(false),autoEntered=useRef(false)
- const lastHundred=useRef(0),visitId=useRef(''),offline=useRef<PokerOfflineSession|null>(null)
+ const actor=useRef<string|null>(null),pending=useRef(false),generation=useRef(0),rankPending=useRef(false),ready=useRef(false),exiting=useRef(false)
+ const visitId=useRef(''),offline=useRef<PokerOfflineSession|null>(null)
  const exitTask=useRef<Promise<void>|null>(null),lifecycle=useRef(0)
  const localLock=useRef<{id:string;ready:Promise<boolean>;release:()=>void}|null>(null)
  async function acquireLocalLock(id:string){
@@ -113,7 +113,7 @@ export function usePokerCoins(){
  async function load(force=false){
   if(exitTask.current)await exitTask.current
   const version=++generation.current
-  setConnected(false);setError('');autoEntered.current=false;exiting.current=false;ready.current=false
+  setConnected(false);setError('');exiting.current=false;ready.current=false
   try{
    const {member:session}=await getMemberSession({force})
    if(version!==generation.current)return
@@ -250,17 +250,6 @@ export function usePokerCoins(){
   }catch(cause){if(cause instanceof PokerReplyError&&cause.message.includes('本次游玩已退出')){ready.current=false;setConnected(false)}setError(cause instanceof Error?cause.message:'加入或退币失败');return false}
   finally{pending.current=false;setFunding(false)}
  }
- useEffect(()=>{
-  if(!connected||autoEntered.current)return
-  autoEntered.current=true
-  if(balance>0)return
-  const amount=pokerEntryCreditAmount(getCoinRank(readCoinBalance()).min,accountBalance)
-  if(amount>0)void fund({action:'deposit',amount})
- },[connected,accountBalance,balance])
- async function addHundred(){
-  const now=Date.now();if(now-lastHundred.current<450)return false
-  lastHundred.current=now;return fund({action:'deposit',amount:100})
- }
  const exitHandler=useRef<()=>Promise<void>>(()=>Promise.resolve())
  exitHandler.current=()=>{
   if(exitTask.current)return exitTask.current
@@ -298,5 +287,5 @@ export function usePokerCoins(){
    queueMicrotask(()=>{if(lifecycle.current===token)leave()})
   }
  },[])
- return{balance,accountBalance,browserCoins,playerBalance,connected,preview,error,resume,rankings,rankingsLoaded,rankingsBusy,rankingsError,act,revealBalance,fund,funding,addHundred,reload:()=>load(true),refreshRankings,member}
+ return{balance,accountBalance,browserCoins,playerBalance,connected,preview,error,resume,rankings,rankingsLoaded,rankingsBusy,rankingsError,act,revealBalance,fund,funding,reload:()=>load(true),refreshRankings,member}
 }
