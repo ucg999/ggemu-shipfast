@@ -89,7 +89,8 @@ export async function serveMu(request: Request, path: string) {
     headers.set('Content-Type', res.headers.get('content-type') || 'application/octet-stream')
     if (path === 'index.html' && res.ok) {
       const html = (await res.text()).replace('<script src="profile.js">', '<script>window.addEventListener(\'beforeunload\',function(e){e.preventDefault();e.returnValue=true});window.muAccount="' + scope + '";window.muMembership=' + JSON.stringify(level) + '</script><script src="profile.js">')
-      return new Response(html, { headers })
+      const clock = '<script>window.muMemberId=' + JSON.stringify(member?.id ?? null) + '</script><script type="module" src="/shared/mu-member-playtime.js?v=1"></script>'
+      return new Response(html.replace('</html>', clock + '</html>'), { headers })
     }
     return new Response(res.body, { status: res.status, headers })
   } catch (error) {

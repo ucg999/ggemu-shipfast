@@ -18,7 +18,16 @@ function start() {
   if (pathname.startsWith('/arcade-tenkaibb/')) { track(()=>running()&&!!window.tenkaiWallet?.state().invested&&[8,16].includes(window.tenkaiNative?.read()?.mode)); return; }
   if (pathname.startsWith('/arcade-mjelctrb/')) { track(()=>running()&&!!window.mjelctWallet?.state().invested&&[8,16].includes(window.mjelctNative?.read()?.mode)); return; }
   if (pathname.startsWith('/arcade-mjelct3b/')) { track(()=>running()&&!!window.mjelctWallet?.state().invested&&window.mjelctNative?.read()?.phase===2); return; }
-  if (pathname.startsWith('/arcade-sdmg2641c/')) { track(()=>false); return; }
+  if (pathname.startsWith('/arcade-sdmg2641c/')) {
+    track(() => running() && !window.MahjongSave?.paused && !window.MahjongSave?.restoring && !window.sdmg641SessionClosing
+      && Boolean(window.sdmg641Wallet?.canPlay()) && Boolean(window.sdmg641Wallet?.rankState?.().active)
+      && [2,4,5].includes(window.sdmg641Native?.read()?.phase));
+    return;
+  }
+  if (pathname.startsWith('/mahjong-ways-2/') || pathname.startsWith('/wild-bounty-showdown/')) {
+    track(() => Boolean(window.mahjongWaysWallet?.playing()));
+    return;
+  }
   if (pathname.startsWith('/arcade-cjbq/') || pathname.startsWith('/arcade-cjddzsp/') || pathname.startsWith('/arcade-xydn/')) {
     track(() => running() && Boolean(window.cjddzspWallet?.rankState?.().active) && window.cjddzspNative?.read?.()?.bet > 0);
   } else if (pathname.startsWith('/arcade-qiandd/')) {

@@ -206,7 +206,7 @@
     begin(){if(!ready||!owned||busy||spinning||!record||record.pending||closing&&!active)throw Error('请先投币，或等待当前结算');if(!active&&!member&&window.UcgCoinTrial&&!window.UcgCoinTrial.check('wildbountyshowdown'))throw Error('游客试玩已满5局，请登录后继续');spinning=true;lastInput=performance.now();document.dispatchEvent(new Event("pointerdown"));render();},
     roundEnded(value){active=value;},
     end(){spinning=false;render();if(closing&&!active)setTimeout(()=>void exit(),1200);},
-    playing(){return owned&&ready&&!!record?.invested&&!document.hidden&&(active||spinning||performance.now()-lastInput<120000);},
+    playing(){return owned&&ready&&!unloading&&!closing&&!busy&&!record?.pending&&!!record?.invested&&!document.hidden&&(active||spinning||performance.now()-lastInput<120000);},
     async syncRanks(){
       if(rankSync)return rankSync;
       const owner=member?.id;if(!owner)return;
