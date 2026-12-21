@@ -8,9 +8,9 @@ const totals = document.getElementById('machine-total');
 const rounds = document.getElementById('machine-rounds');
 const cache = 'jzcf-public-totals-v1';
 function showTotals(data) {
-  if (!Number.isSafeInteger(data?.invested) || data.invested < 0) return;
+  if (!Number.isSafeInteger(data?.wagered) || data.wagered < 0) return;
   rounds.textContent=Number.isSafeInteger(data.rounds) && data.rounds>=0 ? data.rounds.toLocaleString('zh-CN') : '—';
-  totals.textContent=data.invested.toLocaleString('zh-CN');
+  totals.textContent=data.wagered.toLocaleString('zh-CN');
 }
 try { showTotals(JSON.parse(localStorage.getItem(cache))); } catch {}
 window.addEventListener('jzcf-totals', event=>showTotals(event.detail));
