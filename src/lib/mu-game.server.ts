@@ -2,6 +2,8 @@ import { muAction, muStatus, muWallet, VipError } from './mu-vip.server'
 import { leaderboardDb, memberDb, memberSessionTokenHash, sha256 } from './member-auth.server'
 
 // Guest sessions can load the solo game. Only authenticated accounts can signal or sync.
+// Require a game page session even when playing anonymously.
+const hunts=new Map<string,{scope:string;created:number;last:number;receipt:string}>()
 const recent = new Map<string, { scope: string; id: string; until: number }>()
 async function account(request: Request, fresh: boolean) {
   const hash = await memberSessionTokenHash(request)
@@ -30,8 +32,9 @@ export async function serveMu(request: Request, path: string) {
   if (path === 'heroes') {
     const url = new URL(request.url)
     try {
-      const { wildHeroes, recordHero } = await import('./mu-heroes.server')
+      const { wildHeroes, wildVersion, defeatWild, recordHero } = await import('./mu-heroes.server')
       if (request.method === 'GET') {
+        if(url.searchParams.has('wildVersion'))return Response.json(await wildVersion(leaderboardDb()),{headers})
         const rawMap = url.searchParams.get('map'), rawAfter = url.searchParams.get('after')
         const map = rawMap === null ? undefined : Number(rawMap)
         const after = rawAfter === null ? -1 : Number(rawAfter)
@@ -39,6 +42,17 @@ export async function serveMu(request: Request, path: string) {
         return Response.json(url.searchParams.get('wild')==='1' ? await wildHeroes(leaderboardDb(), after) : [], { headers })
       }
       if (request.method !== 'POST' || request.headers.get('origin') !== url.origin) return fail(403)
+      if(url.searchParams.has('defeat')){
+        if(!request.headers.get('content-type')?.startsWith('application/json')||Number(request.headers.get('content-length'))>256)return fail(400)
+        const scope=(await account(request,true))?.scope??(import.meta.env.DEV?'local-preview':'guest')
+        const session=hunts.get(request.headers.get('x-mu-hunt')||'')
+        if(!session||session.scope!==scope||Date.now()-session.created<3000)return fail(403)
+        if(request.headers.get('x-mu-account')!==scope)return fail(403)
+        const body=await request.json()
+        if(session.receipt!==body?.receipt&&Date.now()-session.last<500)return fail(429)
+        session.last=Date.now();session.receipt=body?.receipt
+        return Response.json(await defeatWild(leaderboardDb(),body),{headers})
+      }
       const user = await account(request, true)
       if (!user) return fail(401)
       if (request.headers.get('x-mu-account') !== user.scope) return fail(403)
@@ -88,7 +102,10 @@ export async function serveMu(request: Request, path: string) {
     const res = await fetch(service + '/' + path, init)
     headers.set('Content-Type', res.headers.get('content-type') || 'application/octet-stream')
     if (path === 'index.html' && res.ok) {
-      const html = (await res.text()).replace('<script src="profile.js">', '<script>window.addEventListener(\'beforeunload\',function(e){e.preventDefault();e.returnValue=true});window.muAccount="' + scope + '";window.muMembership=' + JSON.stringify(level) + '</script><script src="profile.js">')
+      const key=crypto.randomUUID()
+      if(hunts.size>=8192)hunts.delete(hunts.keys().next().value!)
+      hunts.set(key,{scope,created:Date.now(),last:0,receipt:''})
+      const html = (await res.text()).replace('<script src="profile.js">', '<script>window.addEventListener(\'beforeunload\',function(e){e.preventDefault();e.returnValue=true});window.muAccount="' + scope + '";window.muHuntKey="' + key + '";window.muMembership=' + JSON.stringify(level) + '</script><script src="profile.js">')
       const clock = '<script>window.muMemberId=' + JSON.stringify(member?.id ?? null) + '</script><script type="module" src="/shared/mu-member-playtime.js?v=1"></script>'
       return new Response(html.replace('</html>', clock + '</html>'), { headers })
     }

@@ -7,6 +7,7 @@ const capacity = heroPositions.length
 let setup: Promise<void> | undefined
 function init(db: DatabaseLike) {
   return setup ??= (async () => {
+    await db.prepare('CREATE TABLE IF NOT EXISTS mu_wild_state (seat INTEGER PRIMARY KEY, revision INTEGER NOT NULL, revive INTEGER NOT NULL, retired INTEGER NOT NULL, receipt TEXT NOT NULL, slot INTEGER NOT NULL)').run()
     await db.prepare('CREATE TABLE IF NOT EXISTS mu_wild_heroes (seat INTEGER PRIMARY KEY, series INTEGER NOT NULL, combat TEXT NOT NULL)').run()
     await db.prepare('CREATE TABLE IF NOT EXISTS mu_hero_names (label TEXT PRIMARY KEY, owner TEXT NOT NULL, hero TEXT NOT NULL)').run()
     await db.prepare('CREATE TABLE IF NOT EXISTS mu_hero_history (seat INTEGER PRIMARY KEY, owner TEXT NOT NULL, hero TEXT NOT NULL, cycle INTEGER NOT NULL, turn INTEGER NOT NULL, title TEXT NOT NULL, next_name TEXT NOT NULL, look TEXT NOT NULL, receipt TEXT NOT NULL, UNIQUE(owner,hero,cycle,turn))').run()
@@ -21,7 +22,42 @@ function combatData(bytes: Uint8Array) {
 }
 export async function wildHeroes(db:DatabaseLike,after:number) {
   await init(db)
-  return (await db.prepare('SELECT h.seat,h.title,h.turn,w.series,w.combat FROM mu_wild_heroes w JOIN mu_hero_history h ON h.seat=w.seat WHERE w.seat>? ORDER BY w.seat LIMIT 64').bind(after).all()).results
+  return (await db.prepare('SELECT h.seat,h.title,h.turn,w.series,w.combat,COALESCE(s.revision,0) AS revision,COALESCE(s.revive,0) AS revive,COALESCE(s.retired,0) AS retired FROM mu_wild_heroes w JOIN mu_hero_history h ON h.seat=w.seat LEFT JOIN mu_wild_state s ON s.seat=w.seat WHERE w.seat>? ORDER BY w.seat LIMIT 64').bind(after).all()).results
+}
+export async function wildVersion(db:DatabaseLike){
+  await init(db)
+  return db.prepare('SELECT COUNT(*) AS total, COALESCE(SUM(s.revision),0) AS changes FROM mu_wild_heroes w LEFT JOIN mu_wild_state s ON s.seat=w.seat').first()
+}
+
+export async function defeatWild(db:DatabaseLike,body:{seat:number;revision:number;receipt:string}){
+  if(!body||!Number.isInteger(body.seat)||body.seat<0||body.seat>=capacity||
+    !Number.isInteger(body.revision)||body.revision<0||typeof body.receipt!=='string'||!/^[a-f0-9-]{36}$/.test(body.receipt))
+    throw new VipError('分身记录无效')
+  await init(db)
+  if(!db.transaction)throw Error('Transaction required')
+  return db.transaction(async tx=>{
+    if(('dialect' in tx?tx.dialect:'')!=='sqlite')await tx.prepare('LOCK TABLE mu_hero_history IN EXCLUSIVE MODE').run()
+    const row=await tx.prepare('SELECT w.combat,s.revision,s.revive,s.retired,s.receipt,s.slot FROM mu_wild_heroes w LEFT JOIN mu_wild_state s ON s.seat=w.seat WHERE w.seat=?').bind(body.seat).first<{combat:string;revision:number;revive:number;retired:number;receipt:string;slot:number}>()
+    if(!row)throw new VipError('分身不存在')
+    const now=Math.floor(Date.now()/1000)
+    if(row.receipt===body.receipt)return {slot:row.slot,revive:row.revive,retired:row.retired}
+    if(row.retired||row.revive>now||(row.revision||0)!==body.revision)throw new VipError('分身已被击败，正在同步')
+    const bytes=Uint8Array.from(atob(row.combat),c=>c.charCodeAt(0)),slots:number[]=[]
+    for(let i=0;i<12;i++){
+      const j=88+i*10,idx=bytes[j]|((bytes[j+7]&128)<<1)|((bytes[j+9]&240)<<5)
+      if(idx!==8191&&idx!==135&&idx!==143)slots.push(i)
+    }
+    const slot=slots.length?slots[Math.floor(Math.random()*slots.length)]:-1
+    const retired=slot<0?1:0,revive=retired?0:now+7200
+    const claim=await tx.prepare('INSERT INTO mu_wild_state(seat,revision,revive,retired,receipt,slot) VALUES(?,?,?,?,?,?) ON CONFLICT(seat) DO UPDATE SET revision=excluded.revision,revive=excluded.revive,retired=excluded.retired,receipt=excluded.receipt,slot=excluded.slot WHERE mu_wild_state.revision=? AND mu_wild_state.retired=0 AND mu_wild_state.revive<=?')
+      .bind(body.seat,body.revision+1,revive,retired,body.receipt,slot,body.revision,now).run()
+    if(!claim.meta.changes)throw new VipError('分身已被击败，正在同步')
+    if(!retired){
+      bytes.fill(255,88+10*slot,98+10*slot)
+      await tx.prepare('UPDATE mu_wild_heroes SET combat=? WHERE seat=?').bind(btoa(String.fromCharCode(...bytes)),body.seat).run()
+    }
+    return {slot,revive,retired}
+  })
 }
 export async function heroBoard(db: DatabaseLike, map?: number, after = -1) {
   await init(db)
@@ -138,7 +174,7 @@ export async function recordHero(db: DatabaseLike, owner: string, input: unknown
     const target=data.getUint32(1456,true)
     const total=(v:DataView)=>[48,52,56,60].reduce((sum,i)=>sum+v.getUint32(i,true),0)
     const points=total(data)
-    const candidates=await tx.prepare('SELECT w.seat,w.combat FROM mu_wild_heroes w JOIN mu_hero_history h ON h.seat=w.seat WHERE h.turn=?').bind(turn).all<{seat:number;combat:string}>()
+    const candidates=await tx.prepare('SELECT w.seat,w.combat FROM mu_wild_heroes w JOIN mu_hero_history h ON h.seat=w.seat LEFT JOIN mu_wild_state s ON s.seat=w.seat WHERE h.turn=? AND (COALESCE(s.retired,0)=0 OR w.seat=?)').bind(turn,clearOnly?-1:target-1).all<{seat:number;combat:string}>()
     const matched=candidates.results.some(row=>{
       if(!clearOnly && target!==row.seat+1)return false
       const stats=new DataView(Uint8Array.from(atob(row.combat),c=>c.charCodeAt(0)).buffer)

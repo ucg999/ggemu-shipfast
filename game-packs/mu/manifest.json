@@ -3,7 +3,7 @@
   "source": "60ee8b2e442ff497283e368a5e8731f44bf49cb6b60fd06aec7d4b6c0b6a8f04",
   "files": {
     "index.html": {
-      "hash": "91f015e31cd8bd43806209aef011bf3230df51f5a727d1346d0a6a2aeb790692"
+      "hash": "19ebac3fbdbc6bede6fe07208646713be023931fa14cdb095ba886a892b5e37f"
     },
     "author-support.jpg": {
       "hash": "5bde40d891ccdf0e69a99904d50a2017203913475781408cee526a7aa880078d"
@@ -15,13 +15,13 @@
       "hash": "3188c7091e426645a394154580c51b2b024b4a581d53ce9e723945f554446efb"
     },
     "room.js": {
-      "hash": "0b4be18e7c66bb1bdbb1798e8b1c2b0e06a077955b135e0aa9c612488af121e7"
+      "hash": "010e3b17c6689ced880dd8390e98d487555bf3b2e67cbb3f2f097ec6b784a577"
     },
     "personal.js": {
       "hash": "63147e16c744b5087439c69a356a562e6188e01336fe02b305dfedd590c8658e"
     },
     "game.html": {
-      "hash": "43b3a346d520a6c503e873023bcb29267f08e48e27288e4bd0a35e4fe3b95ede"
+      "hash": "59f6dfd37556ab2271f90a964ccbe5fc33b42c3349a4dc64a087e9b61065cca4"
     },
     "style.css": {
       "hash": "8f468c6a33fe9bf8ddbe46c81dbe400f027c9b8368ad225bd3dbfaf93d1e9b90"
@@ -69,7 +69,7 @@
       "hash": "35a79d571ba963a3a4059c3fd8f1fcea7d7b3e8f10150d08ab12d2ad5157fc9c"
     },
     "solo-gear.js": {
-      "hash": "a0eec0f884374be8fc2659b051a219cd632c7a53277a058e650131860f969754"
+      "hash": "48dfc536843662a86b6bce88fb450560993cd08909093828b40394f6e7a89626"
     },
     "mount.js": {
       "hash": "e90fd0171c3de5f3fb50340b6e49126bca2a89c7b079b7c3266929b96e1b7440"
@@ -78,10 +78,10 @@
       "hash": "e5dffa93d0b478964bf6e0f0af3636a57508d3f6927f608824260477484b498a"
     },
     "gear/muserver.js": {
-      "hash": "28315e3affe7c3c6c624ca5906cffd7f0a88f77f9c0a97659544f71b9c2e2922"
+      "hash": "f84a9b02934be07f83e562b5727cd26bf3ceb5ab0b50c5cc02512445436ae737"
     },
     "gear/muserver.wasm": {
-      "hash": "fc5eda4b3b84027fb98987568e0b022b90174a2cedb6ff523ad5430f5f0f346b"
+      "hash": "cff1b21268abdf948c529218f19a2598b8d9ae342e7d5c6bc6dd264326722d13"
     },
     "favicon.ico": {
       "hash": "2ccde69d4327a7d8861d192276a16617cd47c13a142a7805cb080cd7a60f56c9"
