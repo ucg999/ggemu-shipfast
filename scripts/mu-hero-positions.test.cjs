@@ -37,18 +37,13 @@ const gear=(slot,idx,level)=>{const at=88+slot*10;hero.fill(0,at,at+10);hero[at]
 function suit(sub){for(let i=2;i<=6;i++)gear(i,(i+5)*32+sub,10)}
 suit(1)
 const submit=(turn)=>{hero.writeUInt32LE(turn-1,1308);hero.writeUInt32LE(turn,1336)
- return api.recordHero(db,'account',{id:'Knight',turn,title:'hero'+turn,next:'hero'+(turn+1),livePreview:true,look:'00'.repeat(11)+'0a00'+'0a'.repeat(5)+'00',save:hero.toString('base64')})}
-hero.writeUInt32LE(1,1460);gear(0,0,9)
-await assert.rejects(submit(1),/武器/)
-gear(0,0,10)
-await assert.rejects(submit(1),/翅膀/)
-gear(7,384,0)
+ return api.recordHero(db,'account',{id:'Knight',turn,title:'hero'+turn,next:'hero'+(turn+1),livePreview:true,look:'00'.repeat(11)+(turn===5?'0000000105030900':turn>=3?'0000'+'0a'.repeat(5)+'00':'00'.repeat(8)),save:hero.toString('base64')})}
+hero.writeUInt32LE(1,1460);hero.fill(255,88,208)
 await submit(1)
 hero.writeUInt32LE(0,1460)
 await assert.rejects(submit(2),/同转分身/)
 hero.writeUInt32LE(1,1460)
-await assert.rejects(submit(2),/不同/)
-suit(2)
+
 const rival=Buffer.alloc(1308)
 const addRival=n=>{
  rival.writeUInt32LE(n,48)
@@ -68,6 +63,15 @@ const snapshot=Buffer.from(fights[0].combat,'base64')
 assert.equal(snapshot.readUInt32LE(48),800);assert.equal(snapshot[848],17)
 assert.ok(!snapshot.includes('hidden-wallet')&&!snapshot.includes('Knight'))
 assert.equal((await api.wildHeroes(db,fights[0].seat)).length,1)
+suit(1)
+await submit(3)
+await submit(4)
+assert.deepEqual((await api.wildHeroes(db,fights[1].seat)).map(row=>row.series),[1,1])
+// Mixed armour series, below +10, no weapon or wings.
+for(const [i,level] of [0,1,5,3,9].entries())gear(i+2,(i+7)*32+i+1,level)
+await submit(5)
+const mixed=Buffer.from((await api.wildHeroes(db,-1)).at(-1).combat,'base64')
+assert.deepEqual(mixed.subarray(108,158),hero.subarray(108,158))
 assert.deepEqual(await api.recordHero(db,'test',{...req,mode:'verify',...repair}),{verified:true})
 }finally{sql.close()}});
 

@@ -98,11 +98,10 @@ export async function recordHero(db: DatabaseLike, owner: string, input: unknown
     const section = index < 512 ? index >> 5 : Math.floor((index - 512) / 480)
     const sub = index < 512 ? index % 32 : (index - 512) % 480 + 32
     const level = (bytes[at+1] >> 3) & 15
-    if (section !== slot + 5 || level < 10 || (series !== -1 && series !== sub))
-      throw new VipError('请穿齐同系列防具，每件至少 +10，魔剑士免头盔')
+    if (index === 8191) continue
     if (parseInt(look.slice(22+slot*2,24+slot*2),16) !== level)
       throw new VipError('装备已变化，请重新提交形象')
-    series = sub
+    if (section === slot + 5 && series === -1) series = sub
   }
   await init(db)
   if(!db.transaction) throw new Error('Transaction required')
@@ -152,16 +151,9 @@ export async function recordHero(db: DatabaseLike, owner: string, input: unknown
       const section=index<512?index>>5:Math.floor((index-512)/480)
       return {index,section,level:(bytes[at+1]>>3)&15}
     }
-    const weapons=[item(0),item(1)].filter(v=>v.section<=5&&v.index!==135&&v.index!==143)
-    if(!weapons.length||weapons.some(v=>v.level<10))throw new VipError('请装备至少一把 +10 以上武器，双持时两把都须达标')
-    if(item(7).index<384||item(7).index>390)throw new VipError('转生必须装备翅膀')
     for(const slot of [0,1,7]){
       const v=item(slot)
       if(v.index!==8191&&parseInt(look.slice(22+slot*2,24+slot*2),16)!==v.level)throw new VipError('请重新读取装备')
-    }
-    if(prior){
-      const prev=await tx.prepare('SELECT series FROM mu_wild_heroes WHERE seat=?').bind(prior.seat).first<{series:number}>()
-      if(prev?.series===series)throw new VipError('请更换与上一次转生不同的防具套装')
     }
     const row=await tx.prepare('SELECT COUNT(*) AS total FROM mu_hero_history').first<{total:number}>()
     const seat=Number(row?.total)
