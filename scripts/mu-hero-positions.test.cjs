@@ -85,12 +85,11 @@ for(let revision=0;revision<=5;revision++){
  assert.equal(row.revision,revision+1)
  if(revision===5){assert.equal(row.retired,1);assert.equal(result.slot,-1);break}
  assert.equal(row.retired,0)
- assert(Math.abs(row.revive-Math.floor(Date.now()/1000)-7200)<=1)
+ assert.equal(row.revive,0)
  assert(!claimed.has(result.slot));claimed.add(result.slot)
  const data=Buffer.from(row.combat,'base64')
  for(const slot of claimed)assert(data.subarray(88+slot*10,98+slot*10).every(x=>x===255))
- await assert.rejects(api.defeatWild(db,{seat,revision:revision+1,receipt:crypto.randomUUID()}))
- sql.prepare('UPDATE mu_wild_state SET revive=0 WHERE seat=?').run(seat)
+
 }
 await assert.rejects(api.defeatWild(db,{seat,revision:6,receipt:crypto.randomUUID()}))
 assert.equal((await api.wildVersion(db)).changes,6)
