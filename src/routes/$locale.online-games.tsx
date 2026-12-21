@@ -1,3 +1,4 @@
+import { games } from '#/lib/online-games'
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState, useRef } from 'react'
 import { GameFavoriteButton } from '#/components/game-favorite-button'
@@ -10,15 +11,6 @@ export const Route = createFileRoute('/$locale/online-games')({
   head: () => ({ meta: [{ title: '怀旧网游 | UCG999' }] }),
   component: OnlineGames,
 })
-
-const games = [
-  { id: 'mu-classic', name: '奇迹 MU · 怀旧版', cover: '/mu-classic-poster.png', genre: '角色扮演 · 1–5 人' },
-  { id: 'legend-of-mir-2-html5-2001', name: '热血传奇', cover: '/online-mir2.png', genre: '角色扮演' },
-  { id: 'maplestory-html5-2003', name: '冒险岛', cover: '/online-maple.png', genre: '横版冒险' },
-  { id: 'kartrider-html5-2026', name: '跑跑卡丁车', cover: '/online-kart.png', genre: '休闲竞速' },
-  { id: 'bomb-and-bubble-html5-2001', name: '泡泡堂', cover: '/online-bubble.png', genre: '休闲对战' },
-  { id: 'stone-age-online-html5-1999', name: '石器时代', cover: '/online-stone.png', genre: '回合制冒险' },
-]
 
 function OnlineGames() {
   function countEntry(id: string) {
@@ -94,7 +86,7 @@ function OnlineGames() {
           </article>
         })}
       </div>
-      <p className="mt-5 text-sm leading-6">奇迹 MU 支持游客单机试玩，游客进度只保存在当前浏览器，与账号存档分开。登录后可联机，经验和掉落按房主的 VIP 等级计算。</p>
+      <p className="mt-5 text-sm leading-6">奇迹 MU · 怀旧版支持游客单机试玩，游客进度只保存在当前浏览器，与账号存档分开。登录后可联机，经验和掉落按房主的 VIP 等级计算。</p>
       {status === 'guest' && <button className="text-sm underline" onClick={() => { pending.current = true; requestMemberLogin() }}>登录后联机</button>}
     </main>
   </SiteLayout>

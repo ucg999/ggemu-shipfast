@@ -88,7 +88,7 @@ export async function serveMu(request: Request, path: string) {
     const res = await fetch(service + '/' + path, init)
     headers.set('Content-Type', res.headers.get('content-type') || 'application/octet-stream')
     if (path === 'index.html' && res.ok) {
-      const html = (await res.text()).replace('<script src="profile.js">', '<script>window.muAccount="' + scope + '";window.muMembership=' + JSON.stringify(level) + '</script><script src="profile.js">')
+      const html = (await res.text()).replace('<script src="profile.js">', '<script>window.addEventListener(\'beforeunload\',function(e){e.preventDefault();e.returnValue=true});window.muAccount="' + scope + '";window.muMembership=' + JSON.stringify(level) + '</script><script src="profile.js">')
       return new Response(html, { headers })
     }
     return new Response(res.body, { status: res.status, headers })

@@ -1,5 +1,6 @@
+import { games, newMu } from '#/lib/online-games'
 import { getGameDetailReturnUrl } from '#/lib/game-detail-return'
-import { Link, createFileRoute, useNavigate, useRouter, useRouterState } from '@tanstack/react-router'
+import { Link, createFileRoute, useBlocker, useNavigate, useRouter, useRouterState } from '@tanstack/react-router'
 import { useMiniRandomClock } from '#/components/use-mini-random-clock'
 import { MahjongWellbeingNotice, useMahjongWellbeing } from '#/components/use-mahjong-wellbeing'
 import { useServerFn } from '@tanstack/react-start'
@@ -57,7 +58,7 @@ export const Route = createFileRoute('/$locale/games/$gameId/play')({
     const trialGames = ['ghost', 'coin', 'arena'] as const
 
     return {
-      game,
+      game: params.gameId === newMu.id ? { ...game, name: newMu.name, game_cover: newMu.cover } : game,
       trialGame: trialGames[Math.floor(Math.random() * trialGames.length)],
     }
   },
@@ -333,9 +334,17 @@ function LocalizedPlayGamePage() {
     playStartedAtRef.current = Date.now()
   }, [])
 
+  const exitPrompt = lang === 'en' ? 'Exit this game?' : lang === 'zh-TW' ? '確定退出目前遊戲嗎？' : lang === 'ja' ? 'ゲームを終了しますか？' : '确定退出当前游戏吗？'
+  const onlineGame = games.some(entry => entry.id === (game.url_slug || gameId))
+  useBlocker({
+    disabled: !onlineGame || showRecommendations || returnPending || embedSrc === 'about:blank',
+    enableBeforeUnload: true,
+    shouldBlockFn: ({ current, next }) => current.pathname !== next.pathname && !window.confirm(exitPrompt),
+  })
+
   const exitGame = useCallback(() => {
     if (exitingRef.current) return
-    if (!window.confirm(lang === 'en' ? 'Exit this game?' : lang === 'zh-TW' ? '確定退出目前遊戲嗎？' : '确定退出当前游戏吗？')) return
+    if (!window.confirm(exitPrompt)) return
     if (!isProGame) {
       settleAndShowRecommendations()
       return
@@ -358,7 +367,7 @@ function LocalizedPlayGamePage() {
       if (window.crossOriginIsolated) window.location.assign(`/${lang}/PRO`)
       else void navigate({ to: '/$locale/PRO', params: { locale: lang }, search: { platform: undefined } }).catch(() => window.location.assign(`/${lang}/PRO`))
     }, 2_200)
-  }, [collectDueSessionCoins, isProGame, lang, navigate, settleAndShowRecommendations])
+  }, [collectDueSessionCoins, isProGame, lang, navigate, settleAndShowRecommendations, exitPrompt])
 
   useEffect(() => {
     if (showRecommendations || returnPending) return

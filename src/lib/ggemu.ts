@@ -682,6 +682,18 @@ export async function loadCuratedGames(locale: Locale, queries: readonly string[
   return dedupeGames([...additions, ...selected])
 }
 
+// Room titles can be localized or decorated by the upstream service.
+const rankedLiveIds = new Set([
+  '6aa523cd44df121bb82414d1', 'wiggie-waggie-arcade-1994',
+  '6a8fd99f407b36a9717cbf69', 'wow-new-fantasia-arcade-2002',
+  '6a8fd92d407b36a9717cbf4c', 'excelsior-arcade-1995',
+])
+
+function isRankedLiveGame(game: PublicGame) {
+  return rankedLiveIds.has(game._id ?? '') || rankedLiveIds.has(game.url_slug ?? '')
+    || isCoinModeGame(game) || isCoinModeGame(game.original_name)
+}
+
 function localLiveGame(room: PublicGame, catalog: PublicGame[]) {
   const title = (name?: string) => normalizeArcadeMahjongGameName(name?.normalize('NFKC').replace(/\bgcoin\b/gi, '').replace(/[【】()[\]（）]/g,''))
   return catalog.find(g => (g._id && g._id === room._id) || (g.url_slug && g.url_slug === room.url_slug))
@@ -705,7 +717,7 @@ export const searchLiveRooms = createServerFn({ method: 'GET' })
     const hasGCoin = (game: { name?: string; is_gcoin_game?: unknown }) =>
       Number(game.is_gcoin_game) === 1 || /\bgcoin\b/i.test((game.name ?? '').normalize('NFKC'))
     // Confirmed upstream-only live game. Match its identity across localized titles.
-    const candidates = rooms.filter(({ game }) => game && game._id !== '6b1437c165ffd66a835a16d3' && game.url_slug !== 'golden-pig-blessing-fruit-machine-html-2010')
+    const candidates = rooms.filter(({ game }) => game && !isRankedLiveGame(game) && game._id !== '6b1437c165ffd66a835a16d3' && game.url_slug !== 'golden-pig-blessing-fruit-machine-html-2010')
     let catalog: Promise<PublicGame[]> | undefined
     const matchCatalog = async (game: PublicGame) => localLiveGame(game, await (catalog ??= loadMahjongGames('zh-CN')))
     const localLinks = new Map<string,string>()
@@ -715,7 +727,7 @@ export const searchLiveRooms = createServerFn({ method: 'GET' })
       await Promise.all(ids.slice(offset, offset + 8).map(async id => {
         try {
           const { data: game } = await fetchJson<GameDetailResponse>('/api/game/detail', new URLSearchParams({ id }))
-          if (!game) return
+          if (!game || isRankedLiveGame(game)) return
           const roomGame = candidates.find(r => (r.game._id || r.game.url_slug) === id)!.game
           if (hasGCoin(game) || hasGCoin(roomGame)) {
             const local = await matchCatalog({...roomGame, ...game}) ?? await matchCatalog(roomGame)

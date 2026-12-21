@@ -1,3 +1,4 @@
+import { newMu } from './online-games'
 import type { PublicGame } from './ggemu'
 import { getChineseGameGuide } from './chinese-game-guides'
 
@@ -6,6 +7,7 @@ export function getHomeHeroGameName(game: PublicGame, locale: string) {
 }
 
 export function getGameCardDisplayName(game: PublicGame, locale: string) {
+  if (game.url_slug === newMu.id) return newMu.name
   const originalName = game.name?.trim() || (locale === 'en' ? 'Game' : '游戏')
   if (locale === 'zh-CN' || locale === 'zh-TW') {
     const slug = game.url_slug?.trim() || ''

@@ -1,3 +1,4 @@
+import { newMu } from '#/lib/online-games'
 import { PriorityGameOverview } from '#/components/priority-game-overview'
 import { GameDownloadGate } from '#/components/library-collection-gate'
 import {
@@ -110,6 +111,7 @@ export const Route = createFileRoute('/$locale/games/$gameId')({
       chineseGuide,
       game: {
         ...localizedGame,
+        ...(currentId === newMu.id ? { game_cover: newMu.cover } : {}),
         name: getHomeHeroGameName(localizedGame, locale),
       },
       relatedGamesPromise: getRelatedGamePageData({
