@@ -3,7 +3,7 @@ import { leaderboardDb, memberDb, memberSessionTokenHash, sha256 } from './membe
 
 // Guest sessions can load the solo game. Only authenticated accounts can signal or sync.
 // Require a game page session even when playing anonymously.
-const hunts=new Map<string,{scope:string;created:number;last:number;receipt:string}>()
+const hunts=new Map<string,{scope:string;created:number;last:number;receipt:string;victories?:number[]}>()
 const recent = new Map<string, { scope: string; id: string; until: number }>()
 async function account(request: Request, fresh: boolean) {
   const hash = await memberSessionTokenHash(request)
@@ -32,7 +32,7 @@ export async function serveMu(request: Request, path: string) {
   if (path === 'heroes') {
     const url = new URL(request.url)
     try {
-      const { wildHeroes, wildVersion, defeatWild, recordHero } = await import('./mu-heroes.server')
+      const { wildHeroes, wildVersion, wildVictory, defeatWild, recordHero } = await import('./mu-heroes.server')
       if (request.method === 'GET') {
         if(url.searchParams.has('wildVersion'))return Response.json(await wildVersion(leaderboardDb()),{headers})
         const rawMap = url.searchParams.get('map'), rawAfter = url.searchParams.get('after')
@@ -42,13 +42,21 @@ export async function serveMu(request: Request, path: string) {
         return Response.json(url.searchParams.get('wild')==='1' ? await wildHeroes(leaderboardDb(), after) : [], { headers })
       }
       if (request.method !== 'POST' || request.headers.get('origin') !== url.origin) return fail(403)
-      if(url.searchParams.has('defeat')){
+      const victory=url.searchParams.has('victory')
+      if(victory||url.searchParams.has('defeat')){
         if(!request.headers.get('content-type')?.startsWith('application/json')||Number(request.headers.get('content-length'))>256)return fail(400)
         const scope=(await account(request,true))?.scope??(import.meta.env.DEV?'local-preview':'guest')
         const session=hunts.get(request.headers.get('x-mu-hunt')||'')
         if(!session||session.scope!==scope||Date.now()-session.created<3000)return fail(403)
         if(request.headers.get('x-mu-account')!==scope)return fail(403)
         const body=await request.json()
+        if(victory){
+          const now=Date.now()
+          session.victories=(session.victories??[]).filter(t=>now-t<3000)
+          if(session.victories.length>=6)return fail(429)
+          session.victories.push(now)
+          return Response.json(await wildVictory(leaderboardDb(),body),{headers})
+        }
         if(session.receipt!==body?.receipt&&Date.now()-session.last<500)return fail(429)
         session.last=Date.now();session.receipt=body?.receipt
         return Response.json(await defeatWild(leaderboardDb(),body),{headers})

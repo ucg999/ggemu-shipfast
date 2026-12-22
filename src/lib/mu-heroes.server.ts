@@ -9,6 +9,8 @@ function init(db: DatabaseLike) {
   return setup ??= (async () => {
     await db.prepare('CREATE TABLE IF NOT EXISTS mu_wild_state (seat INTEGER PRIMARY KEY, revision INTEGER NOT NULL, revive INTEGER NOT NULL, retired INTEGER NOT NULL, receipt TEXT NOT NULL, slot INTEGER NOT NULL)').run()
     await db.prepare('CREATE TABLE IF NOT EXISTS mu_wild_heroes (seat INTEGER PRIMARY KEY, series INTEGER NOT NULL, combat TEXT NOT NULL)').run()
+    await db.prepare('CREATE TABLE IF NOT EXISTS mu_wild_victories (receipt TEXT PRIMARY KEY, seat INTEGER NOT NULL)').run()
+    await db.prepare('CREATE INDEX IF NOT EXISTS mu_wild_victory_seat ON mu_wild_victories(seat)').run()
     await db.prepare('CREATE TABLE IF NOT EXISTS mu_wild_counts (seat INTEGER PRIMARY KEY, deaths INTEGER NOT NULL)').run()
     await db.prepare('CREATE TABLE IF NOT EXISTS mu_hero_names (label TEXT PRIMARY KEY, owner TEXT NOT NULL, hero TEXT NOT NULL)').run()
     await db.prepare('CREATE TABLE IF NOT EXISTS mu_hero_history (seat INTEGER PRIMARY KEY, owner TEXT NOT NULL, hero TEXT NOT NULL, cycle INTEGER NOT NULL, turn INTEGER NOT NULL, title TEXT NOT NULL, next_name TEXT NOT NULL, look TEXT NOT NULL, receipt TEXT NOT NULL, UNIQUE(owner,hero,cycle,turn))').run()
@@ -33,11 +35,27 @@ function combatData(bytes: Uint8Array) {
 }
 export async function wildHeroes(db:DatabaseLike,after:number) {
   await init(db)
-  return (await db.prepare('SELECT h.seat,h.title,h.turn,w.series,w.combat,COALESCE(c.deaths,0) AS deaths,COALESCE(s.revision,0) AS revision,0 AS revive,COALESCE(s.retired,0) AS retired FROM mu_wild_heroes w JOIN mu_hero_history h ON h.seat=w.seat LEFT JOIN mu_wild_state s ON s.seat=w.seat LEFT JOIN mu_wild_counts c ON c.seat=w.seat WHERE w.seat>? ORDER BY w.seat LIMIT 64').bind(after).all()).results
+  return (await db.prepare('SELECT h.seat,h.title,h.turn,w.series,w.combat,(SELECT COUNT(*) FROM mu_wild_victories v WHERE v.seat=w.seat) AS kills,COALESCE(c.deaths,0) AS deaths,COALESCE(s.revision,0) AS revision,0 AS revive,COALESCE(s.retired,0) AS retired FROM mu_wild_heroes w JOIN mu_hero_history h ON h.seat=w.seat LEFT JOIN mu_wild_state s ON s.seat=w.seat LEFT JOIN mu_wild_counts c ON c.seat=w.seat WHERE w.seat>? ORDER BY w.seat LIMIT 64').bind(after).all()).results
 }
 export async function wildVersion(db:DatabaseLike){
   await init(db)
-  return db.prepare('SELECT COUNT(*) AS total, COALESCE(SUM(s.revision),0) AS changes FROM mu_wild_heroes w LEFT JOIN mu_wild_state s ON s.seat=w.seat').first()
+  return db.prepare('SELECT COUNT(*) AS total, COALESCE(SUM(s.revision),0) AS changes,(SELECT COUNT(*) FROM mu_wild_victories) AS kills FROM mu_wild_heroes w LEFT JOIN mu_wild_state s ON s.seat=w.seat').first()
+}
+
+// One host receipt per player death. No victim identity, loot, or spawn changes.
+export async function wildVictory(db:DatabaseLike,body:{seat:number;revision:number;receipt:string}){
+  if(!body||!Number.isInteger(body.seat)||body.seat<0||body.seat>=capacity||
+    !Number.isSafeInteger(body.revision)||body.revision<0||typeof body.receipt!=='string'||
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(body.receipt))
+    throw new VipError('分身记录无效')
+  await init(db)
+  const result=await db.prepare('INSERT INTO mu_wild_victories(receipt,seat) SELECT ?,w.seat FROM mu_wild_heroes w LEFT JOIN mu_wild_state s ON s.seat=w.seat WHERE w.seat=? AND COALESCE(s.revision,0)=? AND COALESCE(s.retired,0)=0 ON CONFLICT(receipt) DO NOTHING')
+    .bind(body.receipt,body.seat,body.revision).run()
+  if(!result.meta.changes){
+    const previous=await db.prepare('SELECT seat FROM mu_wild_victories WHERE receipt=?').bind(body.receipt).first<{seat:number}>()
+    if(previous?.seat!==body.seat)throw new VipError('分身状态已变更')
+  }
+  return {ok:true}
 }
 
 export async function defeatWild(db:DatabaseLike,body:{seat:number;revision:number;receipt:string}){

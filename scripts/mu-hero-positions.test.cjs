@@ -89,6 +89,14 @@ for(let revision=0;revision<=5;revision++){
  assert(result.slot>=2&&result.slot<=6)
  assert.deepEqual(Buffer.from(row.combat,'base64'),mixed)
 }
+const victory={seat,revision:6,receipt:crypto.randomUUID()}
+assert.equal((await api.wildHeroes(db,seat-1))[0].kills,0)
+await Promise.all([api.wildVictory(db,victory),api.wildVictory(db,victory)])
+await api.wildVictory(db,{...victory,receipt:crypto.randomUUID()})
+for(const bad of [{revision:5},{seat:1500},{receipt:'bad'}])await assert.rejects(api.wildVictory(db,{...victory,receipt:crypto.randomUUID(),...bad}))
+const score=(await api.wildHeroes(db,seat-1))[0]
+assert.deepEqual([score.kills,score.deaths,score.revision],[2,6,6])
+assert.equal((await api.wildVersion(db)).kills,2)
 assert.equal((await api.wildVersion(db)).changes,6)
 const empty=await api.defeatWild(db,{seat:fights[0].seat,revision:0,receipt:crypto.randomUUID()})
 assert.deepEqual(empty,{slot:-1,retired:0,revive:0})
