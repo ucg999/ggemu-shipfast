@@ -47,14 +47,11 @@ export async function defeatWild(db:DatabaseLike,body:{seat:number;revision:numb
       if(idx!==8191&&idx!==135&&idx!==143)slots.push(i)
     }
     const slot=slots.length?slots[Math.floor(Math.random()*slots.length)]:-1
-    const retired=slot<0?1:0,revive=0
+    const retired=0,revive=0
     const claim=await tx.prepare('INSERT INTO mu_wild_state(seat,revision,revive,retired,receipt,slot) VALUES(?,?,?,?,?,?) ON CONFLICT(seat) DO UPDATE SET revision=excluded.revision,revive=excluded.revive,retired=excluded.retired,receipt=excluded.receipt,slot=excluded.slot WHERE mu_wild_state.revision=? AND mu_wild_state.retired=0')
       .bind(body.seat,body.revision+1,revive,retired,body.receipt,slot,body.revision).run()
     if(!claim.meta.changes)throw new VipError('分身已被击败，正在同步')
-    if(!retired){
-      bytes.fill(255,88+10*slot,98+10*slot)
-      await tx.prepare('UPDATE mu_wild_heroes SET combat=? WHERE seat=?').bind(btoa(String.fromCharCode(...bytes)),body.seat).run()
-    }
+    // Loot copies never consume the submitted combat snapshot.
     return {slot,revive,retired}
   })
 }

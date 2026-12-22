@@ -73,7 +73,7 @@ await submit(5)
 const mixed=Buffer.from((await api.wildHeroes(db,-1)).at(-1).combat,'base64')
 assert.deepEqual(mixed.subarray(108,158),hero.subarray(108,158))
 const seat=(await api.wildHeroes(db,-1)).at(-1).seat
-const claimed=new Set()
+
 for(let revision=0;revision<=5;revision++){
  const kill={seat,revision,receipt:crypto.randomUUID()}
  const race=await Promise.allSettled([api.defeatWild(db,kill),api.defeatWild(db,{...kill,receipt:crypto.randomUUID()})])
@@ -83,16 +83,14 @@ for(let revision=0;revision<=5;revision++){
  await assert.rejects(api.defeatWild(db,{...kill,receipt:crypto.randomUUID()}))
  const row=(await api.wildHeroes(db,seat-1))[0]
  assert.equal(row.revision,revision+1)
- if(revision===5){assert.equal(row.retired,1);assert.equal(result.slot,-1);break}
  assert.equal(row.retired,0)
  assert.equal(row.revive,0)
- assert(!claimed.has(result.slot));claimed.add(result.slot)
- const data=Buffer.from(row.combat,'base64')
- for(const slot of claimed)assert(data.subarray(88+slot*10,98+slot*10).every(x=>x===255))
-
+ assert(result.slot>=2&&result.slot<=6)
+ assert.deepEqual(Buffer.from(row.combat,'base64'),mixed)
 }
-await assert.rejects(api.defeatWild(db,{seat,revision:6,receipt:crypto.randomUUID()}))
 assert.equal((await api.wildVersion(db)).changes,6)
+const empty=await api.defeatWild(db,{seat:fights[0].seat,revision:0,receipt:crypto.randomUUID()})
+assert.deepEqual(empty,{slot:-1,retired:0,revive:0})
 assert.deepEqual(await api.recordHero(db,'test',{...req,mode:'verify',...repair}),{verified:true})
 }finally{sql.close()}});
 
