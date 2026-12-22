@@ -3,7 +3,7 @@
   "source": "60ee8b2e442ff497283e368a5e8731f44bf49cb6b60fd06aec7d4b6c0b6a8f04",
   "files": {
     "index.html": {
-      "hash": "d12a9015f9737fea8fb2046a2e50b293748e2a583b148fc4f3e47ed07545efac"
+      "hash": "1572d63c9a092cc35ef7a923748f27e3814eaa9651f8014c45ad4e1ce4a60d65"
     },
     "author-support.jpg": {
       "hash": "5bde40d891ccdf0e69a99904d50a2017203913475781408cee526a7aa880078d"
@@ -15,7 +15,7 @@
       "hash": "3188c7091e426645a394154580c51b2b024b4a581d53ce9e723945f554446efb"
     },
     "room.js": {
-      "hash": "4027f46f9a844d7bb9fc5a033221de47371d0edfa057e552eafe49671bb0e229"
+      "hash": "3395645a5c9b314dbd340bcd0c1f8a41a4781bbb2ecc807a531bfd70442ade60"
     },
     "personal.js": {
       "hash": "63147e16c744b5087439c69a356a562e6188e01336fe02b305dfedd590c8658e"
@@ -81,7 +81,7 @@
       "hash": "ad4c79b3f9aa993aef1d44202cafca4b46f557e28407d53a21ae73113a5d8f35"
     },
     "gear/muserver.wasm": {
-      "hash": "128e6654a43e48ec79d11a9a9c125e233ef949f587eeb47ec51537f9344f6845"
+      "hash": "72ee1b8c551879d243db8e7499e4d5066a93f385ff7974eaaf4a8f1dd8dd825b"
     },
     "favicon.ico": {
       "hash": "2ccde69d4327a7d8861d192276a16617cd47c13a142a7805cb080cd7a60f56c9"
