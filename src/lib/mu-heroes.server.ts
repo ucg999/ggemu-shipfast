@@ -9,8 +9,19 @@ function init(db: DatabaseLike) {
   return setup ??= (async () => {
     await db.prepare('CREATE TABLE IF NOT EXISTS mu_wild_state (seat INTEGER PRIMARY KEY, revision INTEGER NOT NULL, revive INTEGER NOT NULL, retired INTEGER NOT NULL, receipt TEXT NOT NULL, slot INTEGER NOT NULL)').run()
     await db.prepare('CREATE TABLE IF NOT EXISTS mu_wild_heroes (seat INTEGER PRIMARY KEY, series INTEGER NOT NULL, combat TEXT NOT NULL)').run()
+    await db.prepare('CREATE TABLE IF NOT EXISTS mu_wild_counts (seat INTEGER PRIMARY KEY, deaths INTEGER NOT NULL)').run()
     await db.prepare('CREATE TABLE IF NOT EXISTS mu_hero_names (label TEXT PRIMARY KEY, owner TEXT NOT NULL, hero TEXT NOT NULL)').run()
     await db.prepare('CREATE TABLE IF NOT EXISTS mu_hero_history (seat INTEGER PRIMARY KEY, owner TEXT NOT NULL, hero TEXT NOT NULL, cycle INTEGER NOT NULL, turn INTEGER NOT NULL, title TEXT NOT NULL, next_name TEXT NOT NULL, look TEXT NOT NULL, receipt TEXT NOT NULL, UNIQUE(owner,hero,cycle,turn))').run()
+    // The 1.4.5 recovery advanced three revisions without a kill. Match original
+    // submission receipts before seeding these counts, never unrelated seats.
+    const repaired=new Set(['e0ab198643bdbac457a1c43dd6720015080dadc06a2e1a599e1da0665c1fe043','f083a14c67b621f3395b7386cb822c79e05303ccb1853c0007c89205915fcce3','008b698d43723a0d2c708a5368e792521245312f9b63ffe2fb2737bcc772550e'])
+    const legacy=await db.prepare('SELECT s.seat,h.receipt FROM mu_wild_state s JOIN mu_hero_history h ON h.seat=s.seat LEFT JOIN mu_wild_counts c ON c.seat=s.seat WHERE s.seat IN (11,14,22) AND c.seat IS NULL').all<{seat:number;receipt:string}>()
+    for(const row of legacy.results){
+      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(row.receipt))
+      const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
+      if(repaired.has(hash))await db.prepare('INSERT INTO mu_wild_counts(seat,deaths) SELECT seat,revision-1 FROM mu_wild_state WHERE seat=? AND revision>0 ON CONFLICT(seat) DO NOTHING').bind(row.seat).run()
+    }
+    await db.prepare('INSERT INTO mu_wild_counts(seat,deaths) SELECT seat,revision FROM mu_wild_state WHERE revision>0 ON CONFLICT(seat) DO NOTHING').run()
   })().catch(e => { setup=undefined; throw e })
 }
 // Never expose the account, backpack, currency, character ID or save itself.
@@ -22,7 +33,7 @@ function combatData(bytes: Uint8Array) {
 }
 export async function wildHeroes(db:DatabaseLike,after:number) {
   await init(db)
-  return (await db.prepare('SELECT h.seat,h.title,h.turn,w.series,w.combat,COALESCE(s.revision,0) AS revision,0 AS revive,COALESCE(s.retired,0) AS retired FROM mu_wild_heroes w JOIN mu_hero_history h ON h.seat=w.seat LEFT JOIN mu_wild_state s ON s.seat=w.seat WHERE w.seat>? ORDER BY w.seat LIMIT 64').bind(after).all()).results
+  return (await db.prepare('SELECT h.seat,h.title,h.turn,w.series,w.combat,COALESCE(c.deaths,0) AS deaths,COALESCE(s.revision,0) AS revision,0 AS revive,COALESCE(s.retired,0) AS retired FROM mu_wild_heroes w JOIN mu_hero_history h ON h.seat=w.seat LEFT JOIN mu_wild_state s ON s.seat=w.seat LEFT JOIN mu_wild_counts c ON c.seat=w.seat WHERE w.seat>? ORDER BY w.seat LIMIT 64').bind(after).all()).results
 }
 export async function wildVersion(db:DatabaseLike){
   await init(db)
@@ -51,6 +62,7 @@ export async function defeatWild(db:DatabaseLike,body:{seat:number;revision:numb
     const claim=await tx.prepare('INSERT INTO mu_wild_state(seat,revision,revive,retired,receipt,slot) VALUES(?,?,?,?,?,?) ON CONFLICT(seat) DO UPDATE SET revision=excluded.revision,revive=excluded.revive,retired=excluded.retired,receipt=excluded.receipt,slot=excluded.slot WHERE mu_wild_state.revision=? AND mu_wild_state.retired=0')
       .bind(body.seat,body.revision+1,revive,retired,body.receipt,slot,body.revision).run()
     if(!claim.meta.changes)throw new VipError('分身已被击败，正在同步')
+    await tx.prepare('INSERT INTO mu_wild_counts(seat,deaths) VALUES(?,1) ON CONFLICT(seat) DO UPDATE SET deaths=mu_wild_counts.deaths+1').bind(body.seat).run()
     // Loot copies never consume the submitted combat snapshot.
     return {slot,revive,retired}
   })
