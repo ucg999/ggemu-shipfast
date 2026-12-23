@@ -658,7 +658,8 @@ function risingScore(game: PublicGame) {
 }
 
 export async function loadMahjongGames(locale: Locale) {
-  return loadCuratedGames(locale, ARCADE_MAHJONG_GAME_QUERIES, ARCADE_MAHJONG_NEW_GAMES)
+  const games = await loadCuratedGames(locale, [...ARCADE_MAHJONG_GAME_QUERIES, ...ARCADE_MAHJONG_NEW_GAMES.map(game => game.name)], [])
+  return dedupeGames([...ARCADE_MAHJONG_NEW_GAMES.map(game => ({ ...games.find(item => item.url_slug === game.url_slug), ...game })), ...games])
 }
 
 export const getHomeMahjongGames = createServerFn({ method: 'GET' })

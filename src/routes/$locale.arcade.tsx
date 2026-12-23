@@ -211,6 +211,7 @@ function matchesArcadeFilter(game: PublicGame, filter: ArcadeLibraryFilter) {
 export function PlatformModeContent({
   body,
   classic = false,
+  showViews = false,
   description,
   games,
   lang,
@@ -221,6 +222,7 @@ export function PlatformModeContent({
 }: {
   body: string
   classic?: boolean
+  showViews?: boolean
   description: string
   games: Array<PublicGame>
   lang: Locale
@@ -383,7 +385,7 @@ export function PlatformModeContent({
             {visibleGames.map((game) => layout === 'cards' ? (
               <CoinModeGameCard game={game} key={game.url_slug || game._id} lang={lang} />
             ) : layout === 'library-cards' ? (
-              <ArcadeLibraryGameCard game={game} key={game.url_slug || game._id} lang={lang} onClickCapture={requireLogin} />
+              <ArcadeLibraryGameCard game={game} key={game.url_slug || game._id} lang={lang} showViews={showViews} onClickCapture={requireLogin} />
             ) : (
               <ArcadeGameRow game={game} key={game.url_slug || game._id} lang={lang} />
             ))}
@@ -399,7 +401,7 @@ export function PlatformModeContent({
   )
 }
 
-function ArcadeLibraryGameCard({ game, lang, onClickCapture }: { game: PublicGame; lang: Locale; onClickCapture?: (event: MouseEvent<HTMLAnchorElement>) => void }) {
+function ArcadeLibraryGameCard({ game, lang, onClickCapture, showViews = false }: { game: PublicGame; lang: Locale; showViews?: boolean; onClickCapture?: (event: MouseEvent<HTMLAnchorElement>) => void }) {
   const gameId = game.url_slug?.trim() || game._id?.trim() || ''
   const displayName = getGameCardDisplayName(game, lang)
   const categories = game.categories?.slice(0, 1).join('')
@@ -413,7 +415,7 @@ function ArcadeLibraryGameCard({ game, lang, onClickCapture }: { game: PublicGam
         <GameCardPreviewVideo src={game.game_video} />
       </figure>
       <div className="p-2.5 sm:py-4">
-        <h2 className="truncate text-sm font-semibold sm:text-lg" title={displayName}>{displayName}</h2>
+        <div className="flex items-center gap-2"><h2 className="min-w-0 flex-1 truncate text-sm font-semibold sm:text-lg" title={displayName}>{displayName}</h2>{showViews && <span className="ml-auto flex shrink-0 items-center gap-1 text-xs tabular-nums text-black/50" title="浏览次数" aria-label={`浏览次数 ${game.views_count ?? 0}`}><i className="ri-heart-line" aria-hidden="true" />{Math.max(0, game.views_count ?? 0).toLocaleString(lang)}</span>}</div>
         <p className="mt-1.5 overflow-hidden text-ellipsis whitespace-nowrap text-[9px] text-black/55 sm:mt-2 sm:text-xs">
           <span>{game.platform ? getPlatformLabel(game.platform, lang) : 'Arcade'}</span>
           {language ? <> · <span>{language}</span></> : null}

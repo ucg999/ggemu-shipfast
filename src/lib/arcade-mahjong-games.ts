@@ -23,6 +23,11 @@ export const CLASSIC_OLD_GAMES = [
 ] as const satisfies readonly PublicGame[]
 
 export const ARCADE_MAHJONG_NEW_GAMES = [
+  {"name":"街机水浒传","platform":"HTML5","url_slug":"jie-ji-shui-hu-zhuan-html5-1997","game_cover":"https://storage.ggemu.com/games/6b2ae60c57d8feff7dcdcf6d/game_cover.webp"},
+  {"name":"欢乐六合一","platform":"Arcade","url_slug":"huan-le-liu-he-yi-arcade-2004","game_cover":"https://storage.ggemu.com/games/6b2918510e4e832395cacfea/game_cover.webp"},
+  {"name":"数字乐园","platform":"HTML5","url_slug":"shu-zi-le-yuan-html5-2008","game_cover":"https://storage.ggemu.com/games/6b29026b0e4e832395c6a24d/game_cover.webp"},
+  {"name":"王牌对决","platform":"HTML5","url_slug":"wang-pai-dui-jue-html5-2008","game_cover":"https://storage.ggemu.com/games/6b2901320e4e832395c668f5/game_cover.webp"},
+  {"name":"鲨鱼大亨","platform":"HTML5","url_slug":"sha-yu-da-heng-html5-2008","game_cover":"https://storage.ggemu.com/games/6b2900060e4e832395c631bf/game_cover.webp"},
   { name: '不倒翁一代', platform: 'HTML5', url_slug: 'bu-dao-weng-1-html5-2008', game_cover: 'https://storage.ggemu.com/games/6b22270bde1fa3e1c43e89ee/game_cover.webp' },
   { name: '不倒翁二代', platform: 'HTML5', url_slug: 'bu-dao-weng-2-html5-2008', game_cover: 'https://storage.ggemu.com/games/6b222789de1fa3e1c43e9f1d/game_cover.webp' },
   { name: '超级憋七', platform: 'HTML5', url_slug: 'super-bie-qi-html5-2008', game_cover: 'https://storage.ggemu.com/games/6b1fed1e41359e9e4a4b403f/game_cover.webp' },

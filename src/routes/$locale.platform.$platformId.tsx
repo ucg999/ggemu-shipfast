@@ -220,6 +220,7 @@ function PlatformModePage() {
     {modeId === 'coin' ? <CoinMachineWelcome lang={lang} /> : null}
     <PlatformModeContent
       classic={modeId === 'classic'}
+      showViews={modeId === 'mahjong'}
       body={copy.subtitle}
       description={copy.description}
       games={games}
