@@ -1,6 +1,17 @@
 import type { PublicGame } from './ggemu'
 export const PRIORITY_GAME_SEO_UPDATED_AT = '2026-11-26'
 export const PRIORITY_GAME_SEO:Record<string,{updatedAt?:string;title:string;description:string;intro:string;faqs:{question:string;answer:string}[]}>={
+ 'kartrider-html5-2026': {
+  updatedAt: '2026-12-23',
+  title: '跑跑卡丁车网页版｜KartRider 在线玩与漂移过弯技巧',
+  description: '在浏览器打开《跑跑卡丁车》（KartRider）HTML5 版，点击「开始游戏」即可进入。新手可以跟着入弯、漂移和出弯三步练习，学会判断起漂时机，减少撞墙和出弯掉速。',
+  intro: '选一个接着长直道的弯，先正常开一圈，记住出弯时车头朝向哪里。下一圈只改变起漂的位置。哪条路线能让你更早摆正车头、沿直道加速，就先把它练熟。',
+  faqs: [
+   {question: '跑跑卡丁车网页版需要下载客户端吗？', answer: '这个 HTML5 版本可以直接在浏览器中打开。点击「开始游戏」，等待游戏资源加载完成即可。'},
+   {question: '漂移时总撞外墙，应该怎么调整？', answer: '如果刚入弯就冲向外墙，下一圈试着提前一点减速。若已经过了弯心才擦墙，试着早点结束漂移，给车身留出回正的空间。'},
+   {question: '每个弯都需要漂移吗？', answer: '缓弯可以先试着直接转向通过。遇到急弯，再比较普通转向和短漂的出弯速度。连续弯还要看出弯后能否顺利接上下一个弯。'},
+  ],
+ },
  'grand-theft-auto-iii-html5-2001':{
   "updatedAt": "2026-12-10",
   "title": "GTA 3 自由城网页版｜侠盗猎车手 III 在线玩与入门指南",
@@ -57,4 +68,23 @@ export const PRIORITY_GAME_SEO:Record<string,{updatedAt?:string;title:string;des
   intro:'这里是拳皇97大蛇版（KOF97 Plus）的独立入口，与街机原版分开提供。改版中的可选角色与游戏规则请以实际选人界面为准；想体验原版规则，可以通过下方链接切换到拳皇97街机原版。',
   faqs:[{question:'拳皇97大蛇版是原版吗？',answer:'不是同一个版本。本站把KOF97 Plus大蛇版与拳皇97街机原版分别提供，方便按自己的偏好选择。'},{question:'大蛇版怎样选择隐藏角色？',answer:'先完成投币并进入选人界面，查看当前改版实际提供的角色。不同改版的角色和选择方法可能不同，不保证所有版本使用相同秘技。'},{question:'拳皇97大蛇版和原版使用同一份存档吗？',answer:'不同版本可能使用不同ROM或核心状态，请分别保存，不要直接混用即时存档。'}]}
 }
-export function getPriorityGameSeo(game:PublicGame){return PRIORITY_GAME_SEO[game.url_slug||'']}
+const kartEnglish = {
+ updatedAt: '2026-12-23',
+ title: 'Play KartRider Online | Browser Racing & Drifting Guide',
+ description: 'Play KartRider in your browser with no client download. Learn when to drift, how to avoid the outside wall and how to carry speed onto the straight.',
+ intro: 'Pick a corner that leads onto a long straight. Drive through it once without drifting, then try a short drift on the next lap. Use the same roadside marker each time and compare how soon you can straighten the kart and accelerate.',
+ faqs: [
+  {question: 'Do I need to download KartRider to play?', answer: 'No client download is needed for this HTML5 version. Use the play button above and wait for the game to load in your browser.'},
+  {question: 'Why do I keep hitting the outside wall?', answer: 'If you run wide as you enter the turn, slow down a little earlier. If you clip the wall on the way out, end the drift sooner so you have room to straighten up.'},
+  {question: 'Should I drift around every corner?', answer: 'Try steering through gentle bends without drifting. On tighter turns, compare your exit speed with and without a short drift. For a sequence of bends, check where each exit puts you for the next turn.'},
+ ],
+}
+
+export function getPriorityGameSeoById(id: string, locale: string) {
+ if (locale === 'en' && id === 'kartrider-html5-2026') return kartEnglish
+ return locale === 'zh-CN' ? PRIORITY_GAME_SEO[id] : undefined
+}
+
+export function getPriorityGameSeo(game: PublicGame, locale = 'zh-CN') {
+ return getPriorityGameSeoById(game.url_slug || '', locale)
+}

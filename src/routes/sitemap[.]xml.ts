@@ -1,4 +1,4 @@
-import { PRIORITY_GAME_SEO, PRIORITY_GAME_SEO_UPDATED_AT } from '#/lib/priority-game-seo'
+import { getPriorityGameSeoById, PRIORITY_GAME_SEO_UPDATED_AT } from '#/lib/priority-game-seo'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { fetchGameDeals } from '#/lib/game-deals.server'
@@ -295,6 +295,7 @@ function buildSitemapEntries(
 
     entries.push({locale,loc:toAbsoluteLocalizedUrl(origin,locale,'/pokemon'),path:'/pokemon',lastmod:'2026-11-26',changefreq:'weekly',priority:0.8})
     for (const game of games) {
+      const profile = getPriorityGameSeoById(getGameRouteId(game), locale)
       const gameId = encodeURIComponent(getGameRouteId(game))
       const path = `/games/${gameId}`
 
@@ -302,7 +303,7 @@ function buildSitemapEntries(
         locale,
         loc: toAbsoluteLocalizedUrl(origin, locale, path),
         path,
-        lastmod: locale === 'zh-CN' && PRIORITY_GAME_SEO[getGameRouteId(game)] ? (PRIORITY_GAME_SEO[getGameRouteId(game)].updatedAt ?? PRIORITY_GAME_SEO_UPDATED_AT) : undefined,
+        lastmod: profile ? (profile.updatedAt ?? PRIORITY_GAME_SEO_UPDATED_AT) : undefined,
         changefreq: 'weekly',
         priority: 0.8,
       })

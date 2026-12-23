@@ -1,4 +1,4 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute, redirect } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
 import {
@@ -21,6 +21,14 @@ export const Route = createFileRoute('/$locale/blog/$blogId')({
   loader: async ({ params }) => {
     const locale = normalizeLocale(params.locale)
     const localPost = getLocalBlogPost(params.blogId, locale)
+    const chinesePost = !localPost && getLocalBlogPost(params.blogId, 'zh-CN')
+    if (chinesePost) {
+      throw redirect({
+        to: '/$locale/blog/$blogId',
+        params: { locale: 'zh-CN', blogId: chinesePost.slug },
+        replace: true,
+      })
+    }
     const detail = localPost
       ? {
           blogPost: localPost,

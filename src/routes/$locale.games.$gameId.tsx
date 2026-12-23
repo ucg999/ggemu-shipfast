@@ -104,7 +104,9 @@ export const Route = createFileRoute('/$locale/games/$gameId')({
     })
     const currentId = getGameRouteId(detail.game) || params.gameId
     const chineseGuide = locale === 'zh-CN' ? getChineseGameGuide(detail.game) : undefined
-    const localizedGame = applyChineseGameGuide(detail.game, chineseGuide)
+    const localizedGame = locale === 'en' && currentId === 'kartrider-html5-2026'
+      ? { ...detail.game, name: 'KartRider', keywords: 'KartRider, PopKart, KartRider online, kart racing, drifting' }
+      : applyChineseGameGuide(detail.game, chineseGuide)
 
     return {
       ...detail,
@@ -254,7 +256,7 @@ function buildGameStructuredData({
     genre: game.categories,
     inLanguage: game.languages,
     numberOfPlayers: game.players,
-    publisher: game.developer
+    publisher: game.developer && !(game.url_slug === 'kartrider-html5-2026' && game.developer === 'UNKNOWN')
       ? {
           '@type': 'Organization',
           name: game.developer,
@@ -440,6 +442,11 @@ function LocalizedGameDetailPage() {
               <h1 className="max-w-4xl text-3xl font-semibold leading-tight sm:text-5xl">
                 {game.name}
               </h1>
+              {(lang === 'zh-CN' || lang === 'en') && gameId === 'kartrider-html5-2026' && (
+                <p className="text-sm leading-6 text-base-content/75">
+                  {lang === 'en' ? 'KartRider · HTML5 racing' : 'KartRider · HTML5 休闲竞速'}{' '}<a className="link link-primary" href="#kart-corners">{lang === 'en' ? 'Learn how to drift' : '查看漂移过弯技巧'} ↓</a>
+                </p>
+              )}
 
               <div className="relative flex items-start gap-3">
                 <div className="min-w-0 flex-1 lg:flex-none">
@@ -600,7 +607,9 @@ function GameInformationSections({
             label={labels.platform}
             value={game.platform ? getPlatformLabel(game.platform, lang) : undefined}
           />
-          <Fact icon="ri-building-2-line" label={labels.developer} value={game.developer} />
+          {!(game.url_slug === 'kartrider-html5-2026' && game.developer === 'UNKNOWN') && (
+            <Fact icon="ri-building-2-line" label={labels.developer} value={game.developer} />
+          )}
           <Fact icon="ri-calendar-line" label={labels.released} value={game.released_year} />
           <Fact icon="ri-user-line" label={labels.players} value={String(game.players ?? 1)} />
           <Fact icon="ri-price-tag-3-line" label={labels.categories} value={categories.join('、')} />

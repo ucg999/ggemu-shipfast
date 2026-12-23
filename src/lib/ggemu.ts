@@ -1,3 +1,4 @@
+import { notFound } from '@tanstack/react-router'
 import { ARCADE_MAHJONG_NEW_GAMES, ARCADE_MAHJONG_GAME_QUERIES, normalizeArcadeMahjongGameName } from './arcade-mahjong-games'
 import { createServerFn } from '@tanstack/react-start'
 
@@ -293,6 +294,9 @@ async function fetchJson<T>(path: string, params: URLSearchParams) {
   if (cached) publicApiCache.delete(url)
 
   const value = fetchWithTimeoutRetry(url).then(async (response) => {
+    if (response.status === 404 && (path === '/api/game/detail' || path.startsWith('/api/blog-posts/'))) {
+      throw notFound()
+    }
     if (!response.ok) throw new Error(`GGEMU API request failed with ${response.status}`)
     return response.json() as Promise<T>
   })

@@ -43,7 +43,7 @@ export function getHomeFaqs(locale: Locale) {
 }
 
 export function getGameDetailFaqs(game: PublicGame, locale: Locale) {
-  const priority = locale === 'zh-CN' ? getPriorityGameSeo(game) : undefined
+  const priority = getPriorityGameSeo(game, locale)
   if (priority) return priority.faqs
   const name = game.name?.trim() || 'this game'
   const platform = game.platform?.trim()
@@ -149,7 +149,7 @@ function truncateText(value: string, maxLength: number) {
 }
 
 export function buildGameDetailSeo(game: PublicGame, locale: Locale) {
-  const priority = locale === 'zh-CN' ? getPriorityGameSeo(game) : undefined
+  const priority = getPriorityGameSeo(game, locale)
   if (priority) return { title: priority.title, description: priority.description, keywords: game.keywords || '' }
   const name = game.name?.trim() || 'Retro Game'
   const platform = game.platform?.trim()
