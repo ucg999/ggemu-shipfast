@@ -1,3 +1,7 @@
+import { RaidenVisitCount } from '#/components/raiden-visit-count'
+import { PspLikeButton } from '#/components/psp-like-button'
+import { gameCardLinkEvents } from '#/components/game-card-entry'
+import { getPokemonTopicViews } from '#/lib/pokemon-topic-views'
 import { getLocalizedSeoLinks } from '#/lib/seo'
 import { useMemo, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
@@ -9,9 +13,11 @@ import { getCachedImageUrl } from '#/lib/image-url'
 
 export const Route = createFileRoute('/$locale/pokemon')({
  head:({params})=>({links:getLocalizedSeoLinks({locale:normalizeLocale(params.locale),origin:'https://ucg999.com',path:'/pokemon'}),meta:[{title:'宝可梦专题｜口袋妖怪游戏合集'},{name:'description',content:'宝可梦、口袋妖怪、神奇宝贝系列游戏合集，包含GBA、GB、GBC、NDS、N64、小工具与卡带游戏。'}]}),
+ loader:()=>getPokemonTopicViews(),
  component:PokemonTopicPage,
 })
 function PokemonTopicPage(){
+ const views=Route.useLoaderData()
  const locale=normalizeLocale(Route.useParams().locale)
  const english=locale==='en',traditional=locale==='zh-TW'
  const title=english?'Pokémon Collection':traditional?'寶可夢專題':'宝可梦专题'
@@ -34,11 +40,16 @@ function PokemonTopicPage(){
    <nav aria-label={english?'Platforms':'游戏平台'} className="mb-4 flex flex-wrap gap-2">{['all',...platforms].map(value=><button type="button" key={value} aria-pressed={platform===value} onClick={()=>setPlatform(value)} className={`rounded-full border px-3 py-1.5 text-xs transition ${platform===value?'border-red-500 bg-red-500 text-white':'border-base-300 bg-base-200 hover:border-red-400'}`}>{value==='all'?(english?'All':'全部'):getPlatformLabel(value,locale)}</button>)}</nav>
    <p className="mb-2 text-xs text-base-content/55" aria-live="polite">{english?`${visible.length} games`:`共 ${visible.length} 款游戏`}</p>
    <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
-    {visible.map(game=><a key={game.id} href={game.href} className="group block min-w-0" aria-label={game.title}>
-     <div className={`overflow-hidden rounded-lg border border-base-300 bg-base-200`}><img alt={game.title} src={getCachedImageUrl(game.cover,320)} width={320} height={320} loading="lazy" decoding="async" className={`aspect-square w-full object-cover transition group-hover:scale-105`}/></div>
-     <h2 className="mt-1.5 line-clamp-2 text-xs font-semibold leading-snug sm:text-sm">{game.title}</h2>
+    {visible.map(game=>{
+     const localId=game.id.slice(game.id.indexOf(':')+1)
+     const heartId=game.source==='cartridge'?'gb-'+localId:localId
+     const entryEvents=game.source==='library'?{}:gameCardLinkEvents(heartId,game.source==='cartridge'?'psp':'arcade')
+     return <div key={game.id} className="group block min-w-0">
+     <a href={game.href} {...entryEvents} aria-label={game.title}>
+     <div className={`overflow-hidden rounded-lg border border-base-300 bg-base-200`}><img alt={game.title} src={getCachedImageUrl(game.cover,320)} width={320} height={320} loading="lazy" decoding="async" className={`aspect-square w-full object-cover transition group-hover:scale-105`}/></div></a>
+     <div className="mt-1.5 flex items-center gap-1.5"><h2 className="min-w-0 flex-1 line-clamp-2 text-xs font-semibold leading-snug sm:text-sm"><a href={game.href} {...entryEvents}>{game.title}</a></h2>{game.source==='minitool'?<RaidenVisitCount game={heartId} title={game.title}/>:game.source==='cartridge'?<PspLikeButton gameId={heartId} locale={locale}/>:<span className="ml-auto flex shrink-0 items-center gap-1 text-xs tabular-nums text-base-content/50" title={english?'Views':'浏览次数'} aria-label={views[game.id]==null?(english?'View count unavailable':'浏览次数暂不可用'):`${english?'Views':'浏览次数'} ${views[game.id]}`}><i className="ri-heart-line" aria-hidden="true"/>{views[game.id]?.toLocaleString(locale)??'—'}</span>}</div>
      <p className="mt-1 text-[10px] text-base-content/60 sm:text-xs">{getPlatformLabel(game.platform,locale)}{game.year?` · ${game.year}`:''}{game.source!=='library'?` · ${sourceLabels[game.source]}`:''}</p>
-    </a>)}
+    </div>})}
    </div>
    {!visible.length?<p className="py-12 text-center text-sm text-base-content/60">{english?'No games found.':'没有找到相关游戏，试试其他名称或平台。'}</p>:null}
   </section>

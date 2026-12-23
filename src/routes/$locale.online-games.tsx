@@ -1,3 +1,4 @@
+import { getGameDetail } from '#/lib/ggemu'
 import { games } from '#/lib/online-games'
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState, useRef } from 'react'
@@ -9,10 +10,15 @@ import { MEMBER_SESSION_EVENT, requestMemberLogin } from '#/lib/member-client'
 
 export const Route = createFileRoute('/$locale/online-games')({
   head: () => ({ meta: [{ title: '怀旧网游 | UCG999' }] }),
+  loader: async () => Object.fromEntries(await Promise.all(games.filter(game => game.id !== 'mu-classic').map(async game => {
+    const detail = await getGameDetail({ data: { id: game.id } }).catch(() => null)
+    return [game.id, typeof detail?.views_count === 'number' ? Math.max(0, detail.views_count) : null] as const
+  }))),
   component: OnlineGames,
 })
 
 function OnlineGames() {
+  const views = Route.useLoaderData()
   function countEntry(id: string) {
     void addPspGameLike(id).catch(() => {})
   }
@@ -72,13 +78,13 @@ function OnlineGames() {
                 <h2 className="text-sm font-bold sm:text-lg">{name}</h2>
                 <p className="mt-1 text-xs text-slate-500">{genre}</p>
               </div>
-              <PspLikeButton displayOnly className="psp-library-like" gameId={id} locale={locale} />
+              {mu ? <PspLikeButton displayOnly className="psp-library-like" gameId={id} locale={locale} /> : <span className="ml-auto flex shrink-0 items-center gap-1 text-xs tabular-nums text-black/50" title="浏览次数" aria-label={views[id] == null ? '浏览次数暂不可用' : `浏览次数 ${views[id]}`}><i className="ri-heart-line" aria-hidden="true" />{views[id]?.toLocaleString(locale) ?? '—'}</span>}
             </div>
           </>
           const style = 'block w-full cursor-pointer text-left transition hover:brightness-105 focus-visible:outline-offset-[-3px]'
           return <article key={id} className="overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-900 shadow-sm">
             {mu ? <button type="button" className={style} onClick={start} id="mu-launch" disabled={status === 'loading'}>{content}</button>
-              : <a className={style} href={'/' + locale + '/games/' + id} onClick={() => countEntry(id)}>{content}</a>}
+              : <a className={style} href={'/' + locale + '/games/' + id}>{content}</a>}
             <div className="mx-2 flex items-center justify-between border-t border-slate-100 py-2 sm:mx-4">
               <span className="text-xs text-slate-600">{mu && status === 'guest' ? '游客单机 · 登录联机' : '单机 · 联机'}</span>
               <GameFavoriteButton className="btn-xs border-0 text-xs [&>span]:hidden" gameId={id} name={name} platform="怀旧网游" cover={cover} locale={locale} />
