@@ -1,3 +1,4 @@
+import { injectMuBootstrap } from './mu-bootstrap'
 import { muAction, muStatus, muWallet, VipError } from './mu-vip.server'
 import { leaderboardDb, memberDb, memberSessionTokenHash, sha256 } from './member-auth.server'
 
@@ -113,7 +114,7 @@ export async function serveMu(request: Request, path: string) {
       const key=crypto.randomUUID()
       if(hunts.size>=8192)hunts.delete(hunts.keys().next().value!)
       hunts.set(key,{scope,created:Date.now(),last:0,receipt:''})
-      const html = (await res.text()).replace('<script src="profile.js">', '<script>window.addEventListener(\'beforeunload\',function(e){e.preventDefault();e.returnValue=true});window.muAccount="' + scope + '";window.muHuntKey="' + key + '";window.muMembership=' + JSON.stringify(level) + '</script><script src="profile.js">')
+      const html = injectMuBootstrap(await res.text(), '<script>window.addEventListener(\'beforeunload\',function(e){e.preventDefault();e.returnValue=true});window.muAccount="' + scope + '";window.muHuntKey="' + key + '";window.muMembership=' + JSON.stringify(level) + '</script>')
       const clock = '<script>window.muMemberId=' + JSON.stringify(member?.id ?? null) + '</script><script type="module" src="/shared/mu-member-playtime.js?v=1"></script>'
       return new Response(html.replace('</html>', clock + '</html>'), { headers })
     }
