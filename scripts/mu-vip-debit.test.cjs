@@ -49,3 +49,17 @@ test('VIP2 life and VIP3 creation amounts, shared daily cap and retries',async()
  await assert.rejects(box.exports.muAction(db,coins,{scope:'a',id:'a'},tooMany),/最多 1/)
  sql.close()
 })
+
+test('shared gem debit affects only the requested gem in the account bank',async()=>{
+ for(const [action,offset] of [['life',12],['creation',16]]){
+  const bytes=Buffer.alloc(1492);bytes.write('Hero',19);bytes[1472]=19
+  const bank=Buffer.alloc(20);bank.writeUInt32LE(120001,offset)
+  const files={'char_Hero.dat':bytes.toString('base64'),'gems.dat':bank.toString('base64')}
+  const body={role:'Hero',action,qty:1,before:await seal(files)}
+  bank.writeUInt32LE(120000,offset)
+  const after=()=>seal({...files,'gems.dat':bank.toString('base64')})
+  await check({...body,after:await after()})
+  bank[0]++
+  await assert.rejects(check({...body,after:await after()}))
+ }
+})

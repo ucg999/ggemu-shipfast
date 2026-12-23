@@ -54,11 +54,14 @@ async function checkDebit(body:any){
   const before=await saveFiles(body.before),after=await saveFiles(body.after)
   const file='char_'+body.role+'.dat'
   const bytes=Uint8Array.from(atob(before[file]),c=>c.charCodeAt(0))
-  if(![1336,1472].includes(bytes.length)||String.fromCharCode(...bytes.slice(19,30)).split('\0')[0]!==body.role)throw Error()
-  const v=new DataView(bytes.buffer),offset=body.action==='life'?1328:1332,count=v.getUint32(offset,true)
-  if(count<body.qty||count>99999)throw Error()
+  if(![1336,1472,1492].includes(bytes.length)||String.fromCharCode(...bytes.slice(19,30)).split('\0')[0]!==body.role)throw Error()
+  const shared=Object.hasOwn(before,'gems.dat')
+  const bank=shared?Uint8Array.from(atob(before['gems.dat']),c=>c.charCodeAt(0)):bytes
+  if(shared&&bank.length!==20)throw Error()
+  const v=new DataView(bank.buffer),offset=(shared?0:1316)+(body.action==='life'?12:16),count=v.getUint32(offset,true)
+  if(count<body.qty||count>(shared?499995:99999))throw Error()
   v.setUint32(offset,count-body.qty,true)
-  before[file]=btoa(String.fromCharCode(...bytes))
+  before[shared?'gems.dat':file]=btoa(String.fromCharCode(...bank))
   if(JSON.stringify(before)!==JSON.stringify(after))throw Error()
  }catch{throw new VipError('兑换宝石不足或存档校验失败')}
 }

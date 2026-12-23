@@ -145,7 +145,7 @@ export async function recordHero(db: DatabaseLike, owner: string, input: unknown
       !/^.{4,10}$/.test(next.replace(/[一-鿿]/g,'xx'))||/^Z[QT][A-Z0-9]{8}$/i.test(next)||
       next.toLowerCase()===title.toLowerCase()) throw new VipError('请使用不同的新名字，长度 4～10 格，汉字占两格')
   const bytes=Uint8Array.from(atob(save), c=>c.charCodeAt(0))
-  if(bytes.length!==1472) throw bad()
+  if(bytes.length!==1472&&bytes.length!==1492) throw bad()
   const data=new DataView(bytes.buffer)
   const turn=data.getUint32(1308,true)+1,cycle=data.getUint32(1312,true)
   if(turn>10000||data.getUint16(30,true)!==400||data.getUint32(1336,true)!==turn||
