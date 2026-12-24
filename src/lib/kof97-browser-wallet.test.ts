@@ -32,7 +32,7 @@ function setup(member=false,shared?:Map<string,string>){
   else if(body.action==='continue'){ticket.risk=true;result={balance:bank}}
   else{
    if(body.outcome==='cashout'&&ticket.risk)return {ok:false,status:400,json:async()=>({error:'已继续挑战'})}
-   if(!ticket.end){const amount=body.outcome==='loss'?0:body.outcome==='cancel'?ticket.stake:ticket.stake*2**(ticket.clears-1);bank+=amount;ticket.end={amount,balance:bank,outcome:body.outcome,clears:ticket.clears}}
+   if(!ticket.end){const amount=body.outcome==='loss'?0:body.outcome==='cancel'?ticket.stake:ticket.stake*[0,1,2,3,5,8,10][ticket.clears];bank+=amount;ticket.end={amount,balance:bank,outcome:body.outcome,clears:ticket.clears}}
    result=ticket.end
   }
   if(failApi===body.action){failApi='';throw Error('connection lost after commit')}
@@ -78,33 +78,55 @@ test('cashout during a continued battle is rejected without poisoning the subseq
 async function fullClear(t:ReturnType<typeof setup>){t.choose(10);await t.pay().start('kyo');for(let n=1;n<=6;n++){if(n>1)await t.pay().continue();await t.pay().progress(n,n*200)}await t.pay().finish('win')}
 test('free Orochi continuation unlocks only after the six-boss clear; each win pays once and loss keeps payouts',async()=>{
  for(const member of [false,true]){
-  const t=setup(member);await t.ready();await assert.rejects(t.pay().startOrochi(),/解锁/);await fullClear(t);assert(t.pay().orochiReady);assert.equal(member?t.bank():t.balance(),1310)
+  const t=setup(member);await t.ready();await assert.rejects(t.pay().startOrochi(),/解锁/);await fullClear(t);assert(t.pay().orochiReady);assert.equal(member?t.bank():t.balance(),1090)
   await assert.rejects(t.pay().finish('win'),/35/);assert(t.pay().orochiReady)
-  const opened=await t.pay().startOrochi();assert.equal(opened.order.length,35);assert.equal(new Set(opened.order).size,35);assert.equal(member?t.bank():t.balance(),1310)
-  await t.pay().progress(1,200,opened.order[0]);assert.equal(member?t.bank():t.balance(),1320)
-  await t.pay().progress(1,200,opened.order[0]);assert.equal(member?t.bank():t.balance(),1320)
-  await t.pay().continue();await t.pay().progress(2,400,opened.order[1]);assert.equal(member?t.bank():t.balance(),1330)
-  await t.pay().continue();const ended=await t.pay().finish('loss');assert.equal(ended.totalAward,20);assert.equal(member?t.bank():t.balance(),1330);assert.equal(t.trials(),1);assert.equal(t.pay().active,false);t.close()
+  const opened=await t.pay().startOrochi();assert.equal(opened.order.length,35);assert.equal(new Set(opened.order).size,35);assert.equal(member?t.bank():t.balance(),1090)
+  await t.pay().progress(1,200,opened.order[0]);assert.equal(member?t.bank():t.balance(),1100)
+  await t.pay().progress(1,200,opened.order[0]);assert.equal(member?t.bank():t.balance(),1100)
+  await t.pay().continue();await t.pay().progress(2,400,opened.order[1]);assert.equal(member?t.bank():t.balance(),1110)
+  await t.pay().continue();const ended=await t.pay().finish('loss');assert.equal(ended.totalAward,20);assert.equal(member?t.bank():t.balance(),1110);assert.equal(t.trials(),1);assert.equal(t.pay().active,false);t.close()
  }
 })
 test('all 35 Orochi wins pay separately without another entry fee, then the ticket ends',async()=>{
- const t=setup();await t.ready();await fullClear(t);const opened=await t.pay().startOrochi();for(let n=1;n<=35;n++){if(n>1)await t.pay().continue();await t.pay().progress(n,n*200,opened.order[n-1]);assert.equal(t.balance(),1310+n*10)}
- const result=await t.pay().finish('win');assert.equal(result.totalAward,350);assert.equal(t.balance(),1660);assert.equal(t.pay().active,false);await t.pay().finish('win');assert.equal(t.balance(),1660);t.close()
+ const t=setup();await t.ready();await fullClear(t);const opened=await t.pay().startOrochi();for(let n=1;n<=35;n++){if(n>1)await t.pay().continue();await t.pay().progress(n,n*200,opened.order[n-1]);assert.equal(t.balance(),1090+n*10)}
+ const result=await t.pay().finish('win');assert.equal(result.totalAward,350);assert.equal(t.balance(),1440);assert.equal(t.pay().active,false);await t.pay().finish('win');assert.equal(t.balance(),1440);t.close()
 })
 test('Orochi reward storage failure or a dropped member response can retry without losing or doubling a win',async()=>{
- const t=setup();await t.ready();await fullClear(t);const opened=await t.pay().startOrochi();t.fault((key,value)=>{if(key==='game-adventure-coin-balance'&&value==='1320'){t.fault(()=>{});throw Error('reward storage failed')}})
- await assert.rejects(t.pay().progress(1,200,opened.order[0]),/reward storage failed/);await t.pay().progress(1,200,opened.order[0]);assert.equal(t.balance(),1320);await t.pay().finish('loss');assert.equal(t.balance(),1320);t.close()
- const p=setup(true);await p.ready();await fullClear(p);const order=await p.pay().startOrochi();p.failApi('orochi-progress');await assert.rejects(p.pay().progress(1,200,order.order[0]),/connection lost/);await p.pay().progress(1,200,order.order[0]);assert.equal(p.bank(),1320);await p.pay().finish('loss');assert.equal(p.bank(),1320);p.close()
+ const t=setup();await t.ready();await fullClear(t);const opened=await t.pay().startOrochi();t.fault((key,value)=>{if(key==='game-adventure-coin-balance'&&value==='1100'){t.fault(()=>{});throw Error('reward storage failed')}})
+ await assert.rejects(t.pay().progress(1,200,opened.order[0]),/reward storage failed/);await t.pay().progress(1,200,opened.order[0]);assert.equal(t.balance(),1100);await t.pay().finish('loss');assert.equal(t.balance(),1100);t.close()
+ const p=setup(true);await p.ready();await fullClear(p);const order=await p.pay().startOrochi();p.failApi('orochi-progress');await assert.rejects(p.pay().progress(1,200,order.order[0]),/connection lost/);await p.pay().progress(1,200,order.order[0]);assert.equal(p.bank(),1100);await p.pay().finish('loss');assert.equal(p.bank(),1100);p.close()
 })
 test('an unlocked free entry survives reload without paying the base clear twice',async()=>{
- const a=setup();await a.ready();await fullClear(a);const saved=new Map(a.store);a.close();const b=setup(false,saved);await b.ready();assert(b.pay().orochiReady);assert.equal(b.balance(),1310);await b.pay().startOrochi();assert.equal(b.balance(),1310);b.close()
+ const a=setup();await a.ready();await fullClear(a);const saved=new Map(a.store);a.close();const b=setup(false,saved);await b.ready();assert(b.pay().orochiReady);assert.equal(b.balance(),1090);await b.pay().startOrochi();assert.equal(b.balance(),1090);b.close()
 })
 test('committing a paid Orochi win can fail and retry without paying it again',async()=>{
  const t=setup();await t.ready();await fullClear(t);const opened=await t.pay().startOrochi();t.fault((key,value)=>{if(key==='ucg-kof97-challenge-v3'&&value?.includes('"phase":"orochi-playing"')&&value.includes('"clears":1')&&value.includes('"progressRequest":null')&&value.includes('"risk":false')){t.fault(()=>{});throw Error('commit failed')}})
- await assert.rejects(t.pay().progress(1,200,opened.order[0]),/commit failed/);assert.equal(t.balance(),1320);await t.pay().progress(1,200,opened.order[0]);assert.equal(t.balance(),1320);await t.pay().finish('loss');assert.equal(t.balance(),1320);t.close()
+ await assert.rejects(t.pay().progress(1,200,opened.order[0]),/commit failed/);assert.equal(t.balance(),1100);await t.pay().progress(1,200,opened.order[0]);assert.equal(t.balance(),1100);await t.pay().finish('loss');assert.equal(t.balance(),1100);t.close()
 })
 test('ambiguous base settlement and free-entry responses retry the same paid/free tickets',async()=>{
  const t=setup(true);await t.ready();t.choose(10);await t.pay().start('kyo');for(let n=1;n<=6;n++){if(n>1)await t.pay().continue();await t.pay().progress(n,n*200)}
- t.failApi('finish');await assert.rejects(t.pay().finish('win'),/connection lost/);assert.equal(t.bank(),1310);await t.pay().finish('win');assert(t.pay().orochiReady);assert.equal(t.bank(),1310)
- t.failApi('orochi-start');await assert.rejects(t.pay().startOrochi(),/connection lost/);assert(t.pay().orochiReady);const opened=await t.pay().startOrochi();assert.equal(opened.order.length,35);assert.equal(t.bank(),1310);t.close()
+ t.failApi('finish');await assert.rejects(t.pay().finish('win'),/connection lost/);assert.equal(t.bank(),1090);await t.pay().finish('win');assert(t.pay().orochiReady);assert.equal(t.bank(),1090)
+ t.failApi('orochi-start');await assert.rejects(t.pay().startOrochi(),/connection lost/);assert(t.pay().orochiReady);const opened=await t.pay().startOrochi();assert.equal(opened.order.length,35);assert.equal(t.bank(),1090);t.close()
+})
+
+test('new signed-in games use browser coins for six wins and the free round', async () => {
+ for (const stake of [1,10,50,100]) {
+  const t=setup(true)
+  try {
+   await t.ready()
+   t.choose(stake)
+   await t.pay().start('kyo')
+   for (let n=1;n<=6;n++) {
+    if(n>1) await t.pay().continue()
+    assert.equal(await t.pay().progress(n,n*200),stake*[0,1,2,3,5,8,10][n])
+   }
+   await t.pay().finish('win')
+   assert.equal(t.balance(),1000+9*stake)
+   const opened=await t.pay().startOrochi()
+   await t.pay().progress(1,200,opened.order[0])
+   await t.pay().progress(1,200,opened.order[0])
+   assert.equal(t.balance(),1000+9*stake+stake)
+   assert.equal(t.bank(),1000)
+  } finally { t.close() }
+ }
 })

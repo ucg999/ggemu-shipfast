@@ -24,7 +24,7 @@ function startStage(){
  roundStart=frame;koFrame=0;timeExpiredAt=0;outcome='';clock=0;last=0;transitionFrames=0;
  if(window.kof97Audio)kof97Audio.reset();
  document.querySelector('.function-bar span').textContent=(gameMode==='orochi'?'大蛇模式 · ':'')+'第'+(stageIndex+1)+'/'+totalRounds()+'场 · '+opponent().name+' · 每场满血 · 电脑集气×'+cpuPowerRate();
- document.getElementById('rush-progress').textContent=(gameMode==='orochi'?'大蛇 · ':'')+'第 '+(stageIndex+1)+' / '+totalRounds()+' 场 · '+opponent().name+' · '+(gameMode==='orochi'?'胜奖 '+window.kof97Pay.stake:'胜可领 '+(window.kof97Pay.stake*2**stageIndex))+' 币';
+ document.getElementById('rush-progress').textContent=(gameMode==='orochi'?'大蛇 · ':'')+'第 '+(stageIndex+1)+' / '+totalRounds()+' 场 · '+opponent().name+' · '+(gameMode==='orochi'?'胜奖 '+window.kof97Pay.stake:'胜可领 '+(window.kof97Pay.stake*window.kof97Pay.multiplier(stageIndex+1)))+' 币';
 }
 async function restart(){
  if(!core||window.kof97Pay.busy)return;
@@ -37,7 +37,7 @@ function strengthenCloseAI(){var px=core._peekword(1081624),bx=core._peekword(10
 function showOrochiOffer(){
  finished=true;panelPaused=true;resetMotion();panel.hidden=false;panel.classList.add('show-result','orochi-offer');message.hidden=true;begin.hidden=true;document.querySelector('.fighter-picker').hidden=true;document.getElementById('challenge-choice').hidden=false;
  document.getElementById('choice-title').textContent='大蛇模式已解锁';document.getElementById('choice-rule').textContent='免费变身大蛇，挑战全部35位角色，每击败一人奖励 '+window.kof97Pay.stake+' 币，后续失败保留已发奖励。';document.getElementById('choice-status').textContent='本轮免费接一次，不再扣币';
- Kof97Rewards.result.hidden=true;Kof97Rewards.show(document.getElementById('choice-amount'),{amount:window.kof97Pay.baseAward,label:'六连战奖励已到账',detail:'大蛇模式免费解锁',multiplier:32,celebrate:true,key:'rush-6'});
+ Kof97Rewards.result.hidden=true;Kof97Rewards.show(document.getElementById('choice-amount'),{amount:window.kof97Pay.baseAward,label:'六连战奖励已到账',detail:'大蛇模式免费解锁',multiplier:window.kof97Pay.multiplier(6),celebrate:true,key:'rush-6'});
  var cashout=document.getElementById('cashout'),next=document.getElementById('continue-challenge');cashout.textContent='结束本轮';next.textContent='大蛇挑战35人';cashout.disabled=false;next.disabled=false;document.getElementById('retry-win').hidden=true;
 }
 async function settleResult(result){
@@ -47,16 +47,16 @@ async function settleResult(result){
  try{var receipt=await window.kof97Pay.finish(result);if(window.kof97Pay.orochiReady){showOrochiOffer();return;}message.textContent=gameMode==='orochi'?(result==='win'?'大蛇35人全部挑战完成！':'大蛇挑战结束 · 已击败 '+receipt.clears+'/35 人')+' · 累计 '+receipt.totalAward+' 币已到账保留':wasReady?'本轮已结束，六连战奖励已到账':result==='win'?'六场全部通关！已返还 '+receipt.amount+' 币':result==='cashout'?'已领取 '+receipt.amount+' 币，本轮结束':'挑战失败，本轮投入和未领取奖励清零';if(gameMode==='orochi'&&result==='win')Kof97Rewards.show(Kof97Rewards.result,{amount:window.kof97Pay.stake,plus:true,label:'最后一场金币已到账',detail:'35场累计 '+receipt.totalAward+' 金币已到账',celebrate:true,key:'orochi-35'});else if(gameMode==='rush'&&result==='cashout'&&!wasReady&&receipt.amount>0)Kof97Rewards.show(Kof97Rewards.result,{amount:receipt.amount,label:'金币领取成功',detail:'本轮挑战奖励已到账',celebrate:true,key:'cashout-'+clears});window.dispatchEvent(new Event('kof97-challenge-end'));}catch(error){message.textContent='结算待重试：'+error.message;}finally{begin.disabled=false;}
 }
 function showVictoryReward(confirmed){
- var orochi=gameMode==='orochi',multiplier=2**(clears-1);
+ var orochi=gameMode==='orochi',multiplier=window.kof97Pay.multiplier(clears);
  Kof97Rewards.result.hidden=true;
- Kof97Rewards.show(document.getElementById('choice-amount'),{amount:window.kof97Pay.stake*(orochi?1:multiplier),plus:orochi&&confirmed,label:confirmed?(orochi?'本场金币已到账':'本轮当前可领取'):'胜利奖励确认中',detail:confirmed?(orochi?'累计 '+(clears*window.kof97Pay.stake)+' 金币已到账':'战胜 '+opponent().name+' · 领取后到账'):'正在确认胜场…',multiplier:orochi?0:multiplier,celebrate:confirmed,key:gameMode+'-'+clears});
+ Kof97Rewards.show(document.getElementById('choice-amount'),{amount:orochi?window.kof97Pay.stake:window.kof97Pay.stake*multiplier,plus:orochi&&confirmed,label:confirmed?(orochi?'本场金币已到账':'本轮当前可领取'):'胜利奖励确认中',detail:confirmed?(orochi?'累计 '+(clears*window.kof97Pay.stake)+' 金币已到账':'战胜 '+opponent().name+' · 领取后到账'):'正在确认胜场…',multiplier:orochi?0:multiplier,celebrate:confirmed,key:gameMode+'-'+clears});
 }
 async function recordVictory(){
  var choice=document.getElementById('challenge-choice'),cashout=document.getElementById('cashout'),next=document.getElementById('continue-challenge'),status=document.getElementById('choice-status'),retry=document.getElementById('retry-win');
  document.querySelector('.fighter-picker').hidden=true;choice.hidden=false;begin.hidden=true;panel.hidden=false;panel.classList.add('show-result');panel.classList.remove('orochi-offer');message.hidden=true;cashout.disabled=true;next.disabled=true;retry.hidden=true;status.textContent='正在记录胜场…';cashout.textContent=gameMode==='orochi'?'结束挑战':'领奖结束';next.textContent='继续挑战';
  document.getElementById('choice-title').textContent=gameMode==='orochi'?'大蛇已击败 '+clears+'/35 人':'已连胜 '+clears+' 场';document.getElementById('choice-rule').textContent=gameMode==='orochi'?'每胜逐场到账，继续失败保留已获得奖励':'继续挑战若失败，本轮投入和未领取奖励全部清零';
  showVictoryReward(false);
- try{await window.kof97Pay.progress(clears,frame,opponent().id);if(clears===totalRounds()){await settleResult('win');return;}showVictoryReward(true);status.textContent='下一位：'+opponentAt(stageIndex+1).name+(gameMode==='orochi'?' · 每胜奖励 '+window.kof97Pay.stake+' 币':' · 战胜后再翻倍');cashout.disabled=false;next.disabled=false;}catch(error){status.textContent=error.message;retry.hidden=false;}
+ try{await window.kof97Pay.progress(clears,frame,opponent().id);if(clears===totalRounds()){await settleResult('win');return;}showVictoryReward(true);status.textContent='下一位：'+opponentAt(stageIndex+1).name+(gameMode==='orochi'?' · 每胜奖励 '+window.kof97Pay.stake+' 币':' · 战胜后返还 '+window.kof97Pay.multiplier(stageIndex+2)+' 倍');cashout.disabled=false;next.disabled=false;}catch(error){status.textContent=error.message;retry.hidden=false;}
 }
 function finish(){
  if(finished)return;finished=true;panelPaused=true;clearInputs();

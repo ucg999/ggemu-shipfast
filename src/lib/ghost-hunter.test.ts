@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { canPlace, geometry, ghostClearReward, isLevelComplete, litGhosts, LEVELS, MODULES } from './ghost-hunter.ts'
+import { canPlace, geometry, isLevelComplete, litGhosts, LEVELS, MODULES } from './ghost-hunter.ts'
 import type { Placement } from './ghost-hunter.ts'
 
 test('rotation preserves footprints and rotates both lights together', () => {
@@ -18,9 +19,10 @@ test('blue-border footprints reject overlap and edges but accept cutouts', () =>
   assert.equal(canPlace(0, placed[0]!, placed), true)
 })
 
-test('consecutive clears add ten coins per level up to a hundred per clear', () => {
-  assert.deepEqual(Array.from({ length: 12 }, (_, i) => ghostClearReward(i + 1)),
-    [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 100, 100])
+test('clears still submit scores without crediting the wallet', () => {
+  const page = readFileSync(new URL('../routes/$locale.ghost-hunter.tsx', import.meta.url), 'utf8')
+  assert.match(page, /setRankSubmission.*score: nextClear/)
+  assert.doesNotMatch(page, /addCoinBalance|CoinRewardPopup|ghostClearReward/)
 })
 
 test('all levels have a non-overlapping solution using all six modules', () => {

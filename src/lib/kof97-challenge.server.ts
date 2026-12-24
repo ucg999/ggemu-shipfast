@@ -9,7 +9,7 @@ type Body = { action?:string; ticket?:string; fighter?:string; outcome?:string; 
 type Row = { amount:number; reason:string }
 type Entry = { at:number; fighter:string; stake:number; order:number[] }
 type Progress = { clears:number; frames:number }
-export function kof97Multiplier(clears:number) { return clears > 0 ? 2 ** (clears - 1) : 0 }
+export function kof97Multiplier(clears:number) { return [0,1,2,3,5,8,10][clears] ?? 0 }
 export function kof97Order() {
   const order=[0,1,2,3,4]
   for(let i=4;i>0;i--){const max=2**32-(2**32%(i+1));let value:number;do{value=crypto.getRandomValues(new Uint32Array(1))[0]}while(value>=max);const j=value%(i+1);[order[i],order[j]]=[order[j],order[i]]}

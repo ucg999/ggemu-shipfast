@@ -26,7 +26,7 @@ test('all four stakes and all six cashout multipliers use the original entry; re
   await win(t.db,clears)
   assert.equal(t.balance(),1000-stake)
   const result=await settleKof97(t.db,'alice',{action:'finish',ticket,outcome:clears===6?'win':'cashout',stake:10000,clears:6},20000)
-  assert.equal(result.amount,stake*2**(clears-1));assert.equal(t.balance(),1000-stake+result.amount!)
+  assert.equal(result.amount,stake*[0,1,2,3,5,8,10][clears]);assert.equal(t.balance(),1000-stake+result.amount!)
   await settleKof97(t.db,'alice',{action:'finish',ticket,outcome:'loss'},21000)
   await settleKof97(t.db,'alice',{action:'finish',ticket,outcome:'win'},22000)
   assert.equal(t.balance(),1000-stake+result.amount!)
@@ -97,7 +97,7 @@ test('all four stakes unlock one free 35-person run; each win awards the origina
    await settleKof97(t.db,'alice',body,21001+clears*2000);assert.equal(t.balance(),initial+stake*clears)
   }
   await settleKof97(t.db,'alice',{action:'orochi-finish',ticket,outcome:'win'},100000)
-  await settleKof97(t.db,'alice',{action:'orochi-finish',ticket,outcome:'loss'},110000);assert.equal(t.balance(),1000+66*stake)
+  await settleKof97(t.db,'alice',{action:'orochi-finish',ticket,outcome:'loss'},110000);assert.equal(t.balance(),1000+9*stake+35*stake)
   await assert.rejects(settleKof97(t.db,'alice',{action:'orochi-start',ticket},120000),/已结束/);t.sqlite.close()
  }
 })
@@ -107,8 +107,8 @@ test('Orochi partial wins stay paid after losing; opponent/order/time errors and
  await assert.rejects(settleKof97(t.db,'alice',{action:'orochi-progress',ticket,clears:2,frames:400,opponent:opened.order![1] as string},25000),/尚未/)
  await assert.rejects(settleKof97(t.db,'alice',{action:'orochi-progress',ticket,clears:1,frames:1,opponent:opened.order![0] as string},24000),/尚未/)
  for(let n=1;n<=2;n++)await settleKof97(t.db,'alice',{action:'orochi-progress',ticket,clears:n,frames:n*200,opponent:opened.order![n-1] as string},21000+n*2000)
- assert.equal(t.balance(),1330);const ended=await settleKof97(t.db,'alice',{action:'orochi-finish',ticket,outcome:'loss'},30000);assert.equal(ended.totalAward,20);assert.equal(t.balance(),1330)
- await assert.rejects(settleKof97(t.db,'alice',{action:'orochi-progress',ticket,clears:3,frames:600,opponent:opened.order![2] as string},32000),/已结束/);assert.equal(t.balance(),1330);t.sqlite.close()
+ assert.equal(t.balance(),1110);const ended=await settleKof97(t.db,'alice',{action:'orochi-finish',ticket,outcome:'loss'},30000);assert.equal(ended.totalAward,20);assert.equal(t.balance(),1110)
+ await assert.rejects(settleKof97(t.db,'alice',{action:'orochi-progress',ticket,clears:3,frames:600,opponent:opened.order![2] as string},32000),/已结束/);assert.equal(t.balance(),1110);t.sqlite.close()
 })
 test('Orochi reward overflow keeps an unpaid win retriable; declining the free mode prevents replay',async()=>{
  const t=setup();await unlock(t.db);const opened=await settleKof97(t.db,'alice',{action:'orochi-start',ticket},21000)
@@ -118,5 +118,5 @@ test('Orochi reward overflow keeps an unpaid win retriable; declining the free m
  t.sqlite.prepare('UPDATE members SET coin_balance=999980 WHERE id=?').run('alice');await settleKof97(t.db,'alice',body,25000);assert.equal(t.balance(),999990)
  await settleKof97(t.db,'alice',body,26000);assert.equal(t.balance(),999990);t.sqlite.close()
  const p=setup();await unlock(p.db);await settleKof97(p.db,'alice',{action:'orochi-finish',ticket,outcome:'cashout'},23000)
- await assert.rejects(settleKof97(p.db,'alice',{action:'orochi-start',ticket},24000),/已结束/);assert.equal(p.balance(),1310);p.sqlite.close()
+ await assert.rejects(settleKof97(p.db,'alice',{action:'orochi-start',ticket},24000),/已结束/);assert.equal(p.balance(),1090);p.sqlite.close()
 })

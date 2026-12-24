@@ -3,14 +3,12 @@ import { MemberGameGate } from '#/components/member-game-gate'
 import ghostHunterStyles from '#/components/ghost-hunter.css?url'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { memo, useEffect, useRef, useState } from 'react'
-import { CoinRewardPopup } from '#/components/home/coin-rewards'
 import { CoinChallengeCommunity } from '#/components/coin-challenge-community'
 import { useWantedGameplayRunning } from '#/components/member-playtime-tracker'
-import { addCoinBalance, readCoinBalance } from '#/lib/coin-wallet'
 import type { PointerEvent } from 'react'
 import { SiteLayout } from '#/components/site-layout'
 import { normalizeLocale } from '#/lib/i18n'
-import { ghostClearReward, LEVELS, MODULES, geometry, canPlace, isLevelComplete, litGhosts } from '#/lib/ghost-hunter'
+import { LEVELS, MODULES, geometry, canPlace, isLevelComplete, litGhosts } from '#/lib/ghost-hunter'
 import type { Placement } from '#/lib/ghost-hunter'
 
 export const Route = createFileRoute('/$locale/ghost-hunter')({
@@ -104,14 +102,13 @@ function GhostHunterPage() {
   const countdownCueRef = useRef<number | null>(null)
   const previousFoundRef = useRef(new Set<string>())
   const advancingRef = useRef(false)
-  const rewardedRef = useRef(false)
+  const clearRecordedRef = useRef(false)
   const elapsedRef = useRef(0)
   const [remaining, setRemaining] = useState(120)
   const [cleared, setCleared] = useState(0)
   const [lightning, setLightning] = useState(1)
   const [gameOver, setGameOver] = useState(false)
   const [zap, setZap] = useState(0)
-  const [coinReward, setCoinReward] = useState(0)
   const [message, setMessage] = useState('把右侧模块拖进场景，点击模块旋转 90°。')
   const [rankSubmission, setRankSubmission] = useState<{ id: string; score: number } | null>(null)
   const found = litGhosts(placed, level.ghosts)
@@ -237,7 +234,7 @@ function GhostHunterPage() {
     trialStarted.current=false
     setFloating(null)
     resetTime()
-    rewardedRef.current = false
+    clearRecordedRef.current = false
     setPlaced(Array(6).fill(null))
     setRotations(shuffleRotations ? randomRotations() : Array(6).fill(0))
     setDrag(null)
@@ -264,12 +261,9 @@ function GhostHunterPage() {
 
   useEffect(() => {
     if (!won || gameOver) return
-    if (!rewardedRef.current) {
-      rewardedRef.current = true
-      const previousBalance = readCoinBalance()
+    if (!clearRecordedRef.current) {
+      clearRecordedRef.current = true
       const nextClear = cleared + 1
-      const nextBalance = addCoinBalance(ghostClearReward(nextClear))
-      setCoinReward(Math.max(0, nextBalance - previousBalance))
       setCleared(nextClear)
       setRankSubmission({ id: `${level.id}-${Date.now()}`, score: nextClear })
       setLightning(value => value + 1)
@@ -405,7 +399,6 @@ function GhostHunterPage() {
       <div className="ghost-play-area"><div className="ghost-stage">
         <div ref={boardRef} className={`ghost-board relative aspect-square select-none overflow-hidden rounded-xl bg-slate-950 shadow-xl ${won ? 'ghost-board-complete cursor-pointer' : ''}`} onClick={won ? advanceLevel : undefined} style={{ touchAction: 'none' }}>
           <img src={level.image} alt={`幽灵捕手关卡 ${level.id}`} draggable={false} className="pointer-events-none absolute inset-0 z-0 h-full w-full" />
-          {won && !gameOver ? <CoinRewardPopup feedback={{ amount: coinReward, id: level.id * 100 + cleared, prefix: '+' }} /> : null}
           {floating && <button type="button" {...handlers(floating.id)} onClick={e => { if (e.detail === 0) rotate(floating.id) }} aria-label="悬浮模块，点击旋转或拖动吸附" className="ghost-floating-module absolute z-30 cursor-grab" style={{ left: `${floating.x * 25}%`, top: `${floating.y * 25}%`, width: `${geometry(floating.id, rotations[floating.id]).width * 25}%`, height: `${geometry(floating.id, rotations[floating.id]).height * 25}%` }}><ModuleImage id={floating.id} rotation={rotations[floating.id]} outline="yellow" /></button>}
           {gameOver && <div className="ghost-game-over" role="alert"><strong>GAME OVER</strong><span>本次过关 {cleared} 关</span><span>即将切换新场景，重新开始…</span></div>}
           {placed.map((p, id) => {

@@ -4,7 +4,7 @@
  const stakes=[1,10,50,100],stakeButtons=Array.from(document.querySelectorAll('[data-stake]'));
  let stake=1,busy=false,pending=null,ready=false;
  const read=()=>Math.max(0,Math.floor(Number(localStorage.getItem(key))||0));
- const multiplier=clears=>clears>0?2**(clears-1):0;
+ const multiplier=clears=>[0,1,2,3,5,8,10][clears]||0;
  const recoveryOutcome=()=>pending?.phase==='debit'?'cancel':pending?.progressRequest||!pending?.risk?'cashout':'loss';
  const clone=value=>value?JSON.parse(JSON.stringify(value)):null;
  const orochiReady=()=>!!pending?.orochi&&!pending.outcome&&['orochi-ready','orochi-start'].includes(pending.phase);
@@ -107,7 +107,7 @@
   }catch(error){retry.hidden=false;show('大蛇奖励待重试：'+error.message);throw error;}finally{busy=false;show(feedback.textContent);}
  }
  window.kof97Pay={
-  get busy(){return busy||!ready;},get active(){return !!pending;},get stake(){return pending?.stake||stake;},get risk(){return !!pending?.risk;},get orochi(){return !!pending?.orochi;},get orochiReady(){return orochiReady();},get baseAward(){return pending?.baseAward||0;},
+  multiplier,get busy(){return busy||!ready;},get active(){return !!pending;},get stake(){return pending?.stake||stake;},get risk(){return !!pending?.risk;},get orochi(){return !!pending?.orochi;},get orochiReady(){return orochiReady();},get baseAward(){return pending?.baseAward||0;},
   async startOrochi(){
    if(!orochiReady()||pending.outcome)throw Error('需先通关六连战、击败大蛇后解锁');if(busy||!ready)throw Error('用币处理中，请稍候');
    busy=true;show();try{
