@@ -132,6 +132,7 @@ async function cloudSave(request: Request, scope: string, headers: Headers) {
   const reply = (value: object, status = 200) => Response.json(value, { status, headers })
   if (request.headers.get('x-mu-account') !== scope) return reply({ error: '账号已切换，请重新进入游戏' }, 403)
   const db = leaderboardDb()
+  const saveScope = new URL(request.url).searchParams.get('realm') === 'pocket' ? scope + ':pocket' : scope
   storageReady ??= db.prepare(`CREATE TABLE IF NOT EXISTS member_mu_saves (
     account_scope TEXT PRIMARY KEY, payload TEXT NOT NULL, previous TEXT,
     revision INTEGER NOT NULL, saved_at TEXT NOT NULL, previous_at TEXT
@@ -139,7 +140,7 @@ async function cloudSave(request: Request, scope: string, headers: Headers) {
   await storageReady
   if (request.method === 'GET') {
     const row = await db.prepare('SELECT payload, previous, revision, saved_at, previous_at FROM member_mu_saves WHERE account_scope = ?')
-      .bind(scope).first<MuSlot>()
+      .bind(saveScope).first<MuSlot>()
     const cooldown=await db.prepare('SELECT until_ms FROM mu_imports WHERE owner=?').bind(scope).first<{until_ms:number}>()
     return reply({...(row ?? {revision:0}),waitMs:Math.max(0,(cooldown?.until_ms||0)-Date.now())})
   }
@@ -171,9 +172,9 @@ async function cloudSave(request: Request, scope: string, headers: Headers) {
   const now = new Date().toISOString()
   const result = revision === 0
     ? await db.prepare('INSERT INTO member_mu_saves (account_scope,payload,revision,saved_at) VALUES (?,?,1,?) ON CONFLICT(account_scope) DO NOTHING')
-        .bind(scope, payload, now).run()
+        .bind(saveScope, payload, now).run()
     : await db.prepare(`UPDATE member_mu_saves SET previous=payload, previous_at=saved_at, payload=?, saved_at=?, revision=revision+1
-        WHERE account_scope=? AND revision=?`).bind(payload, now, scope, revision).run()
+        WHERE account_scope=? AND revision=?`).bind(payload, now, saveScope, revision).run()
   if (!result.meta.changes) return reply({ error: '其他设备已更新存档，请重新打开账号存档查看' }, 409)
   return reply({ revision: revision + 1, saved_at: now })
 }
