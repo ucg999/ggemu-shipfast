@@ -109,8 +109,14 @@ export function CoinEntertainmentLibrary({ locale }: { locale: Locale }) {
           const board = hasCardBoard(game.id) ? cardBoards[game.id] : undefined
           const rows = hasCardBoard(game.id) ? cardRanks?.[game.id] : undefined
           return <article key={game.id} className="relative overflow-hidden rounded-xl border border-base-content/15 bg-base-200 shadow-md">
-            <a {...events} href={href} aria-label={game.name} className="group block">
+            <a {...events} href={href} aria-label={game.name} className="group relative block" style={game.id === "coin-kitchen" ? {containerType:"inline-size"} : undefined}>
               <img src={cover} alt={game.name} className="aspect-[3/4] w-full object-contain transition-transform duration-200 group-hover:scale-[1.02]" loading="lazy" />
+              {game.id === 'coin-kitchen' && (
+                <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 whitespace-nowrap text-center font-semibold text-white"
+                  style={{fontSize:'clamp(9px, 3.8cqw, 13px)', padding:'3% 0 1.6%', background:'linear-gradient(transparent, #36140499)', textShadow:'0 1px 2px #361404'}}>
+                  ucg999在线游戏 · 游戏历险记
+                </span>
+              )}
             </a>
               <div className={'flex min-w-0 items-center gap-2 px-2.5 py-2.5 sm:px-3' + (game.id === 'coin-xydn' ? ' psp-library-info' : '')}>
                 <a href={href} {...events} className="flex min-w-0 flex-1 items-center gap-2">

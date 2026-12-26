@@ -30,6 +30,7 @@ export const isNetBoard = (id: string): id is keyof typeof netBoards => Object.h
 export const fruitArcadeIds = ['coin-qiandd', 'coin-meirenxj', 'coin-baowang', 'coin-fruit'] as const
 export const mahjongHallIds = ['coin-ougonhai','coin-tenkaibb','coin-mjelctrb','coin-sdmg2p','coin-wlcc','coin-mgdh','coin-lthyp'] as const
 export const cardBoards = {
+  'coin-kitchen': { title: '周榜 · 冠军1000币', unit: '个' },
   'mahjong-hall': { title: '累计得币榜', unit: '币' },
   'fruit-arcade': { title: '累计得币榜', unit: '币' },
   ...netBoards,

@@ -71,6 +71,7 @@ import { Route as ApiHomeShareRewardRouteImport } from './routes/api.home-share-
 import { Route as ApiImageRouteImport } from './routes/api.image'
 import { Route as ApiJzcfRouteImport } from './routes/api.jzcf'
 import { Route as ApiJzcfRankingsRouteImport } from './routes/api.jzcf-rankings'
+import { Route as ApiKitchenRankingsRouteImport } from './routes/api.kitchen-rankings'
 import { Route as ApiKof97ChallengeRouteImport } from './routes/api.kof97-challenge'
 import { Route as ApiLibraryCollectionsRouteImport } from './routes/api.library-collections'
 import { Route as ApiLocalCoinSettlementRouteImport } from './routes/api.local-coin-settlement'
@@ -420,6 +421,11 @@ const ApiJzcfRankingsRoute = ApiJzcfRankingsRouteImport.update({
   path: '/api/jzcf-rankings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiKitchenRankingsRoute = ApiKitchenRankingsRouteImport.update({
+  id: '/api/kitchen-rankings',
+  path: '/api/kitchen-rankings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiKof97ChallengeRoute = ApiKof97ChallengeRouteImport.update({
   id: '/api/kof97-challenge',
   path: '/api/kof97-challenge',
@@ -668,6 +674,7 @@ export interface FileRoutesByFullPath {
   '/api/image': typeof ApiImageRoute
   '/api/jzcf': typeof ApiJzcfRoute
   '/api/jzcf-rankings': typeof ApiJzcfRankingsRoute
+  '/api/kitchen-rankings': typeof ApiKitchenRankingsRoute
   '/api/kof97-challenge': typeof ApiKof97ChallengeRoute
   '/api/library-collections': typeof ApiLibraryCollectionsRoute
   '/api/local-coin-settlement': typeof ApiLocalCoinSettlementRoute
@@ -767,6 +774,7 @@ export interface FileRoutesByTo {
   '/api/image': typeof ApiImageRoute
   '/api/jzcf': typeof ApiJzcfRoute
   '/api/jzcf-rankings': typeof ApiJzcfRankingsRoute
+  '/api/kitchen-rankings': typeof ApiKitchenRankingsRoute
   '/api/kof97-challenge': typeof ApiKof97ChallengeRoute
   '/api/library-collections': typeof ApiLibraryCollectionsRoute
   '/api/local-coin-settlement': typeof ApiLocalCoinSettlementRoute
@@ -868,6 +876,7 @@ export interface FileRoutesById {
   '/api/image': typeof ApiImageRoute
   '/api/jzcf': typeof ApiJzcfRoute
   '/api/jzcf-rankings': typeof ApiJzcfRankingsRoute
+  '/api/kitchen-rankings': typeof ApiKitchenRankingsRoute
   '/api/kof97-challenge': typeof ApiKof97ChallengeRoute
   '/api/library-collections': typeof ApiLibraryCollectionsRoute
   '/api/local-coin-settlement': typeof ApiLocalCoinSettlementRoute
@@ -970,6 +979,7 @@ export interface FileRouteTypes {
     | '/api/image'
     | '/api/jzcf'
     | '/api/jzcf-rankings'
+    | '/api/kitchen-rankings'
     | '/api/kof97-challenge'
     | '/api/library-collections'
     | '/api/local-coin-settlement'
@@ -1069,6 +1079,7 @@ export interface FileRouteTypes {
     | '/api/image'
     | '/api/jzcf'
     | '/api/jzcf-rankings'
+    | '/api/kitchen-rankings'
     | '/api/kof97-challenge'
     | '/api/library-collections'
     | '/api/local-coin-settlement'
@@ -1169,6 +1180,7 @@ export interface FileRouteTypes {
     | '/api/image'
     | '/api/jzcf'
     | '/api/jzcf-rankings'
+    | '/api/kitchen-rankings'
     | '/api/kof97-challenge'
     | '/api/library-collections'
     | '/api/local-coin-settlement'
@@ -1242,6 +1254,7 @@ export interface RootRouteChildren {
   ApiImageRoute: typeof ApiImageRoute
   ApiJzcfRoute: typeof ApiJzcfRoute
   ApiJzcfRankingsRoute: typeof ApiJzcfRankingsRoute
+  ApiKitchenRankingsRoute: typeof ApiKitchenRankingsRoute
   ApiKof97ChallengeRoute: typeof ApiKof97ChallengeRoute
   ApiLibraryCollectionsRoute: typeof ApiLibraryCollectionsRoute
   ApiLocalCoinSettlementRoute: typeof ApiLocalCoinSettlementRoute
@@ -1703,6 +1716,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiJzcfRankingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/kitchen-rankings': {
+      id: '/api/kitchen-rankings'
+      path: '/api/kitchen-rankings'
+      fullPath: '/api/kitchen-rankings'
+      preLoaderRoute: typeof ApiKitchenRankingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/kof97-challenge': {
       id: '/api/kof97-challenge'
       path: '/api/kof97-challenge'
@@ -2114,6 +2134,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiImageRoute: ApiImageRoute,
   ApiJzcfRoute: ApiJzcfRoute,
   ApiJzcfRankingsRoute: ApiJzcfRankingsRoute,
+  ApiKitchenRankingsRoute: ApiKitchenRankingsRoute,
   ApiKof97ChallengeRoute: ApiKof97ChallengeRoute,
   ApiLibraryCollectionsRoute: ApiLibraryCollectionsRoute,
   ApiLocalCoinSettlementRoute: ApiLocalCoinSettlementRoute,
