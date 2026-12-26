@@ -3,28 +3,28 @@
   "source": "78c43a163eee67d5c11895e81bcaee6cfcfc1ba28cc32d6b279b57e04d8c9b31",
   "files": {
     "index.html": {
-      "hash": "0b8820c1da9048fd0567d23d04d84104b4b2e902bf2906338f3c6c2f075cc53b"
+      "hash": "f0a1f5cad75b8e9040bcde9ecd79327df2aab6549d7346ca85f56abe413394b8"
     },
     "author-support.jpg": {
       "hash": "5bde40d891ccdf0e69a99904d50a2017203913475781408cee526a7aa880078d"
     },
     "profile.js": {
-      "hash": "e9cf7b114b76dc19b570a7aa058f037047f0cb3cea9c534df936cdb8ca74b33d"
+      "hash": "884261d43e5f8b5728df45471427cd93f07f4238d6313c20868a433703c6e1c1"
     },
     "vault.js": {
       "hash": "3188c7091e426645a394154580c51b2b024b4a581d53ce9e723945f554446efb"
     },
     "room.js": {
-      "hash": "c1977c1403761eb711efe80b85f35b0d187968af0653b44ada8c27d60fbdc891"
+      "hash": "7974d85f28d9058743d999a3bd256eeb874aaa35d03a2871116985a2549c57e9"
     },
     "personal.js": {
-      "hash": "cbda8eaea3159aaff9491f92df0af00545f8f9858f054eb532c903a7c1368fb0"
+      "hash": "67b8b30981945ea98378713c95a0c01e8c2aa410ac89a2ee77717411e33b78c4"
     },
     "game.html": {
-      "hash": "5e84b6c3c1b29730ae4c5e845aed5b9ed0c5c0b17b8e7a64f241cea534df5ba4"
+      "hash": "6d38bd145a68dcd558ef8896c521435d251b84dfdb14ae8b62398c841805970d"
     },
     "pocket.js": {
-      "hash": "7a122ae6e1fa9370eb4d32e34f6413f640220d0d2d8cccd13c57931fad14fe82"
+      "hash": "539a10468388d4d1a34e7e226d5afbbfe7f202a66c6fd92f38b0f179fab93b84"
     },
     "style.css": {
       "hash": "8f468c6a33fe9bf8ddbe46c81dbe400f027c9b8368ad225bd3dbfaf93d1e9b90"
@@ -39,16 +39,16 @@
       "hash": "6ab0f976bed00c87754c248e756e95417fe406566de5730f037ed5ccaf8ca77e"
     },
     "touch.js": {
-      "hash": "41340c6c2d373e8fd6582a7369e19b0e4fc4cf30e6d013e228e85476ee8700ce"
+      "hash": "22f088ffae7c2b32fad60e59f0c55b1493bfd72941d9565f9a4038c1f4bd8805"
     },
     "trials.js": {
       "hash": "0e799158314f572e486a3e3365e840a888c1246520dea136b9df716608de80bf"
     },
     "zh-cn.js": {
-      "hash": "d4837ad70efd093dfce5937dc712f6ebfa107c1c802c1abb779be1d5eab8f39d"
+      "hash": "e88fb23891f755549ff0900c66e93c2064ff1bff1a8006005da78890bb8cca28"
     },
     "app.js": {
-      "hash": "35473cecf49c4b26d8c3f62564e4d60ed7cd26cc43e5a5a075474c6c7328f676"
+      "hash": "1b5b12af0526589b2d3e324ae523f1d78c6387c3c60053c78a450b2b3291a3d2"
     },
     "mu-load.js": {
       "hash": "ff8d165dbd36c746d5ebaac01a36df9a63394d1942800fed9c5303b84763ba47"
@@ -66,25 +66,25 @@
       "hash": "c85635bb75925330401c37e45da76e6a517d25af4fc0b42f11fc7c049938925a"
     },
     "shell_login.js": {
-      "hash": "371ec7f1e16ce9c944e81e9d145ddf6293bd88c131578ca770a4313fb152fadb"
+      "hash": "a3741175e513da3d0c8b912f005dd5bef53d7132f34f2937e3a47d02eb491ad5"
     },
     "shell_login-touch.wasm": {
-      "hash": "2ac836d6eae78f73d64e370f1c8fc3eee0fbc85d8d7d20eee4a20f018776350c"
+      "hash": "c92c268df22539d19ca67a2334bfe52d4c7fcdd9ab650e6f0a681bda554b5900"
     },
     "solo-gear.js": {
-      "hash": "f2001dc4555f111d7461c24f677f60861a70eae9a73178cfa4a8d9d7671e7f5d"
+      "hash": "17ff5ee9260a0850562b3d262d687abae859d5e9819f56a7a3a23ae2b40ec7ba"
     },
     "mount.js": {
-      "hash": "4cf072ffe85925b3a9246116ec1fb2358d536ff2f511d02a432af5691fced76d"
+      "hash": "44df8acefaf6c7c88260a09201d76f499bb35fb800d3bebd677d70bfbc544a7f"
     },
     "gear/muserver.data": {
       "hash": "e5dffa93d0b478964bf6e0f0af3636a57508d3f6927f608824260477484b498a"
     },
     "gear/muserver.js": {
-      "hash": "6c2cd7e419b38edff8cc7b9dd4ec6029514dd0b8c47e59b5e854ea4ceabdadad"
+      "hash": "e6094bfd7c5e0e848f67a15f8a1976bc273ce997159e928ed8332430a44d8ef2"
     },
     "gear/muserver.wasm": {
-      "hash": "73ba408c3b93acdde03df38eff215a8f1172d48b1847f7478ca8d7b72bf4b940"
+      "hash": "017dd0b379f2d21f1d01ae4a62803ad5a17b6ccd02dda82ccc3f7f7029322cca"
     },
     "favicon.ico": {
       "hash": "2ccde69d4327a7d8861d192276a16617cd47c13a142a7805cb080cd7a60f56c9"

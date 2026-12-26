@@ -54,7 +54,7 @@ async function checkDebit(body:any){
   const before=await saveFiles(body.before),after=await saveFiles(body.after)
   const file='char_'+body.role+'.dat'
   const bytes=Uint8Array.from(atob(before[file]),c=>c.charCodeAt(0))
-  if(![1336,1472,1492].includes(bytes.length)||String.fromCharCode(...bytes.slice(19,30)).split('\0')[0]!==body.role)throw Error()
+  if(![1336,1472,1492,1540,1576,1604,1632].includes(bytes.length)||String.fromCharCode(...bytes.slice(19,30)).split('\0')[0]!==body.role)throw Error()
   const shared=Object.hasOwn(before,'gems.dat')
   const bank=shared?Uint8Array.from(atob(before['gems.dat']),c=>c.charCodeAt(0)):bytes
   if(shared&&bank.length!==20)throw Error()

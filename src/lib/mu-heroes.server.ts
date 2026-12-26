@@ -140,12 +140,12 @@ export async function recordHero(db: DatabaseLike, owner: string, input: unknown
   if (typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,10}$/.test(id)||
       typeof title!=='string'||!/^[一-鿿a-zA-Z0-9_-]{1,10}$/.test(title)||
       typeof look!=='string'||!/^[0-9a-f]{22}(0[0-9a-f]){8}$/.test(look)||
-      typeof save!=='string'||save.length>2000) throw bad()
+      typeof save!=='string'||save.length>2176) throw bad()
   if (typeof next!=='string'||!/^[一-鿿a-zA-Z0-9]{1,10}$/.test(next)||
       !/^.{4,10}$/.test(next.replace(/[一-鿿]/g,'xx'))||/^Z[QT][A-Z0-9]{8}$/i.test(next)||
       next.toLowerCase()===title.toLowerCase()) throw new VipError('请使用不同的新名字，长度 4～10 格，汉字占两格')
   const bytes=Uint8Array.from(atob(save), c=>c.charCodeAt(0))
-  if(bytes.length!==1472&&bytes.length!==1492) throw bad()
+  if(![1472,1492,1540,1576,1604,1632].includes(bytes.length)) throw bad()
   const data=new DataView(bytes.buffer)
   const turn=data.getUint32(1308,true)+1,cycle=data.getUint32(1312,true)
   if(turn>10000||data.getUint16(30,true)!==400||data.getUint32(1336,true)!==turn||
