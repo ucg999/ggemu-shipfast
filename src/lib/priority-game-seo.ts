@@ -2,14 +2,14 @@ import type { PublicGame } from './ggemu'
 export const PRIORITY_GAME_SEO_UPDATED_AT = '2026-11-26'
 export const PRIORITY_GAME_SEO:Record<string,{updatedAt?:string;title:string;description:string;intro:string;faqs:{question:string;answer:string}[]}>={
  'kartrider-html5-2026': {
-  updatedAt: '2026-12-23',
-  title: '跑跑卡丁车网页版｜KartRider 在线玩与漂移过弯技巧',
-  description: '在浏览器打开《跑跑卡丁车》（KartRider）HTML5 版，点击「开始游戏」即可进入。新手可以跟着入弯、漂移和出弯三步练习，学会判断起漂时机，减少撞墙和出弯掉速。',
-  intro: '选一个接着长直道的弯，先正常开一圈，记住出弯时车头朝向哪里。下一圈只改变起漂的位置。哪条路线能让你更早摆正车头、沿直道加速，就先把它练熟。',
+  updatedAt: '2026-12-27',
+  title: '跑跑卡丁车网页版在线玩｜免下载 HTML5 赛车与漂移技巧',
+  description: '跑跑卡丁车网页版（KartRider）在线玩，无需安装游戏客户端。浏览器加载 HTML5 赛车，重温经典卡丁车竞速；查看游戏入口、漂移过弯技巧和加载问题解答，从入弯到出弯练习稳定跑线。',
+  intro: '想免下载在线玩跑跑卡丁车，可以从本页「开始游戏」进入 HTML5 网页版，首次需要加载游戏资源。练习漂移时，选一个接着长直道的弯，先正常开一圈，记住出弯时车头朝向哪里。下一圈只改变起漂的位置。哪条路线能让你更早摆正车头、沿直道加速，就先把它练熟。',
   faqs: [
    {question: '跑跑卡丁车网页版需要下载客户端吗？', answer: '这个 HTML5 版本可以直接在浏览器中打开。点击「开始游戏」，等待游戏资源加载完成即可。'},
    {question: '漂移时总撞外墙，应该怎么调整？', answer: '如果刚入弯就冲向外墙，下一圈试着提前一点减速。若已经过了弯心才擦墙，试着早点结束漂移，给车身留出回正的空间。'},
-   {question: '每个弯都需要漂移吗？', answer: '缓弯可以先试着直接转向通过。遇到急弯，再比较普通转向和短漂的出弯速度。连续弯还要看出弯后能否顺利接上下一个弯。'},
+   {question: '跑跑卡丁车网页版打不开或加载慢怎么办？', answer: '首次进入需要下载网页游戏资源，请保持网络连接并等待加载。若仍是空白页面，可使用最新版 Chrome 重新打开；不要在加载过程中反复刷新。游戏内的按键和可用模式以当前页面提示为准。'},
   ],
  },
  'grand-theft-auto-iii-html5-2001':{
