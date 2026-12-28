@@ -1,4 +1,6 @@
 export const netBoards = {
+  'coin-iqblocka': { title: '数字乐园净赢榜', unit: '币' },
+  'coin-shuihu': { title: '水浒传净赢榜', unit: '币' },
   'coin-qiandd': { title: '钱多多净赢榜', unit: '币' },
   'coin-meirenxj': { title: '美人心计净赢榜', unit: '币' },
   'coin-baowang': { title: '豹王净赢榜', unit: '币' },

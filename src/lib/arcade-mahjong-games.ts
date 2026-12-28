@@ -23,9 +23,13 @@ export const CLASSIC_OLD_GAMES = [
 ] as const satisfies readonly PublicGame[]
 
 export const ARCADE_MAHJONG_NEW_GAMES = [
-  {"name":"街机水浒传","platform":"HTML5","url_slug":"jie-ji-shui-hu-zhuan-html5-1997","game_cover":"https://storage.ggemu.com/games/6b2ae60c57d8feff7dcdcf6d/game_cover.webp"},
+  {"name":"麻将至尊","platform":"HTML5","url_slug":"ma-jiang-zhi-zun-html5-2008","game_cover":"https://storage.ggemu.com/games/6b2f59a885c531b3961dd176/game_cover.webp"},
+  {"name":"雀皇争霸","platform":"HTML5","url_slug":"que-huang-zheng-ba-html5-2008","game_cover":"https://storage.ggemu.com/games/6b2f591d85c531b3961db7c4/game_cover.webp"},
+  {"name":"逍遥斗地主","platform":"HTML5","url_slug":"xiao-yao-dou-di-zhu-html5-2008","game_cover":"https://storage.ggemu.com/games/6b2f584985c531b3961d8ddc/game_cover.webp"},
+  {"name":"超级接龙","platform":"HTML5","url_slug":"chao-ji-jie-long-html5-2008","game_cover":"https://storage.ggemu.com/games/6b2f575e85c531b3961d6507/game_cover.webp"},
+  {"name":"金花争霸","platform":"HTML5","url_slug":"jin-hua-zheng-ba-html5-2008","game_cover":"https://storage.ggemu.com/games/6b2f569385c531b3961d41a9/game_cover.webp"},
+  {"name":"超级大亨 2","platform":"HTML5","url_slug":"chao-ji-da-heng-2-html5-2008","game_cover":"https://storage.ggemu.com/games/6b2f55dd85c531b3961d2185/game_cover.webp"},
   {"name":"欢乐六合一","platform":"Arcade","url_slug":"huan-le-liu-he-yi-arcade-2004","game_cover":"https://storage.ggemu.com/games/6b2918510e4e832395cacfea/game_cover.webp"},
-  {"name":"数字乐园","platform":"HTML5","url_slug":"shu-zi-le-yuan-html5-2008","game_cover":"https://storage.ggemu.com/games/6b29026b0e4e832395c6a24d/game_cover.webp"},
   {"name":"王牌对决","platform":"HTML5","url_slug":"wang-pai-dui-jue-html5-2008","game_cover":"https://storage.ggemu.com/games/6b2901320e4e832395c668f5/game_cover.webp"},
   {"name":"鲨鱼大亨","platform":"HTML5","url_slug":"sha-yu-da-heng-html5-2008","game_cover":"https://storage.ggemu.com/games/6b2900060e4e832395c631bf/game_cover.webp"},
   { name: '不倒翁一代', platform: 'HTML5', url_slug: 'bu-dao-weng-1-html5-2008', game_cover: 'https://storage.ggemu.com/games/6b22270bde1fa3e1c43e89ee/game_cover.webp' },

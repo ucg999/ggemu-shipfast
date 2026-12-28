@@ -16,6 +16,21 @@ async function renderer(){
  return{context,run:(script:string)=>vm.runInContext(script,context)}
 }
 
+test('PMD sprites advance frames and switch to attack sheets without changing battle health',async()=>{
+ const {context,run}=await renderer()
+ vm.runInContext(fs.readFileSync(new URL('../../public/poke-arena/pmd/manifest.js',import.meta.url),'utf8'),context)
+ run(`globalThis.sheetCalls=[];ctx.drawImage=(...args)=>sheetCalls.push(args);teams=[[make(data.roster.findIndex(m=>m[0]===6))],[make(data.roster.findIndex(m=>m[0]===9),1)]];slots=[0,0];phase='battle';`)
+ // Supply real sheet dimensions to the image stub used by this isolated renderer.
+ run(`sprite(active(0),0);for(const [key,img] of images)if(String(key).startsWith('pmd-'))img.naturalHeight=window.PMD_SPRITES[6].Walk.h*8;clock=.1;sprite(active(0),0)`)
+ const first=run('sheetCalls.at(-1)[1]')
+ run('clock=.3;sprite(active(0),0)')
+ assert.notEqual(run('sheetCalls.at(-1)[1]'),first)
+ const hp=run('active(0).hp')
+ run('active(0).attackStart=clock;active(0).attackUntil=clock+.65;active(0).ranged=true;sprite(active(0),0)')
+ assert.match(run('sheetCalls.at(-1)[0].src'),/6-Shoot\.png$/)
+ assert.equal(run('active(0).hp'),hp)
+})
+
 test('Mew and Celebi stay small while large legendary silhouettes remain large',async()=>{
  const {run}=await renderer()
  for(const dex of [151,251]){

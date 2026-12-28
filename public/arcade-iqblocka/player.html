@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>player</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+
+  canvas {
+    display: block;
+    /* MAME 的 SDL 会给 canvas 写内联 cursor:none。样式表的 !important 压得过
+       内联样式，在未被指针锁定时能把光标要回来。 */
+    cursor: default !important;
+    outline: none;
+    /* Emscripten 的 SDL 会给 canvas 写内联 style.width/height 的像素值，
+       不加 !important 的话样式表压不过内联样式，窗口缩放时画布就不跟着变。 */
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain;
+  }
+
+  #overlay {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px;
+    background: #0d0f13; color: #e6e8ee; text-align: center; padding: 24px;
+    font: 14px/1.5 -apple-system, "PingFang SC", system-ui, sans-serif;
+  }
+  #overlay.hidden { display: none; }
+  #msg { color: #8b93a7; min-height: 1.5em; }
+  #bar { width: 240px; height: 4px; background: #262b36; border-radius: 2px; overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 0; background: #6ea8fe; transition: width .15s; }
+  #btnStart {
+    font: inherit; font-weight: 600;
+    background: #6ea8fe; color: #0d0f13; border: 0;
+    border-radius: 6px; padding: 8px 20px; cursor: pointer;
+  }
+  #btnStart:disabled { opacity: .4; cursor: default; }
+  #err { color: #ff7b72; white-space: pre-wrap; text-align: left;
+         font-family: ui-monospace, monospace; font-size: 12px; max-width: 90%; }
+</style>
+</head>
+<body>
+
+<canvas id="canvas" tabindex="-1"></canvas>
+
+<div id="overlay">
+  <div id="msg">准备就绪</div>
+  <div id="bar"><i></i></div>
+  <button id="btnStart">开始游戏</button>
+  <div id="err"></div>
+</div>
+
+<script src="games.js?v=2"></script>
+<script src="lib/fflate.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var q    = new URLSearchParams(location.search);
+  var NAME = q.get('game');
+  var AUTO_START = q.get('autostart') === '1';
+  var GAME = window.GAMES[NAME];
+
+  // 没有默认游戏。player.html 永远是被 index.html 带参数嵌进来的，
+  // 裸访问它说明哪里错了，直接报出来而不是随便跑一个。
+  if (!GAME) {
+    document.getElementById('msg').textContent = '没有指定游戏';
+    document.getElementById('err').textContent =
+      'player.html 需要 ?game=<setname>，可选：\n  ' + Object.keys(window.GAMES).join('\n  ');
+    document.getElementById('btnStart').style.display = 'none';
+    return;
+  }
+
+  var CORE_JS   = 'cores/' + GAME.core + '.js';
+  var CORE_WASM = 'cores/' + GAME.core + '.wasm.gz';
+  var ROM_URL   = 'roms/' + GAME.rom;
+  function revealReady() { overlay.classList.add('hidden'); }
+
+  // ============================================================ 环境处理
+
+  // MAME 的 SDL 在这个构建里会申请浏览器全屏，把画布撑满整个窗口。
+  // 拦掉全屏，画面大小改由外层 iframe 决定。
+  Element.prototype.requestFullscreen = function () {
+    var p = Promise.reject(new Error('fullscreen blocked'));
+    p.catch(function () {});   // 先挂 catch，免得控制台刷 Uncaught (in promise)
+    return p;
+  };
+  Element.prototype.webkitRequestFullscreen = function () {};
+  Element.prototype.mozRequestFullScreen    = function () {};
+
+  // ---------------------------------------------- 让画面可截取（直播/截图）
+  // 直播的 liveStreamAdapter 不是直接抓游戏画布的 captureStream，而是先
+  // drawImage 到一个中间 2D 画布、再从那个画布 captureStream。
+  // 从 WebGL 画布 drawImage 和 toBlob 是一回事：每帧合成后 drawing buffer
+  // 就被清空，读出来是全黑 —— 症状就是「有声音、没画面」。
+  //
+  // MAME 走 bgfx -> WebGL，上下文是 SDL 建的，参数改不到，
+  // 只能在核心加载前劫持 getContext 把 preserveDrawingBuffer 塞进去。
+  // 代价：每帧多一次 buffer 保留，有性能损失。
+  try {
+    var _getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, attrs) {
+      if (/webgl/i.test(String(type))) {
+        attrs = Object.assign({}, attrs || {}, { preserveDrawingBuffer: true });
+      }
+      return _getContext.call(this, type, attrs);
+    };
+  } catch (e) {}
+
+  // ---------------------------------------------------------- 音频分流
+  // MAME 的音频是 Emscripten SDL 自己建的 AudioContext，直连 destination，
+  // 没有暴露任何可以 registerAudioNode 的节点。这里劫持 connect：
+  // 凡是往 ctx.destination 连的，同时再分一路到 MediaStreamDestination，
+  // 外层拿 window.__ggemuAudioStream 去 registerAudioStream()。
+  //
+  // 必须在核心加载前装好。转发时用原始 connect，否则无限递归。
+  // 注意 SDL 的音频设备是在 onRuntimeInitialized **之后**才打开的，
+  // 所以外层不能只读一次，要等（ggemu-live.js 里是轮询）。
+  try {
+    var _connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (dest) {
+      var ret = _connect.apply(this, arguments);
+      try {
+        if (dest && dest.context && dest === dest.context.destination) {
+          var ctx = dest.context;
+          if (!ctx.__ggemuTap) {
+            ctx.__ggemuTap = ctx.createMediaStreamDestination();
+            window.__ggemuAudioStream = ctx.__ggemuTap.stream;
+          }
+          _connect.call(this, ctx.__ggemuTap);
+        }
+      } catch (e) {}
+      return ret;
+    };
+  } catch (e) {}
+
+  // ┌─────────────────────────────────────────────────────────────────┐
+  // │  KEEP_CURSOR = true   光标可见，但**实体键盘不可用**，             │
+  // │                       全部操作走外层面板                          │
+  // │  KEEP_CURSOR = false  光标被指针锁定隐藏，但实体键盘可用           │
+  // └─────────────────────────────────────────────────────────────────┘
+  // 这个构建的 SDL 要靠指针锁定才收得到真实键盘，而指针锁定必然隐藏光标 ——
+  // 两者不可兼得。面板按钮走合成事件，不受这个限制。
+  // 不要覆写 requestPointerLock —— 覆写会把 SDL 的事件注册搞坏。
+  var KEEP_CURSOR = true;
+  document.addEventListener('pointerlockchange', function () {
+    if (KEEP_CURSOR && document.pointerLockElement) document.exitPointerLock();
+  });
+
+  // MAME 在全屏模式下按 screen.width/height（物理显示器）开画布，不是按
+  // iframe 大小，会导致画布比 iframe 大、画面被裁掉。把 screen 尺寸伪装掉。
+  //
+  // 固定 960x720（4:3）而不是跟着 iframe 走：直播推流的分辨率 = 画布的
+  // backing store 尺寸，跟着 iframe 变的话手机上只有三四百像素宽，而且转屏
+  // 时会变，captureStream 对中途变尺寸各浏览器处理不一致。
+  // 画布 CSS 是 100% + object-fit:contain，backing store 多大都能缩放显示。
+  try {
+    var vw = 960, vh = 720;
+    ['width', 'availWidth'].forEach(function (k) {
+      Object.defineProperty(window.screen, k, { get: function () { return vw; }, configurable: true });
+    });
+    ['height', 'availHeight'].forEach(function (k) {
+      Object.defineProperty(window.screen, k, { get: function () { return vh; }, configurable: true });
+    });
+  } catch (e) {}
+
+  // ============================================================ MAME 参数
+  var ARGS = [
+    // 必须显式指定渲染后端。MAME 默认走 OpenGL 固定管线，WebGL 里没有
+    // glShadeModel，运行时直接 Aborted(missing function: glShadeModel)，
+    // 表现是核心加载完了但画布全黑。bgfx 和 accel 实测可用。
+    '-video', 'bgfx',
+    // 保持宽高比。注意 MAME 用的是显示器的物理比例（这类横屏街机 = 4:3），
+    // 不是帧缓冲的 512x240 / 448x224 —— 外层 iframe 也必须按 4:3 摆。
+    '-keepaspect',
+    // 注意：不要加 -window。这个构建里窗口模式会把 canvas 变成 3x3，不可用。
+    '-rompath', '/roms',
+    '-cfg_directory', '/cfg',
+    '-nvram_directory', '/nvram',
+    '-noreadconfig',
+    '-skip_gameinfo',
+    '-nomouse', '-nojoystick', '-keyboardprovider', 'none'
+  ];
+
+  // ------------------------------------------------ 用 cfg 文件拨 DIP 开关
+  // MAME 没有命令行改 DIP 的选项，只能写每游戏的 cfg。格式版本 10。
+  // tag / mask / defvalue 必须和驱动里那条 PORT_DIPNAME 完全对上，否则静默忽略。
+  //
+  // DIP 值不像按键序列那样要过 input_seq_good() 的设备校验，所以和
+  // 「改键会静默失败」不是一回事，能生效。
+  // dip 可以是一项（对象）或多项（数组）。
+  function gameCfg(dip) {
+    var ports = [].concat(dip).map(function (d) {
+      return '            <port tag="' + d.tag + '" type="DIPSWITCH"'
+        +      ' mask="' + d.mask + '" defvalue="' + d.defvalue + '"'
+        +      ' value="' + d.value + '" />\n';
+    }).join('');
+    return '<?xml version="1.0"?>\n'
+      + '<mameconfig version="10">\n'
+      + '    <system name="' + NAME + '">\n'
+      + '        <input>\n'
+      + ports
+      + '        </input>\n'
+      + '    </system>\n'
+      + '</mameconfig>\n';
+  }
+
+  // ------------------------------------------ 解绑 MAME 自己的界面热键
+  // 实体键盘的按键会直接到达 MAME（不只是走外层面板那一路）。
+  //   Esc = UI_CANCEL  游戏中按下就是「退出模拟器」。这个构建里退出只是把
+  //                    主循环停掉，onExit 不会被调用，画面定在最后一帧 ——
+  //                    看起来就是「按了 Esc 游戏卡住」，只能刷新页面。
+  //   Tab = UI_MENU    弹出 MAME 的设置菜单，盖在游戏画面上。
+  // 所有游戏共用这个播放器，所以每一台都受影响。
+  // 写进 default.cfg 解绑。空序列（NONE）不用过 input_seq_good() 的设备校验，
+  // 所以解绑能生效（改键不行，见 docs/tct2p.md）。
+  var DEFAULT_CFG = '<?xml version="1.0"?>\n'
+    + '<mameconfig version="10">\n'
+    + '    <system name="default">\n'
+    + '        <input>\n'
+    + '            <port type="UI_CANCEL"><newseq type="standard">NONE</newseq></port>\n'
+    + '            <port type="UI_MENU"><newseq type="standard">NONE</newseq></port>\n'
+    + '        </input>\n'
+    + '    </system>\n'
+    + '</mameconfig>\n';
+
+  // YM2413（音源芯片）的设备内部 ROM。MAME 把它当成必需 ROM，找不到会抛
+  // 致命异常直接退出：ym2413_instruments.bin NOT FOUND (tried in ym2413 ...)。
+  // 只有 144 字节，直接内嵌，免得去动 ROM 包。不需要它的机器会忽略。
+  var YM2413_INSTRUMENTS_B64 = 'cWEeF9B4ABcTQRoN2PcjExMBmQDyxBEjMWEOB6hkcCcyIR4G4HYAKDEiFgXgcQAYIWEdB4KBEAcjIS0UonIAB2FhGwZkZRAXQWELGIX3cQcTAYMR+uQQBBfBJAf4+CISYVAMBcL1IEIBAVUDyZUDAmFBiQPx5EATAQEYD9/4am0BAQAAyNinSAUBAAD4qllV';
+
+  function b64bytes(s) {
+    var bin = atob(s), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  // ================================================================ DOM
+  var canvas   = document.getElementById('canvas');
+  var overlay  = document.getElementById('overlay');
+  var msgEl    = document.getElementById('msg');
+  var barEl    = document.querySelector('#bar i');
+  var errEl    = document.getElementById('err');
+  var btnStart = document.getElementById('btnStart');
+
+  document.title = GAME.title;
+
+  function setMsg(t) { msgEl.textContent = t; }
+  function fail(e) {
+    overlay.classList.remove('hidden');
+    btnStart.style.display = 'none';
+    setMsg('启动失败');
+    errEl.textContent = (e && e.stack) ? e.stack : String(e);
+    console.error(e);
+  }
+
+  async function fetchBytes(url, label) {
+    var res = await fetch(url);
+    if (!res.ok) throw new Error('取不到 ' + url + '（HTTP ' + res.status + '）');
+    var total = parseInt(res.headers.get('content-length') || '0', 10);
+    barEl.style.width = '0';
+    if (!res.body || !total) { setMsg('正在下载' + label + '…'); return new Uint8Array(await res.arrayBuffer()); }
+
+    var reader = res.body.getReader(), chunks = [], got = 0;
+    for (;;) {
+      var r = await reader.read();
+      if (r.done) break;
+      chunks.push(r.value); got += r.value.length;
+      barEl.style.width = Math.min(100, got / total * 100) + '%';
+      setMsg('正在下载' + label + '… ' + (got / 1048576).toFixed(1) + ' / ' + (total / 1048576).toFixed(1) + ' MB');
+    }
+    var out = new Uint8Array(got), off = 0;
+    chunks.forEach(function (c) { out.set(c, off); off += c.length; });
+    return out;
+  }
+
+  // 核心的 .wasm 以 gzip 形式存放（cores/<core>.wasm.gz）。
+  // 原因：Cloudflare Workers 静态资源单文件上限 25 MiB，原始 wasm 有 24~33 MiB，
+  // 压完只有 5~6 MiB。下载后用 lib/fflate.min.js 在浏览器里解压。
+  // 不用浏览器自带的 DecompressionStream：它要 Safari 16.4 / Firefox 113 以上，
+  // 而核心本身 Safari 15 / Firefox 79 就能跑。
+  async function fetchCoreWasm() {
+    var bytes = await fetchBytes(CORE_WASM, '模拟器核心');
+
+    // 1f 8b 是 gzip 的文件头。万一哪台服务器按 Content-Encoding: gzip 发了这个文件，
+    // 浏览器会先自动解开，这时拿到的已经是 wasm，就不用再解。
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+      setMsg('正在解压模拟器核心…');
+      await new Promise(function (r) { setTimeout(r, 30); });   // 让上面这行字先画出来
+      bytes = fflate.gunzipSync(bytes);
+    }
+    // wasm 的文件头：00 61 73 6d（\0asm）
+    if (bytes[0] !== 0x00 || bytes[1] !== 0x61 || bytes[2] !== 0x73 || bytes[3] !== 0x6d) {
+      throw new Error(CORE_WASM + ' 解出来不是 wasm —— 文件坏了？重新压一次：gzip -9 -n -k cores/' + GAME.core + '.wasm');
+    }
+    return bytes;
+  }
+
+  async function boot() {
+    btnStart.disabled = true;
+    errEl.textContent = '';
+
+    var rom, wasm;
+    try {
+      GAME.lua = await fetchBytes(GAME.lua, '游戏控制程序');
+      rom = await fetchBytes(ROM_URL, ' ROM');
+      wasm = await fetchCoreWasm();
+    } catch (e) { return fail(e); }
+    barEl.style.width = '100%';
+    setMsg('正在启动模拟器…');
+
+    // MAME 的 asmjs 构建没有开 MODULARIZE，核心脚本直接读全局 Module，
+    // 所以必须在插入 <script> 之前把 Module 准备好。
+    window.Module = {
+      arguments: [NAME].concat(ARGS, GAME.args || [], GAME.lua ? ['-autoboot_script', '/boot.lua'] : []),
+      canvas: canvas,
+
+      // wasm 已经在上面下载并解压好了，直接交给核心 js，不让它自己去取。
+      //（这个构建的核心 js 不读 Module.wasmBinary，只认 instantiateWasm 这个钩子。）
+      instantiateWasm: function (imports, done) {
+        WebAssembly.instantiate(wasm, imports).then(function (r) {
+          wasm = null;
+          done(r.instance, r.module);
+        }).catch(fail);
+        return {};
+      },
+
+      // 核心 js 找其它附属文件时去 cores/ 下面找，而不是页面根目录。
+      locateFile: function (path) { return 'cores/' + path; },
+
+      preRun: [function () {
+        FS.mkdir('/roms');
+        // MAME 按 rompath 里的 <setname>.zip 找 ROM，文件名必须等于 set 名
+        FS.writeFile('/roms/' + NAME + '.zip', rom);
+        rom = null;
+
+        // MAME 会在 rompath 下按设备名找设备 ROM
+        //（日志里的 "tried in ym2413 <set>" 就是这个意思）
+        FS.mkdir('/roms/ym2413');
+        FS.writeFile('/roms/ym2413/ym2413_instruments.bin', b64bytes(YM2413_INSTRUMENTS_B64));
+
+        FS.mkdir('/cfg');
+        FS.writeFile('/cfg/default.cfg', DEFAULT_CFG);
+        if (GAME.dip) FS.writeFile('/cfg/' + NAME + '.cfg', gameCfg(GAME.dip));
+        FS.mkdir('/nvram');
+        // games.js 的 lua：开机自动跑的 MAME Lua 脚本（-autoboot_script），按帧数做事，和机器快慢无关
+        if (GAME.lua) FS.writeFile('/boot.lua', GAME.lua);
+      }],
+
+      onRuntimeInitialized: function () {
+        if (AUTO_START && GAME.lua) setMsg('正在进入数字乐园…'); else revealReady();
+      },
+
+      setStatus: function (t) { if (t) setMsg(t); },
+      print: function (line) {
+        if (typeof line !== 'string' || !line.startsWith('IQ ')) return console.log(line);
+        if (!overlay.classList.contains('hidden')) revealReady();
+        if (parent !== window) parent.onIqFrame?.(document, line.slice(3).split(' ').map(Number));
+      },
+      printErr: function () { console.warn.apply(console, arguments); },
+
+      onExit: function (code) {
+        overlay.classList.remove('hidden');
+        btnStart.style.display = 'none';
+        setMsg('模拟器已退出（code ' + code + '）');
+      }
+    };
+
+    var s = document.createElement('script');
+    s.src = CORE_JS;
+    s.onerror = function () {
+      fail(new Error('加载不到 ' + CORE_JS + ' —— 还没编译？看 build/ 里的脚本'));
+    };
+    document.body.appendChild(s);
+  }
+
+  window.sendIq = function (command) { FS.writeFile('/iqcmd', command); };
+  btnStart.hidden = AUTO_START;
+  btnStart.addEventListener('click', boot);
+  if (AUTO_START) setTimeout(function () { if (!overlay.classList.contains('hidden')) boot(); }, 80);
+})();
+</script>
+</body>
+</html>

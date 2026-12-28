@@ -1,3 +1,17 @@
+- 已发布 V1.4.21，GitHub main/正式提交ae9c3fc6ae7a7d8cbdb879af281393b456a53b66。惊喜区杰尼龟5级回蓝；宠物回血/回蓝按目标最大值及等级*0.3%回复，最高60%，血低于50%/蓝低于30%触发，百分比面板同步。跑跑卡丁车SEO标题/描述/正文/FAQ补网页版、在线玩、免下载、HTML5及漂移技巧。36网站/2SEO测试、14项比例边界原生测试、62资源校验、16线上资源SHA及跑跑页面SEO/健康通过；无本轮Chrome目视/正式实战长测。回滚保留1420-before-1421、1419-before-1420，timer active，余71G。证据tmp/release-1421。
+- 2026-12-27 已发布 V1.4.19，GitHub main与正式提交22b93522ffd28bfe6a2bfbdd9ca4655f8bc695f8。惊喜区宝可梦图鉴增加野外地图/坐标与复活倒计时，七种野怪击杀后3600秒重生，冷却沿现有1632字节角色扩展保存，重生随机换位；已学回血/加防/加攻显示按当前人物职业修正后的真实数值。原生坐标/期限/读档恢复/到期重生/技能实值及旧回归通过；36网站测试、62资源、16线上关键资源SHA/健康通过。未新增Chrome目视和正式实战长测。保留1418-before-1419、1417-before-1418，清理timer active；证据tmp/release-1419。
+- 2026-12-27 已发布 V1.4.18，GitHub main与正式提交553ca4682eef4f704b8b63bab9d155267f9f5776。惊喜区恢复辅助并保留宝可梦、默认妙蛙种子、强化+11必成/最高+15/失败保留归零、转职升级点数、神兽血量、骑乘5倍与二代翅膀2倍（3/4代规则预留）、手机顶部折叠；含普通30%/神兽10%捕获掉率、雷公掌心雷/水君冰封与极光群攻。36网站测试、62资源、15线上关键资源SHA及健康通过，原生回归通过。Chrome目视检查被用户停止后按明确指令直接发布，骑乘/闪屏/手机布局完整视觉验收待补。保留1417-before-1418、1416-before-1417，清理timer active，余72G；证据tmp/release-1418。
+- 2026-12-27 已发布 V1.4.17，GitHub main及正式提交47229041f688a1939da20b9e94a9dbc28224f064。普通宝可梦50级/神兽150BOSS及属性下调、小火龙100火恐龙200喷火龙、200学毁灭烈焰可勾选/自身6格野怪群攻、所有宠物等级伤害与攻速成长、喷火龙神兽倍率和用户奇迹宝可梦封面上线。原画重绘未完成，复制像素倍增已撤销；测试角色不发布。36网站测试/62资源包/线上15资源SHA/封面原文件及列表引用/健康通过；未完成线上实战长测。回退1416-before-1417、1415-before-1416，清理timer active，余72G。证据tmp/release-1417。
+- 2026-12-27 已发布 V1.4.16，GitHub main及正式提交 b0c641c7d76288cda847a220a365de6bb176bb74。MU宝可梦捕获/图鉴/成长/技能勾选及自身辅助、神兽像素骑乘、七种原生攻击技能、即时随机重生、拾卖分类及宝石999上线；1632字节存档兼容同步。36项网站测试、62资源校验、原生宠物回归、VPS构建/健康及线上15资源SHA通过；未进行正式完整游玩验证。只发布MU相关21文件，其他本地改动保留。清理timer active，保留rollback-1415-before-1416和rollback-1414-before-1415，余72G。证据tmp/release-1416/verification.json、deploy.log、cleanup-check.log。
+- 2026-12-26 MU 宝可梦本地开发记录（已随 V1.4.16 发布，以下“未部署”为历史记录）：源码/运行时在 E:/game/mu-research/ucg999-online，完整续接记录 POKEMON-PREVIEW-NOTES.md。七种捕获/宠物成长/神兽骑乘、50%主人经验、4职业辅助技能、普通100级/神兽300级和按小时野外位置、拾卖分类/宝石999已接入。角色扩展1632字节（含技能勾选持久化）；仅显示已捕获的头像图鉴、可反复打开、宠物可给自己辅助均已验证。野外七种宝可梦取消一小时复活等待，沿原生约1秒死亡流程立即换随机位置重生，保留整点迁移；旧复活时间字段保留但忽略。本网站 mu-vip.server.ts、mu-heroes.server.ts 和 mu-vip-debit.test.cjs 已适配，发布时必须与MU资源一起，当前仍本地版本1.4.15，不提前部署或只发资产。最新客户端ASM同步须使用更新后的pokemon-glue.py，新增muPokemonRide调用不可套旧映射。首次本地宠物面板赠1级妙蛙种子，正式站不赠。骑乘仍为像素叠加初版，未做坐姿骨骼，需用户目视验收。
+- 2026-12-24 已发布 V1.4.14，GitHub/main 与正式提交 35c08b9dbf535c5eec4a45dab5c365e45b9ce2ef。MU 原生服务器选择怀旧爽区/惊喜区慢节奏、两区独立存档、高达祝福/宝可梦独立体与真实目标技能、强化规则及爽区属性扩展上线；圣导师未接入。仅发布本轮 MU 资源/云存档分区和版本，未带其他未确认改动。30项网站侧测试、62资源包校验、VPS构建/健康、正式12关键资源SHA及游戏页200通过；浏览器检查超时，未完成线上全流程试玩。本地百万级属性/存读档与野外测试已通过，属性仍受32位引擎范围限制。清理定时器active，保留rollback-1413-before-1414及rollback-1412-before-1413，磁盘余73G；证据tmp/release-1414/verification.json与deploy.log。
+- 2026-12-23 已发布V1.4.10，GitHub/main及正式提交f9a3b0b86056ba9d36e6b50cb323c30bdd6120b5。网游6款改用真实浏览量，MU怀旧版保留原计数；宝可梦专题51款库游戏显示浏览量，2款小工具与原arcade计数ID共享、3款GB卡带与原gb-前缀PSP爱心ID共享，入口和爱心沿用原事件与组件。VPS构建、11项MU回归、正式两页200及6/51浏览数和2/3本地爱心组件验收通过，服务健康1.4.10。证据tmp/views1410-verification.json及服务器views1410-deploy.log。
+- 2026-12-23 已发布 V1.4.9，GitHub/main 与正式提交 662c7f64787d645fd21bbfee261e403b119d4a36。MU 启动账号注入兼容 profile.js 版本参数，修复空白黑屏；街机麻将新增街机水浒传、欢乐六合一、数字乐园、王牌对决、鲨鱼大亨，卡片右侧爱心显示浏览数。11项回归、VPS构建及健康通过；线上5入口与29个浏览数确认，隔离游客浏览器无JS错误并进入资源加载画面，尚未验证完整进入游戏。首次检查漏Host导致421已自动回滚，再合并成功发布，最终版本仅从1.4.8增加一次。清理定时器正常，保留rollback-148-before-149-retry及rollback-147-before-148，磁盘余75G。证据tmp/combined149-browser.json、tmp/combined149-mahjong.json（SSR不含版本，版本以正式health确认），服务器combined149-deploy.log。
+- 正式服部署保留规则（2026-12-21）：只保留当前线上版本及最近两个已验证的历史回滚版本（不足两个时全部保留）。每次成功发布均创建 /srv/ggemu-production/rollback-旧版-before-新版（同版重发用唯一后缀），保留旧 dist、commit.txt 和通过正式健康检查的 new-health.json。失败时先回滚，不清理旧版。正式服 ggemu-release-cleanup.timer 每 5 分钟检查，发布成功稳定至少 60 秒后自动清理更旧的回滚包及构建临时目录。部署完成后核对定时器、最近两个回滚包、磁盘及健康状态。此规则只针对正式服务器发布产物，不删除 Git 历史、业务数据、存档、数据库、独立备份和审核记录。
+- 2026-12-21 计时修复已发布V1.4.0（1.3.100自动进位），GitHub及正式提交296ab852cf4b846d03c545cbb6d0e3cd24f2f3e3。MU父页面接入会员累计时长，绑定原账号，原生实际游玩状态/前台/活动输入才计时；麻将胡了2、狂野赏金对决补计时分支，超级大满贯V641C按实际牌局/结算/比倍阶段计时。57项回归及VPS构建通过，线上7资源SHA与构建一致，MU页面模块加载及游客owner为空确认。未补历史时长或改余额，其他未发布本地改动保留。回退/srv/ggemu-production/rollback-13100-before-140；证据tmp/release-140/verification.json。此前docs/mu-member-playtime-audit.md的本地未部署状态至此更新为已发布。
+- 2026-12-21 悬赏令修复已发布V1.3.96，GitHub及正式提交fac6a2a726ad56dcada1133f3ec105314606099c。移除最早8周截断，准确查询上周冠军，校验结算完整性；4项回归及VPS构建通过。正式接口冠军好运连连666/ID00216，12-07和12-14两周6条获奖记录补齐，旧获奖及领取状态逐项保持；未直接补发16000会员币，历史过期奖励仍需单独处理。回退/srv/ggemu-production/rollback-1395-before-1396，数据库快照及验收/srv/ggemu-production/wanted1396-audit，本地tmp/release-1396/verification.json。
+- 用户最新确认：浏览币全部保持在本地浏览器，取消账号浏览币服务器钱包及旧余额迁移计划。签到记录仍按账号同步，签到奖励发到当前浏览器；会员币及原转存规则保持。账号钱包未发布代码已备份至 tmp/account-wallet-cancelled-1797656152457 并退出运行代码。
+- 2026-12-18 已发布 V1.3.81，GitHub main及正式服务器提交217092a882132a3f55a46c7430b6a88e01a85349。手机每日签到独立于随机游玩，复用已有账号签到记录，随机选游戏不再自动签到奖励。只发布界面/i18n及版本8文件；账号浏览币服务器钱包仍未完成、未上线。服务器构建和签到测试通过，正式手机/电脑模拟账号界面联动、只领一次及游客隐藏通过；未操作真实用户余额。回退/srv/ggemu-production/rollback-1380-before-1381，证据tmp/release-1381/verification.json。
 - 2026-12-12 用户确认：像游戏改名这样的部署以后不升级网站版号；本次威虎战机、鲛鲛鲛改名及配套索引修复保持 V1.3.57。此类同版本发布以 Git 提交区分，回退保留最近一次正式发布提交，即使与当前版号相同；其他功能发布仍遵循原升版本规则。
 
 - 2026-12-11 最新正式已部署V1.3.47，构建来自GitHub main提交2cb30280cf05000de1321ff95099583ce58c0fb0。西游斗牛/封面/浏览币1:1/排行榜/核心缓存/加密ROM及游客五局审核上线。95项回归、VPS独立构建与jobs、正式健康/游戏启动/14项资产SHA/ROM 403及404/图库/首页版本验收通过。公开仓库只保存AES-GCM密文，XYDN_ROM_KEY仅私有环境；未改真实账号余额或榜记录。回退包/srv/ggemu-production/rollback-1346-before-1347，证据tmp/xydn-release-1347/verification.json。测试站未部署；package与lock保持1.3.47。
@@ -731,3 +745,79 @@ GitHub main及本机主目录同步33d6fefc0d9d604e296d9072c011ad11a76edfe5。�
 
 游戏卡片计数规则：PSP、Switch、Switch 2、PC、FC 卡带、GB 卡带、赚币、陪玩和小红书游戏均按卡片进入一次加一。再次进入继续累加。单点爱心也加一且不导航。新游戏沿用所属列表模板，新增入口复用 game-card-entry，自动与手动使用同一游戏 ID 和计数来源。用户主动刷新游戏详情或游戏页时，每刷新一次也加一。列表刷新、返回、预加载和组件重绘不计数。
 - 2026-12-11 用户要求整个赚币库禁止调用模拟器设置；新增游戏也必须加载共享arcade-interface-lock.js设置保护（当前settings3），覆盖触屏入口/电脑快捷键/内嵌页，保留正常玩法、退币和登录。27款接入覆盖检查见coin-settings-coverage.test.ts。泰山五线与泰山闯天关本地改1币=1分，闯天关小额清退补齐，76项回归/两款四档原机实测和构建通过；1.3.52不变未部署，详情docs/coin-guest-five-rounds-20261211.md。
+- 2026-12-12 超级憋七正式上线赚币库 V1.3.58，GitHub main 提交 76d0c16f1d19ffb52b740928fdda0644101df20a。使用用户新封面，S1 出牌/比大、S2 押注/续玩、S3 比小；原机 BET 最高 50 已实测。沿用斗牛 1:1 投退币、净赚排行榜、游客五局、时长等级；共享设置锁及原机快捷键拦截。独立加密 ROM 与 CJBQ_ROM_KEY 已安全配置正式环境。110 项回归通过，服务器按 GitHub 提交构建，正式启动/设置禁用/排行榜弹窗/封面与资源 SHA/游戏库/ROM 403和404/首页 HTTP 200 验证通过，证据 tmp/cjbq-live-check.json。未使用真实账号资金测试。清理旧回退及构建目录释放约 3.31 GiB，仅保留 rollback-1357-before-1358（dd9704e）；磁盘 45%、可用约 52.9 GiB。电子基盘退币修复仍本地未部署。
+
+- 2026-12-12 电子基盘退币卡修复正式上线 V1.3.59，GitHub main 提交 e122085f2b381083183c69c5cfffe44f8ed854bc。局末保留上一局 BET 时以真实结束边界允许退币，活动局/新加注拒绝；收据和清卡不变。7项回归、本地与线上隔离浏览器受控局末投币/购卡/120分退币/重复请求不重复到账通过，无真实用户资金操作。正式 session/wallet SHA 与本地一致，首页200，服务active；超级憋七保留。证据 tmp/mjelctrb-refund-live.log 和截图、tmp/mjelctrb-release-build.log。仅保留 rollback-1358-before-1359（76d0c16），磁盘45%，约52.7GiB可用。
+
+- 2026-12-18 本轮已正式发布 V1.3.80，GitHub main 提交 a580eb6：MU 创造宝石兑换兼容 1336/1472 字节存档；移除支持作者入口；卓越带幸运 VIP1 10%、VIP2 20%、普通 1%、VIP3 50%，说明只展示到 VIP2；网站简繁体页脚更新用户声明。服务器从 GitHub 独立构建及 jobs、12 项存档测试、61 项 MU 资源校验通过。正式简繁首页200/版本与页脚、MU 入口与说明、4份脚本及核心SHA匹配通过；未操作真实账号资金。回退 /srv/ggemu-production/rollback-1379-before-1380，线上核验 tmp/release-1380/live-check.json。测试站未部署，本地主版本及lock保留1.3.80。
+
+## MU 手机摇杆直接走位（本地，未部署）
+- 方向摇杆从模拟鼠标左键改为直接使用原生 Path_FindRoute 与 Combat_SendMovePathPacket，每次相邻一格，按屏幕投影选择八方向，保留碰撞检查；松手走完当前一格停止。商店选商品方向键不变。
+- 源码 E:/game/mu-research/ucg999-online/src/client/browser/shell_login.cpp，实际资源 web/shell_login-touch.wasm，说明 web/game.html。原 shell_login.js 汉化、声音与资源加载保持正式 V1.3.82 内容，37个 ASM 绑定与新编译一致。不要直接用 build-client.py 生成的 JS 覆盖网页已适配的加载器。
+- 本地手机触摸测试：134,125→141,125，松手稳定；反向到138,125，touchCancel后稳定。证据 direct-stick-check.cjs / direct-stick-check.log。版本保持1.3.82，尚未打包或部署。
+
+## MU 转生任务手机列表与地下城 BOSS（本地，未部署）
+- E:/game/mu-research/ucg999-online/web/trials.js 增加自适应分页、上一页/下一页及条目范围；web/game.html 配套样式，保留全目标计数。844x390、667x320、390x844触摸验证：地下城12种、竞技场28种全部可见，末页计数更新正常。证据 trial-mobile-pages.cjs/log。
+- 地下城魔鬼戈登原 section2 的6,50贴墙，加载随机偏移与生成随机范围叠加可能整块落到不可走区域。改成section1可行走矩形x4..11、y52..59内2只，数量和5秒刷新保持不变。源src/server/Data/Monster/MonsterSetBase.txt，重链并同步web/gear/muserver.js/.wasm/.data。
+- 独立服务器夹具验证2只存活，每只100次复活均成功，64格生成范围无阻挡。证据 direct-boss-fixture.cpp、direct-boss-check.log。未部署，网站仍1.3.82，上一轮手机直接走位保留。
+
+## V1.3.83 已正式部署
+- GitHub main与正式服务器提交dac4d819c45eb9751d271909b7284f60adbf6c1c，版本1.3.83。包含MU手机直接走位、转生列表分页、地下城戈登生成位置修复、街机麻将不倒翁一代/二代分类。
+- 本地及服务器26项回归通过；61份MU资产构建校验通过，公网5份变更资源均200且SHA匹配，正式街机麻将两张卡片可见。健康production/ok/readOnly=false/version1.3.83。
+- 回退/srv/ggemu-production/rollback-1382-before-1383，部署日志mu-release-1383，证据tmp/release1383-live.log与release1383-category.png。其它未确认本地改动未提交。
+
+## MU VIP2宝石售价及手机版斜杠（本地，未部署）
+- 老板娘shop1的玛雅399、祝福461、灵魂462、生命464、创造470，VIP2各100金币；VIP3仍各1金币，普通/VIP1原价。ItemValue.h/.cpp与ItemManager.cpp统一MuTavernGemPrice，显示和扣款同源，web/game.html说明同步。web/gear/muserver.js/.wasm/.data已重编同步。
+- vip2-price-fixture.cpp/check.cjs实际服务器购买验证0/1/2/3/2/0各等级5种共30笔，全数扣款正确，其他商店无优惠。用户取消二转道具掉率修改，本轮未改。
+- 手机版键盘L右侧新增斜杠/，data-vk191/data-ch47，slash-key-check.cjs验证触摸按下/松开及667x320、390x844布局。以上均未部署，网站仍V1.3.83。
+
+## MU 转生任务逐次开放地图（本地，未部署）
+- 用户确认前9转逐次增加1张地图，每种100只；第10转起全部9图，每种每转+50（10转150、11转200）。普通怪及常驻BOSS均独立计数。
+- Advancement.h requiredMaps/requiredKills/advanceIfComplete/kill已更新，完成仍使用stage9标记，账号mu-heroes.server.ts原校验兼容，无存档格式/DB迁移。旧档已完成地图保留，当前图击杀数保留；超出本轮所需地图的旧档规范为已完成。
+- web/trials.js动态地图总数和目标，web/game.html说明及转生任务表.md同步，保留手机分页、斜杠键、VIP2宝石100金币。web/gear/muserver.js/.wasm/.data已编译同步。
+- trial-round-fixture.cpp/check.cjs实际kill验证第1/2/9/10/11转分别900/1700/9600/14400/19200击杀后才完成，以及99/100、149/150边界、无关怪不计、旧档恢复。trial-round-ui.cjs手机显示同样通过。正式站仍V1.3.83，未部署。
+
+## V1.3.84 已正式部署
+- GitHub main及正式服务器db6b8ee7d16c9ddc950b47b680b3eed283855f0e，版本1.3.84。手机键盘/键、VIP2老板娘五种宝石100金币、转生前9轮每轮新增1图/每种100及第10轮起每种每轮+50上线。二转道具掉率未改。
+- 服务器构建、26项回归、61份MU资产验证通过，公网game.html/trials.js/gear/muserver.wasm均200且SHA匹配，新文案和斜杠存在。健康production/ok/readOnly=false/version1.3.84。
+- 回退/srv/ggemu-production/rollback-1383-before-1384，日志mu-release-1384，证据tmp/release1384-live.log。其他本地未确认改动未发布。
+
+## V1.3.85 已正式部署
+- GitHub main及正式服务器4d4961edc85429c02a88b2cd68278b41d900b233。转生提交前名字可自由删除、光标移动、全选替换及中文输入；修复WASM捕获键盘事件阻止输入框默认编辑的问题。
+- 转生历史形象全站共享，勇者大陆0/仙踪林3/冰风谷2安全区域随机固定分布。src/lib/mu-hero-positions.json为冻结座位映射，1314处各438，不得重新打乱；历史记录身份和外观不改，无数据库迁移。客户端22字节记录按地图及视野加载。
+- 用户纠正后未改转生点数：已加/未加点均保留，转生额外奖励为0，升级仍正常给点。
+- 28项服务器回归、61份MU资产、实际游戏输入及3地图展示检查通过。正式3份变更资源200且SHA一致，公共形象接口现有1条记录位置稳定且不返回owner。健康1.3.85/production/active，证据tmp/release1385-live.log，回退/srv/ggemu-production/rollback-1384-before-1385。其他本地改动未发布。
+
+## MU 展示形象性能优化（本地完成，待合并部署）
+- 用户要求先修改、后续一起更新；本轮不升版本、不推送、不部署，正式站仍1.3.85。
+- src/lib/mu-heroes.server.ts heroBoard支持map/after，仅用当前地图座位主键查询新增记录；mu-game.server.ts校验参数，旧无参数GET保持兼容。历史记录及冻结随机位置不变。
+- MU源web/trials.js在当前地图变化时加载该图，按图保存seat游标，每分钟只同步新增，隐藏页面暂停、切回恢复；稀疏seat支持先加载高位地图再加载低位地图，不丢历史或后续新增。
+- src/client/browser/shell_login.cpp最近12个展示形象上限，12格视野内按距离挑选，先移除远处再添加近处。历史全部保存，五个原固定演示NPC不计入该12个上限。
+- 已重编并同步web/shell_login-touch.wasm；web/shell_login.js仅重映射38个ASM绑定并插入muHeroMap通知，原中文/音频/输入tick等自定义函数体保留，不能直接覆盖为生成加载器。
+- scripts/mu-hero-positions.test.cjs新增按图和增量无重复检查通过；MU hero-stream-check.cjs验证切图/稀疏低位补齐/增量新增/后台暂停；hero-density.cjs实际游戏20个附近形象只渲染12个通过，日志hero-density.log。JS语法检查通过。
+- 下次部署需从E:/game/mu-research/ucg999-online/web重新打包trials.js、shell_login.js、shell_login-touch.wasm，连同网站两份server源码和测试上线。当前game-packs仍正式1.3.85内容，未打包。
+
+## MU 展位改为勇者大陆中央优先（本地待部署）
+- 用户明确覆盖此前随机三地图规则：前25个转生形象优先城中央，以144,127为中心12格内、间隔至少3格，复用原已验证安全坐标；更多形象再用其他既有三地图展位。现有三个席位将为144,127 / 147,127 / 142,124，均地图0。
+- 本次按明确指示一次重排src/lib/mu-hero-positions.json，之后保持固定；不改数据库名字/装备/历史。容量仍1314，坐标无重复，三项位置/服务测试通过。与上一轮按图增量加载及12个可见上限一起待部署，正式站仍1.3.85。
+
+## V1.3.86 已正式部署
+- GitHub main及正式服务器a9d616d3dbafd581d3e5495af31f8e2c34c3ffab；城中央优先25展位、按地图增量加载、附近最近12个展示上限上线。29项回归、61份资产检查及构建通过；公网三份变更资源SHA一致，中央3形象和增量空返回检查通过。
+- 首次GitHub推送网络中断，第一次部署因提交检查停止，未切换运行服务；重试推送成功后mu-release-1386-retry成功，健康1.3.86/active。回退rollback-1385-before-1386，证据tmp/release1386-live.log。其它本地改动未发布。
+
+## 辅助自动拾取（本地待部署）
+- web/solo-gear.js在现有VIP2以上/主角色自动拾取开启的450ms循环中，为主机四个有效辅助沿用拾取过滤，调用原生AutoLootTick，物品进入辅助自己的背包。禁用辅助自动出售和主角宝石库自动存入，保留原距离/掉落归属/背包容量检查。
+- node语法及companion-loot-check.cjs开关/主机与客机隔离/空槽/过滤保留/禁止自动卖与存宝石检查通过；实际辅助拾取实战尚待试玩。未打包部署，版本保持1.3.86；下次打包包含web/solo-gear.js。
+
+## 自动连击接入进行中（未完成，不可直接部署）
+- 辅助自动出售已改为继承主角色flags和属性筛选，仍不继承宝石库自动存入。
+- Companion.inc增加技能254骑士连击选项，主机solo-gear.js允许254，personal.js下拉加入骑士自动连击。源码尚未重编服务器/实战验收；主角色自动连击尚未接入，当前不能声称完成。
+- 本轮主角色编辑脚本因工作目录错误在首次读取就失败，未修改shell_login.cpp或touch.js。未发布，正式1.3.86不变。继续时需补原生技能施放确认再推进序列，不应仅用时间轮换声称连击成功；补辅助超时/目标/缺蓝测试。
+
+## V1.3.87 已部署
+- a56f9f6 主角色和辅助骑士连击、辅助拾卖。已完成双端编译、连击判定夹具、拾卖设置和游戏开关测试，未做完整实战。线上5份资源SHA匹配，服务健康，回退rollback-1386-before-1387。
+
+## V1.3.93 已部署
+- 1ca2e06 转生前读取实时装备，同轮缺翅膀可用预留名字重试，保存后检查等级和次数。29项测试和测试角色转生验证通过，公网5份资源匹配。未操作玩家存档。回退rollback-1392-before-1393。
+
+- 用户确认：以后打开网站、本地试玩和游戏预览统一使用 Google Chrome 浏览器。

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>宝可梦自动对战试玩</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#101d29;color:#edf4ee;font-family:system-ui;text-align:center}h1{font-size:24px;margin:20px 0 8px}p{color:#adbfcc;margin:8px}iframe{display:block;width:min(94vw,70vh);height:min(94vw,70vh);border:1px solid #426572;border-radius:18px;margin:18px auto}button,a{display:inline-block;padding:10px 18px;margin:5px;border:1px solid #52777c;border-radius:9px;background:#203b47;color:#eef7ff;font:inherit}small{display:block;margin:16px;color:#91a9b5}</style>
+<h1>宝可梦 · 自动对战</h1><p id="status">正在准备对战…</p><iframe src="lite/index.html" title="自动战斗画面"></iframe>
+<button id="next">换一组对战</button><button id="sound">开启声音</button><a href="/zh-CN/poke-arena">进入竞技台</a>
+<small>本地效果试玩 · 自动攻击、释放技能、胜负结算后循环</small>
+<small>角色素材：<a href="https://sprites.pmdcollab.org/">PMDCollab / SpriteCollab</a> · <a href="pmd/credits.html">作者署名</a></small>
+<script>
+const frame=document.querySelector('iframe'),status=document.querySelector('#status');let plans,ready=false,round=0,start=0,cursor=0,timer,muted=true;
+function send(event){frame.contentWindow.postMessage({type:'poke-view',event},location.origin)}
+function begin(){if(!ready||!plans)return;clearInterval(timer);cursor=0;start=performance.now();status.textContent=round%2?'皮卡丘 vs 耿鬼':'喷火龙 vs 水箭龟';const plan=plans[round%2];timer=setInterval(()=>{if(document.hidden){start+=50;return}const elapsed=(performance.now()-start)/1000;while(cursor<plan.events.length&&plan.events[cursor].t<=elapsed)send(plan.events[cursor++]);if(cursor===plan.events.length){status.textContent=(round%2?'皮卡丘 vs 耿鬼':'喷火龙 vs 水箭龟')+' · '+(plan.won?'左方胜利':'右方胜利');if(elapsed>plan.duration/1000+3){round++;begin()}}},50)}
+window.addEventListener('message',e=>{if(e.origin===location.origin&&e.source===frame.contentWindow&&e.data?.type==='poke-ready'){ready=true;begin()}});
+fetch('pmd/demo-battles.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(p=>{plans=p;begin()}).catch(()=>status.textContent='加载失败，请刷新重试');
+document.querySelector('#next').onclick=()=>{round++;begin()};document.querySelector('#sound').onclick=e=>{muted=!muted;send({kind:'mute',muted});e.target.textContent=muted?'开启声音':'关闭声音'};
+</script></html>

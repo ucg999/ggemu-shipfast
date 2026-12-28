@@ -1,0 +1,52 @@
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html{overflow:hidden;background:#100e0b}
+/* body 负责裁切，避免画布撑大手机视口 */
+body{position:fixed;inset:0;margin:0;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1558px;height:720px;touch-action:manipulation}
+
+#wallet-bar {
+  position:relative;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:7px 12px;background:#241a11;color:#ffe1a1;
+  font:14px system-ui;white-space:nowrap;
+}
+#wallet-bar button,#wallet-bar select,#wallet-bar a {
+  flex:none;height:36px;padding:0 12px;border:1px solid #ab8048;border-radius:6px;
+  background:#614320;color:#fff1d1;text-decoration:none;font:inherit;cursor:pointer
+}
+#wallet-bar a{display:flex;align-items:center}
+#wallet-bar button:disabled{opacity:.5;cursor:default}
+#wallet-bar [hidden]{display:none}
+#wallet-bar #paid-coin{background:#97551e;border-color:#e0a557}
+#wallet-bar #balance-info{background:none;border:none;color:#ffe1a1;padding:0}
+#browser-coins{margin-left:5px;font-variant-numeric:tabular-nums;color:#ffdb72}
+.balance{display:contents}
+#identity{order:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+#notice,.balance:focus-within #identity {
+  position:absolute;top:calc(100% + 5px);left:8px;max-width:calc(100% - 16px);
+  white-space:normal;overflow-wrap:anywhere;padding:6px 10px;border:1px solid #ab8048;
+  border-radius:6px;background:#241a11f5;color:#ffd987;font-size:13px;pointer-events:none
+}
+#notice:empty{display:none}
+#notice{left:50%;transform:translateX(-50%);width:max-content}
+.balance:focus-within #identity{display:block;z-index:1}
+dialog{font:16px system-ui}
+@media(max-width:680px) {
+  #wallet-bar{gap:5px;padding:5px 6px;font-size:13px}
+  #wallet-bar button,#wallet-bar a{padding:0 6px}
+  #wallet-bar select{padding:0 2px}
+  #identity{display:none}
+  #wallet-bar button:not(#balance-info),#wallet-bar a{flex:1 0 auto;max-width:74px;justify-content:center}
+}
+@media(max-width:480px) {
+  #wallet-bar{gap:3px;padding:4px;font-size:12px}
+  #wallet-bar button,#wallet-bar a{padding:0 4px}
+  #balance-info span{font-size:0}
+  #balance-info span::after{content:'币';display:inline-grid;place-items:center;width:16px;height:16px;
+    border-radius:50%;font:bold 11px system-ui;background:#ffce57;color:#643909;vertical-align:middle}
+  #browser-coins{margin-left:2px}
+}
+@media(max-width:359px) {
+  #wallet-bar{gap:2px;padding:4px 2px}
+  #wallet-bar button,#wallet-bar a{padding:0 2px}
+  #wallet-bar select{padding:0}
+}

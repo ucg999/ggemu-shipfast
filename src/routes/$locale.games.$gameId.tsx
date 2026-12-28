@@ -84,6 +84,12 @@ export const Route = createFileRoute('/$locale/games/$gameId')({
     'Cache-Control': 'public, max-age=60, s-maxage=1800, stale-while-revalidate=86400',
   }),
   beforeLoad: ({ location, params }) => {
+    if (params.gameId === 'jie-ji-shui-hu-zhuan-html5-1997' || params.gameId === '6b2ae60c57d8feff7dcdcf6d') {
+      throw redirect({ href: '/arcade-shuihu/index.html', replace: true })
+    }
+    if (params.gameId === 'shu-zi-le-yuan-html5-2008' || params.gameId === '6b29026b0e4e832395c6a24d') {
+      throw redirect({ href: '/arcade-iqblocka/index.html', replace: true })
+    }
     if (params.gameId === 'coin-ougonhai') {
       throw redirect({ to: '/$locale/games/$gameId', params: { locale: params.locale, gameId: 'huang-jin-pai-arcade-1991' }, replace: true })
     }

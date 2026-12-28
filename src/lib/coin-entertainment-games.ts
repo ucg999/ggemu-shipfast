@@ -2,6 +2,8 @@ import type { Locale } from './ggemu'
 
 // Prepend new releases; this order powers the latest-games view.
 const COIN_ENTERTAINMENT_CATALOG = [
+  { id: 'coin-iqblocka', name: '数字乐园', poster: 'shuzi-leyuan-2bb4dff1f0', path: '/arcade-iqblocka/index.html' },
+  { id: 'coin-shuihu', name: '水浒传', poster: 'shuihu-zhongyitang-9da55af003', path: '/arcade-shuihu/index.html' },
   { id: 'coin-kitchen', name: '蔬菜斩呀斩', poster: 'kitchen', path: '/kitchen/index.html' },
   { id: 'coin-qiandd', name: '钱多多', poster: 'qiandd', path: '/arcade-qiandd/index.html' },
   { id: 'coin-meirenxj', name: '美人心计', poster: 'meirenxj', path: '/arcade-meirenxj/index.html' },

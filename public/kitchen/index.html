@@ -186,7 +186,7 @@ body.sideways #ranking{padding:12px}body.sideways #ranking p{margin:4px 0;font-s
 <footer>方向键 / WASD 移动　 Z / 空格 / 点击画面 攻击　 Enter 暂停或继续
 </footer></main>
 <dialog id="ranking"><button id="closeKitchen">关闭</button><h2>单局切割排行榜</h2><div id="rankTabs"><button id="weekTab" class="selected">本周榜</button><button id="allTab">总榜</button></div><div id="awardInfo">周冠军奖励 1,000 会员币<small>北京时间周一 03:00 更新，冠军在下一周内领取。<br>同分先完成者优先。</small><small id="previous"></small><button id="claimWeekly" hidden>领取 1,000 会员币</button></div><p id="poolInfo"></p><div id="identity"></div><p>免费开局 · BOSS 掉落 10 枚金币，会员每捡 1 枚得 1 浏览币<br>每人取单局最高切割数，展示前十名。演示局除外。</p><button id="loginKitchen">登录会员</button> <button id="retryKitchen" hidden>重试同步</button><ol id="topCuts"></ol></dialog>
-<script src="/shared/arcade-interface-lock.js?v=settings3"></script>
+<script defer src="/shared/hourly-data.js"></script><script src="/shared/arcade-interface-lock.js?v=settings3"></script>
 <script src="/shared/member-access.js"></script>
 <script src="/shared/coin-guest-trial.js"></script>
 <script src="./account.js"></script>
@@ -1293,7 +1293,7 @@ if(new URLSearchParams(location.search).has('hammer')){
  $('restart').onclick=hammerPreview;hammerPreview()
 }
 loop(last)
-</script></html>
+</script><script type="module">import {startMemberGameplayClock} from "/shared/member-static-playtime.js?v=1422";startMemberGameplayClock(()=>running&&!freeze&&!over,()=>window.UcgMemberAccess.member?.id);</script></html>
 
 
 

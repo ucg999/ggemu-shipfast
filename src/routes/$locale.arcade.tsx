@@ -290,15 +290,12 @@ export function PlatformModeContent({
         })
       }
 
-      const letterGames = letter === 'HOT'
-        ? [...games].sort((left, right) => (right.plays_count ?? 0) - (left.plays_count ?? 0))
-        : letter === 'ALL'
-          ? games
-          : games.filter((game) => getGameAlphabetIndex(game) === letter)
-
-      return letterGames
+      // The mahjong catalog already arrives in descending view order.
+      if (letter === 'ALL' || (letter === 'HOT' && showViews)) return games
+      if (letter === 'HOT') return [...games].sort((left, right) => (right.plays_count ?? 0) - (left.plays_count ?? 0))
+      return games.filter((game) => getGameAlphabetIndex(game) === letter)
     },
-    [classic, games, lang, letter, query],
+    [classic, games, lang, letter, query, showViews],
   )
 
   return (

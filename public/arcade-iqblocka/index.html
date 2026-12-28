@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>数字乐园</title>
+<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="/shared/arcade-interface-lock.css?v=settings3">
+</head>
+<body>
+<main>
+<header>
+<h1>数字乐园</h1>
+<div class="wallet-actions">
+<button id="coin-net-open">排行榜</button>
+<button id="login">登录</button>
+<a id="exit" href="/zh-CN/mahjong">退出</a>
+</div>
+</header>
+<div class="play-layout">
+<section class="screen-panel">
+<div class="screen">
+<iframe id="game" title="数字乐园" src="about:blank" allow="autoplay">
+</iframe>
+</div>
+<p id="notice" role="status">正在进入数字乐园…</p>
+</section>
+<section class="control-panel">
+<div id="wallet-balances">浏览币 <strong id="browser-coins">0</strong> · 1币=10分 · <span id="identity">
+</span>
+</div>
+<div id="score-line">
+<span>余分 <b id="score">—</b>
+</span>
+<span id="return-info">可退 — 币</span>
+</div>
+<div class="system-controls">
+<select id="coin-amount" aria-label="投币数量">
+<option>1</option>
+<option selected>10</option>
+<option>100</option>
+<option>1000</option>
+</select>
+<button disabled id="paid-coin">投币</button>
+<button disabled id="cashout">退币</button>
+</div>
+<nav class="controls" aria-label="数字乐园按键">
+<section>
+<button disabled data-code="KeyZ">留1</button>
+<button disabled data-code="KeyX">留2</button>
+<button disabled data-code="KeyC">留3</button>
+<button disabled data-code="KeyV">留4</button>
+<button disabled data-code="KeyB">留5</button>
+</section>
+<section>
+<button disabled data-code="KeyM">押分</button>
+<button disabled data-code="ArrowDown">收分</button>
+<button class="primary" disabled data-code="Digit2">发牌</button>
+</section>
+<section>
+<button disabled data-code="KeyZ">猜大</button>
+<button disabled data-code="KeyX">比倍</button>
+<button disabled data-code="KeyC">猜小</button>
+</section>
+</nav>
+</section>
+</div>
+</main>
+<script defer src="/shared/hourly-data.js"></script>
+<script src="/shared/member-access.js">
+</script>
+<script src="/shared/coin-guest-trial.js">
+</script>
+<script src="/shared/arcade-interface-lock.js?v=settings3">
+</script>
+<script src="/shared/coin-net-rank.js" data-game="coin-iqblocka">
+</script>
+<script type="module" src="wallet.js?v=3">
+</script>
+<script type="module">import {startMemberGameplayClock} from "/shared/member-static-playtime.js?v=1422";startMemberGameplayClock(()=>window.iqPlaying?.(),()=>window.UcgMemberAccess.member?.id);</script>
+</body>
+</html>

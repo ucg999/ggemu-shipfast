@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>水浒传</title><link rel="stylesheet" href="css/style.css?v=wallet2"><link rel="stylesheet" href="/shared/arcade-interface-lock.css?v=settings3"><script defer src="/shared/hourly-data.js"></script></head>
+<body><header id="wallet-bar"><div class="balance"><button id="balance-info" aria-describedby="identity" title="浏览币和玩家信息"><span>浏览币</span><strong id="browser-coins">0</strong></button><span id="identity"></span></div><select id="coin-amount" aria-label="投币数量"><option>1</option><option>10</option><option selected>100</option><option>1000</option></select><button id="paid-coin" disabled>投币</button><button id="cashout" disabled>退币</button><button id="coin-net-open">排行榜</button><button id="login">登录</button><a id="exit" href="/zh-CN/mahjong">退出</a><span id="notice" role="status">正在连接…</span></header>
+<canvas id="stage" tabindex="0" width="1558" height="720" aria-label="水浒传，五列三行，九条派彩线"></canvas>
+<script src="/shared/member-access.js"></script><script src="/shared/coin-guest-trial.js"></script><script src="/shared/arcade-interface-lock.js?v=settings3"></script><script src="/shared/coin-net-rank.js" data-game="coin-shuihu"></script>
+<script src="js/rules.js"></script>
+<script src="js/state.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+<script src="js/controls.js"></script>
+<script src="js/render.js"></script>
+<script src="js/panels.js"></script>
+<script src="js/input.js"></script>
+<script type="module" src="wallet.js?v=wallet2"></script><script src="js/main.js"></script>
+<script type="module">import {startMemberGameplayClock} from '/shared/member-static-playtime.js?v=1422';startMemberGameplayClock(()=>window.ShuihuWallet.playing(),()=>window.UcgMemberAccess.member?.id);</script>
+</body></html>

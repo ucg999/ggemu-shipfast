@@ -92,6 +92,7 @@ function event(e){
   fx.push({clash:true,age:0,source:active(0),target:active(1),skills:e.skills,winner:e.winner,powers:e.powers});sound('beam');
  }
  if(e.kind==='hit'||e.kind==='miss'){phase='battle';const source=active(e.side??0),target=active(1-(e.side??0));if(!source||!target)return;if(e.clash){target.flash=.5;return;}source.jump=wet(source)&&!flying(source)?.65:0;const melee=e.melee??(data.melee?.[source.index]===e.skill||e.skill!==roster(source.index)[6]&&/撞|抓|爪|咬|牙|拳|踢|掌|劈|鞭/.test(e.skill??'')),charged=!melee&&e.skill===roster(source.index)[6]&&e.skill!=='攻击',travel=melee?startDash(source,target):.35;if(e.kind==='miss'){startDodge(target,source);}else target.flash=.35;
+  source.attackStart=clock;source.attackUntil=clock+.65;source.ranged=!melee;
   fx.push({age:0,travel,melee,charged,source,target,sx:body(source).x,sy:body(source).y,x:body(target).x,y:body(target).y,skill:e.skill??'攻击',hit:e.kind==='hit',color:'#'+(data.colors[roster(source.index)[2]]??'ffffff')});sound(charged?'beam':'hit');
  }
  if(e.kind==='evolve'){sound('evolve');}
@@ -115,11 +116,21 @@ function groundShadow(m,jump){
  ctx.fillStyle=gradient;ctx.beginPath();ctx.ellipse(0,0,1,1,0,0,Math.PI*2);ctx.fill();ctx.restore();
  if(!air)ellipse(m.x,m.y,Math.max(5,width*.32)*capture,Math.max(1.2,ry*.3),'rgba(20,31,24,.16)');
 }
+function animatedSprite(m,s,inWater,jump,alpha){
+ const entry=window.PMD_SPRITES?.[roster(m.index)[0]];if(!entry)return false;
+ const attacking=(m.attackUntil??0)>clock;
+ const name=attacking?(m.ranged?'Shoot':'Attack'):m.flash>0?'Hurt':phase==='battle'?'Walk':'Idle';
+ const a=entry[name]??entry.Idle;if(!a)return false;
+ const key='pmd-'+a.file;let img=images.get(key);if(!img){img=new Image();img.src='../pmd/'+a.file;images.set(key,img);}if(!img.complete||!img.naturalWidth)return false;
+ const durations=a.durations,total=durations.reduce((x,y)=>x+y,0);let t=((attacking?clock-(m.attackStart??clock):clock)*60)%total,frame=0;while(frame<durations.length-1&&t>=durations[frame])t-=durations[frame++];
+ const row=Math.min(2,Math.floor(img.naturalHeight/a.h)-1),scale=s/(entry.Idle?.h??a.h);
+ ctx.globalAlpha=alpha??(m.hp<=0?.25:1);ctx.drawImage(img,frame*a.w,row*a.h,a.w,a.h,-a.w*scale/2,-a.h*scale+(inWater&&!jump?s*.3:0),a.w*scale,a.h*scale);return true;
+}
 function sprite(m,side,ghostAlpha=null){const dex=roster(m.index)[0],flightPose=FLIGHT_POSES[dex]&&flightHeight(m)>8,img=image(flightPose?'flying-'+dex:dex),s=size(m),inWater=wet(m)&&!flying(m),jump=Math.sin(Math.min(1,m.jump/.65)*Math.PI)*(inWater?55:12),alt=flightHeight(m);
  if(ghostAlpha===null)groundShadow(m,jump);
  if(inWater){ellipse(m.x,m.y+1,s*.46,7,'#95d7df77');ctx.save();ctx.beginPath();ctx.rect(0,0,640,m.y+2+jump);ctx.clip();}
  ctx.save();ctx.translate(m.x,m.y-alt-jump-(m.dodgeHop??0)+(m.captureOffsetY??0));ctx.scale(m.captureScale??1,m.captureScale??1);ctx.rotate(m.lean??0);if(side===1)ctx.scale(-1,1);ctx.imageSmoothingEnabled=false;
- const bounds=flightPose?FLIGHT_POSES[dex]:data.bounds[dex];if(img.complete&&img.naturalWidth&&bounds){const [x,y,w,h]=bounds,scale=s/Math.max(w,h);const sink=inWater&&!jump?h*scale*.48:0;ctx.globalAlpha=ghostAlpha??(m.hp<=0?.25:1);ctx.drawImage(img,x,y,w,h,-w*scale/2,-h*scale+sink,w*scale,h*scale);}
+ const bounds=flightPose?FLIGHT_POSES[dex]:data.bounds[dex];if(!animatedSprite(m,s,inWater,jump,ghostAlpha)&&img.complete&&img.naturalWidth&&bounds){const [x,y,w,h]=bounds,scale=s/Math.max(w,h);const sink=inWater&&!jump?h*scale*.48:0;ctx.globalAlpha=ghostAlpha??(m.hp<=0?.25:1);ctx.drawImage(img,x,y,w,h,-w*scale/2,-h*scale+sink,w*scale,h*scale);}
  if(m.glow>0){ctx.strokeStyle=`rgba(238,255,170,${Math.min(.8,m.glow)})`;ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,-s/2,s*.65+Math.sin(clock*12)*3,0,Math.PI*2);ctx.stroke();}
  if(m.flash>0){ellipse(0,-s*.5,s*.4,s*.4,'#fff6');}ctx.restore();if(inWater)ctx.restore();
  if(inWater){ctx.strokeStyle='#ace5e577';ctx.beginPath();ctx.ellipse(m.x,m.y+2,s*.42,5,0,0,Math.PI);ctx.stroke();}

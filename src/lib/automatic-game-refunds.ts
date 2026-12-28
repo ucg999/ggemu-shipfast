@@ -1,6 +1,23 @@
 // Recover abandoned wallets only after their game-wide ownership lock is released.
 export async function recoverAutomaticGameRefunds(onMember:(id:string,balance:number)=>void=()=>{}) {
  if(!navigator.locks)return;
+ try {
+  const shuihu = JSON.parse(localStorage.getItem('ucg-shuihu-wallet-v1') || 'null');
+  if (shuihu?.invested || shuihu?.pending || shuihu?.receipt) {
+   // Use an absolute URL so Vite serves the public module without its ?import transform.
+   const url = new URL('/arcade-shuihu/settlement.js?v=wallet2', window.location.origin).href;
+   const {recoverShuihu} = await import(/* @vite-ignore */ url);
+   await recoverShuihu();
+  }
+ } catch { /* Keep the machine record for the next visit or reconnect. */ }
+ try {
+  const iq = JSON.parse(localStorage.getItem('ucg-iqblocka-wallet-v2') || 'null');
+  if (iq?.score >= 10 || iq?.transaction || iq?.receipt) {
+   const url = new URL('/arcade-iqblocka/settlement.js?v=3', window.location.origin).href;
+   const {recoverIq} = await import(/* @vite-ignore */ url);
+   await recoverIq();
+  }
+ } catch { /* Retry from the saved SCORE on the next visit. */ }
  await navigator.locks.request('ggemu-automatic-coin-game',{ifAvailable:true},async lock=>{
   if(!lock)return;
   for(const game of ['wildbountyshowdown','mahjongways2','mahjongways','emojiriches','wildbandito','supermarketspree'])try{
