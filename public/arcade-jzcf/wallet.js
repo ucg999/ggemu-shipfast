@@ -1,13 +1,13 @@
 import { awardLeft } from '/shared/award-left.js'
 const shifts = awardLeft()
-import { SESSION_LOCK, BALANCE_KEY, BALANCE_EVENT, ROUND_PRICE, uuid, readBrowser, readJournal, saveJournal, payBrowserDeposit, finishRefund, recoverHeld, postWallet, roundSlot, storeRoundData, changeRound, flushJzcfRanks, retryMachineSessions } from '/shared/jzcf-wallet-journal.js?v=cycle1';
+import { SESSION_LOCK, BALANCE_KEY, BALANCE_EVENT, ROUND_PRICE, uuid, readBrowser, readJournal, saveJournal, payBrowserDeposit, finishRefund, recoverHeld, postWallet, loadRoundData, migrateRound, reserveWalletSpace, storeRoundData, changeRound, flushJzcfRanks } from '/shared/jzcf-wallet-journal.js?v=idb3';
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const el = id => document.getElementById(id);
 const native = () => window.Module?.jzcfWalletState || {};
 let row = null, member = null, ready = false, owned = false, busy = true, closing = false;
 let releaseSession, accountPending, currentOperation, sequence = 0, message = '', accountText = '正在登录';
-let previousActive = false, awaitingStart = false, lastSnapshot = 0, lastRender = 0;
+let settlementPending = false, previousActive = false, awaitingStart = false, lastSnapshot = 0, lastRender = 0;
 let lastValidFrame = -Infinity;
 const ownerOkay = () => !row || row.source !== 'member' || member?.id === row.memberId;
 const allowed = () => !!member?.id || !!window.UcgCoinTrial?.allowed('jzcf');
@@ -67,6 +67,30 @@ async function command(before, delta, id) {
   const ack = Module.jzcfWalletAck;
   if (!ack.ok || ack.before !== before || ack.after !== before + delta) throw Error('原机未接受转币，请完成本局后重试');
 }
+let pendingSnapshot = false;
+function walletError(error) {
+  return error.name === 'QuotaExceededError' ? '浏览器存储空间不足，请勿清除本站数据。释放空间后重试。' : error.message;
+}
+function pauseForWrite(error) {
+  busy = true;
+  freeze();
+  message = walletError(error);
+  if (error.name !== 'QuotaExceededError') return;
+  pendingSnapshot = true;
+  message = '本地空间不足，游戏已暂停。请勿刷新或清除本站数据，释放空间后将自动重试。';
+  function retry() {
+    if (!owned || closing || !pendingSnapshot) return;
+    try {
+      save();
+      pendingSnapshot = false; busy = false; message = '';
+      render();
+    } catch (e) {
+      if (e.name === 'QuotaExceededError') setTimeout(retry, 5000);
+      else { pendingSnapshot = false; message = walletError(e); }
+    }
+  }
+  setTimeout(retry, 5000);
+}
 function snapshot() {
   const s = native();
   if (ready && owned && row && !row.deposit && !row.refund && !row.roundChange && s.valid && Number.isSafeInteger(s.credit) && s.credit >= 0 && s.credit <= 65535) { row.credit = s.credit; save(); }
@@ -87,8 +111,9 @@ async function saveRound() {
       const {data, hash, state} = await window.JzcfPlayer.captureRound();
       const slot = row.round?.slot === 0 ? 1 : 0;
       const fields = Object.fromEntries(roundFields.map(key => [key, state[key]]));
-      storeRoundData(slot, data);
-      await changeRound(row, {...fields, slot, hash, leftMoves:row.leftMoves || 0, invested:row.invested}, -ROUND_PRICE);
+      reserveWalletSpace();
+      await storeRoundData(slot, data);
+      await changeRound(row, {...fields, slot, hash, idb:true, leftMoves:row.leftMoves || 0, invested:row.invested}, -ROUND_PRICE);
       saveFeedback('已保存');
     } catch (error) {
       if (row.roundChange) throw error;
@@ -99,8 +124,11 @@ async function saveRound() {
 async function restoreRound(saved) {
   const round = saved.round;
   await hold();
-  await window.JzcfPlayer.restoreRound(localStorage.getItem(roundSlot(round.slot)), round.hash);
+  const data = await loadRoundData(round);
+  const bytes = await window.JzcfPlayer.restoreRound(data, round.hash);
   if (!native().valid || roundFields.some(key => native()[key] !== round[key])) throw Error('存档局面校验失败');
+  try { await migrateRound(round, data, bytes); }
+  catch { saveFeedback('已读取旧存档，迁移失败，原档已保留'); }
   const laterDeposits = saved.invested - round.invested;
   if (laterDeposits > 0) await changeRound(saved, round, laterDeposits);
   else if (saved.credit !== round.credit) { saved.credit = round.credit; saveJournal(saved); }
@@ -126,53 +154,11 @@ async function operation(fn) {
   busy = true; message = ''; freeze(); render();
   currentOperation = (async () => {
     try { await fn(); }
-    catch (error) { message = error.message || '游戏币操作未完成，请重试'; }
+    catch (error) { message = walletError(error) || '游戏币操作未完成，请重试'; }
     finally { busy = false; render(); }
   })();
   await currentOperation;
 }
-// Original ROM reads the paired 24-bit meters at XRAM 0100/0104.
-// Only seed a fresh machine while held. A confirmed deposit distinguishes live
-// XRAM from the boot snapshot. Credit and win bytes are read-only here.
-let historyClosed = false;
-function seedMachineHistory(credit) {
-  if (historyClosed) return;
-  historyClosed = true;
-  try {
-    const {rounds,wagered,awards} = JSON.parse(localStorage.getItem('jzcf-public-totals-v1') || '{}');
-    if (![rounds,wagered,awards].every(n=>Number.isSafeInteger(n) && n>=0) || !rounds || rounds>wagered) return;
-    const heap = window.HEAPU8;
-    if (!heap || !credit) return;
-    const lo = credit & 255, hi = credit >>> 8, check = lo ^ hi ^ 85;
-    function fresh(i) {
-      if (heap[i]!==lo || heap[i+1]!==hi || heap[i+2]!==check ||
-          heap[i+3] || heap[i+4] || heap[i+5]!==85) return false;
-      for (let j=i-64;j<i;j+=4) {
-        if (heap[j] || heap[j+1] || heap[j+2] || heap[j+3]!==85) return false;
-      }
-      return true;
-    }
-    let base = -1;
-    for (let i=heap.indexOf(check,322)-2;i>=320 && i+261<heap.length;i=heap.indexOf(check,i+3)-2) {
-      if (!fresh(i) || !fresh(i+256)) continue;
-      if (base!==-1) return;
-      base=i-64;
-    }
-    if (base===-1) return;
-    // Leave headroom for local play while preserving the historical ratio.
-    const scale = Math.max(1,wagered/0x7fffff,awards/0x7fffff);
-    function meter(i,n) {
-      const value = Math.round(n/scale);
-      heap[i]=value; heap[i+1]=value>>>8; heap[i+2]=value>>>16;
-      heap[i+3]=85 ^ heap[i] ^ heap[i+1] ^ heap[i+2];
-    }
-    for (const i of [base,base+256]) {
-      meter(i,wagered);
-      meter(i+4,awards);
-    }
-  } catch { /* Missing cache or incompatible core: keep native startup state. */ }
-}
-
 async function fund(requested) {
   await operation(async () => {
     if (![1, 10, 100, 1000].includes(requested)) throw Error('请选择投币数量');
@@ -187,6 +173,7 @@ async function fund(requested) {
     if (!Number.isSafeInteger(available) || available < 1) throw Error(source === 'member' ? '会员游戏币不足' : '浏览游戏币不足');
     if (!allowed()) { window.UcgCoinTrial?.check('jzcf'); throw Error('请登录后继续游玩'); }
     if (row && row.source !== source) { await refund(); s = await hold(); }
+    try { reserveWalletSpace(); } catch { throw Error('本地空间不足，未投币，请先释放空间'); }
     const nativeBefore = s.credit;
     if (nativeBefore + (source === 'member' ? requested : Math.min(requested, available)) > 65535) throw Error('游戏余分空间不足，请选择较小数量');
     if (!row) {
@@ -207,7 +194,6 @@ async function fund(requested) {
     await command(nativeBefore, p.amount, p.id);
     const funded = { ...row, credit: nativeBefore + p.amount, invested: row.invested + p.amount, deposit: null };
     saveJournal(funded); row = funded;
-    if (!nativeBefore && s.held && s.valid && s.idle) seedMachineHistory(funded.credit);
   });
 }
 async function cashout() { await operation(refund); }
@@ -255,12 +241,7 @@ const wallet = window.JzcfWallet = {
     }
     if (s.active && !previousActive && awaitingStart) {
       shifts.start();
-      if (row) {
-        const stats = row.stats ||= {rounds:0,wagered:0,awards:0};
-        stats.rounds++;
-        stats.wagered += Math.max(1,s.bet || 0,s.pending || 0);
-        stats.afterBet = s.credit;
-      }
+      settlementPending = true;
       if (!member?.id) window.UcgCoinTrial?.consume('jzcf');
       awaitingStart = false;
     }
@@ -268,14 +249,13 @@ const wallet = window.JzcfWallet = {
       row.leftMoves = 0;
       if (['本次中奖已左移 2 次','请在中奖后左移'].includes(el('save-feedback')?.textContent)) show('save-feedback', '');
     }
-    if (s.valid && s.idle && row?.stats?.afterBet !== undefined && !busy && !closing) {
-      row.stats.awards += Math.max(0,s.credit-row.stats.afterBet);
-      delete row.stats.afterBet;
-      try { snapshot(); } catch (e) { message=e.message; busy=true; freeze(); }
+    if (s.valid && s.idle && row && settlementPending && !busy && !closing) {
+      settlementPending = false;
+      try { snapshot(); } catch (e) { pauseForWrite(e); }
     }
     previousActive = !!s.active;
     try { if (!busy && !closing && performance.now() - lastSnapshot >= 100 && row?.credit !== s.credit) { snapshot(); lastSnapshot = performance.now(); } }
-    catch (error) { busy = true; message = error.message; freeze(); }
+    catch (error) { pauseForWrite(error); }
     if (performance.now() - lastRender > 200) { render(); lastRender = performance.now(); }
   },
 };
@@ -286,6 +266,10 @@ el('member-coins')?.addEventListener('click', () => { if (!member) void window.U
 el('save-round')?.addEventListener('click', saveRound);
 window.addEventListener('pagehide', () => {
   if (!owned || closing) return;
+  if (pendingSnapshot) {
+    try { save(); pendingSnapshot = false; }
+    catch { closing = true; freeze(); releaseSession?.(); return; }
+  }
   try { if (!busy) snapshot(); } catch { /* The last durable checkpoint remains available. */ }
   closing = true; freeze();
   void (async () => {
@@ -309,8 +293,8 @@ window.addEventListener('pageshow', event => { if (event.persisted) location.rel
   await waitFor(() => window.Module?.jzcfReady && native().ready && native().valid, '游戏初始化尚未完成，请重试', 30000);
   if (closing) return;
   const saved = readJournal();
-  if (saved?.round) { historyClosed = true; await restoreRound(saved); row = saved; }
+  if (saved?.round) { await restoreRound(saved); row = saved; }
   if (closing) return;
   ready = true; busy = false; message = ''; freeze(); render();
-  retryMachineSessions();
-})().catch(error => { busy = true; message = error.message; freeze(); render(); });
+
+})().catch(error => { busy = true; message = walletError(error); freeze(); render(); });

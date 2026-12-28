@@ -45,8 +45,11 @@ test('golden purchase is local, retry-safe, and included in the single exit debi
 
 test('poker reserves locally and opening without playing does not charge the member', () => {
   const initial = newLocalPokerSession(100, id)
-  const funded = loadLocalPoker(initial, 30, 10)
-  assert.equal(funded.browserCharged, 10); assert.equal(funded.next.availableMember, 80)
-  assert.deepEqual(localPokerExitPlan(funded.next), { delta: 0, browserReturned: 10 })
-  assert.deepEqual(localPokerExitPlan({ ...funded.next, played: true, balance: 45 }), { delta: -20, browserReturned: 45 })
+  assert.throws(()=>loadLocalPoker(initial, 30, 10), /浏览币不足/)
+  const funded = loadLocalPoker(initial, 30, 30)
+  assert.equal(funded.browserCharged, 30); assert.equal(funded.next.availableMember, 100)
+  assert.deepEqual(localPokerExitPlan(funded.next), { delta: 0, browserReturned: 30 })
+  const legacy={...funded.next,memberFunded:20,browserFunded:10,availableMember:80}
+  assert.deepEqual(localPokerExitPlan(legacy), { delta: 0, browserReturned: 10 })
+  assert.deepEqual(localPokerExitPlan({ ...legacy, played: true, balance: 45 }), { delta: -20, browserReturned: 45 })
 })

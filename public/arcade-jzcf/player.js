@@ -13,17 +13,17 @@
   const state = Module.jzcfWalletState;
   const bytes = FS.readFile(statePath);
   FS.unlink(statePath);
-  let binary = '';
-  for (let i=0;i<bytes.length;i+=8192) binary += String.fromCharCode(...bytes.subarray(i,i+8192));
-  return {data:btoa(binary), hash:await digest(bytes), state};
+  return {data:bytes, hash:await digest(bytes), state};
  };
  window.JzcfPlayer.restoreRound = async (data, hash) => {
   if (!data || data.length > 2*1024*1024) throw Error('存档不完整');
-  const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+  const bytes = typeof data === 'string' ? Uint8Array.from(atob(data), c => c.charCodeAt(0)) : data;
+  if (!(bytes instanceof Uint8Array) || !bytes.length) throw Error('存档不完整');
   if (await digest(bytes) !== hash) throw Error('存档校验失败');
   FS.writeFile(statePath,bytes);
   try { if (!Module._jzcf_round_file(1)) throw Error('整局恢复失败'); }
   finally { FS.unlink(statePath); }
+  return bytes;
  };
  window.JzcfPlayer.resumeAudio=()=>{const audio=window.JzcfAudio,context=audio?.get_context?.();if(context&&(context.state==='suspended'||context.state==='interrupted')){audio.flush();void context.resume().catch(()=>{});}};
  function decode(digits,first,last){let n=0;const masks=[63,6,91,79,102,109,125,7,127,111];for(let i=last;i>=first;i--){const mask=digits[i]&127,v=mask===0?0:masks.indexOf(mask);if(v<0)return null;n=n*10+v;}return n;}

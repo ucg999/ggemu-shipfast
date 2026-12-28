@@ -1,3 +1,4 @@
+import { queuePokerResult, flushPokerResults } from './poker-results'
 import { allowGuestRound, consumeGuestRound } from './coin-guest-trial'
 import { MAX_BROWSER_COIN_BALANCE } from './member-coin-limits.ts'
 import { flushBrowserReturns, restoreBrowserCoins } from './browser-game-returns'
@@ -105,6 +106,10 @@ export function usePokerCoins(){
    const result=await response.json();if(!response.ok)throw new PokerReplyError(result.error||'本地结算尚未完成')
    account=result.balance;syncMemberCoinBalance(id,account)
   }
+  try {
+    queuePokerResult(id,current)
+    void flushPokerResults(id,true).catch(()=>{})
+  } catch { setRankingsError('浏览器空间不足，本次成绩未保存') }
   await restoreBrowserCoins(row.requestId,row.browserReturned)
   const next=newLocalPokerSession(account,crypto.randomUUID());next.state=row.state?{...row.state,pool:0}:null
   saveLocalPoker(id,next);localStorage.removeItem(localPendingKey(id))
@@ -155,6 +160,7 @@ export function usePokerCoins(){
   rankPending.current=true;setRankingsBusy(true);setRankingsError('')
   try{
    if(sync&&actor.current&&offline.current){if(!await fund({action:'checkpoint'}))throw new Error('请等待当前操作完成，再刷新排行榜')}
+   await flushPokerResults(actor.current??undefined)
    const response=await fetch('/api/poker-king?rankings=1' + (sync ? '&refresh=1' : ''),{cache:'no-store'});if(!response.ok)throw new Error('排行榜暂时无法刷新');setRankings((await response.json()).rankings);setRankingsLoaded(true)}
   catch(cause){setRankingsError(cause instanceof Error?cause.message:'刷新失败')}
   finally{rankPending.current=false;setRankingsBusy(false)}

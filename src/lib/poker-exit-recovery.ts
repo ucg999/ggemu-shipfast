@@ -1,3 +1,4 @@
+import { flushPokerResults } from './poker-results.ts'
 import { restoreBrowserCoins } from './browser-game-returns.ts'
 import { MAX_BROWSER_COIN_BALANCE } from './member-coin-limits.ts'
 import { readCoinBalance } from './coin-wallet.ts'
@@ -8,6 +9,7 @@ let pending: Promise<void> | null = null
 export function flushPokerExitReturns() {
   if (typeof window === 'undefined' || !navigator.locks || /\/poker-king\/?$/.test(window.location.pathname)) return Promise.resolve()
   return pending ??= (async () => {
+    void flushPokerResults().catch(()=>{})
     const owners = new Set<string>()
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i) ?? ''

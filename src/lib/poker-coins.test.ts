@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { pokerCoinAction, pokerCoinPayment, type PokerCoinState } from './poker-coin-game.ts'
-import { claimPokerWeeklyReward, executePokerCoin, executePokerFunding, POKER_COIN_SCHEMA, pokerWeekKey, readPokerRankings, readPokerWeeklyAwards, settlePokerWeeklyRewards, type PokerSql, type PokerStore } from './poker-coin-store.ts'
+import { recordLocalPokerResult, claimPokerWeeklyReward, executePokerCoin, executePokerFunding, POKER_COIN_SCHEMA, pokerWeekKey, readPokerRankings, readPokerWeeklyAwards, settlePokerWeeklyRewards, type PokerSql, type PokerStore } from './poker-coin-store.ts'
 import { pokerCreditLoadPlan, pokerBrowserReturnPlan } from './poker-credit-policy.ts'
 import { playPokerOffline, validatePokerOfflineSnapshot, type PokerOfflineSession } from './poker-offline.ts'
 
@@ -78,7 +78,7 @@ test('only profitable visits add to lifetime and weekly rankings',async()=>{
   assert.equal((await readPokerRankings(db)).weeklyCoins[0].coins,30)
 })
 
-test('weekly net champion can claim 2000 coins once after the Beijing Monday boundary',async()=>{
+test('weekly net champion can claim 1000 coins once after the Beijing Monday boundary',async()=>{
   const db=store()
   await db.query("INSERT INTO members VALUES ('a','甲',100,NULL),('b','乙',200,NULL)")
   await db.query('INSERT INTO poker_king_weekly_net_v2(period_key,member_id,net_coins) VALUES ($1,$2,$3)',['2026-10-19','a',30])
@@ -89,13 +89,13 @@ test('weekly net champion can claim 2000 coins once after the Beijing Monday bou
   assert.equal((await db.query("SELECT coin_balance FROM members WHERE id='a'")).rows[0].coin_balance,100)
   await Promise.all([settlePokerWeeklyRewards(db,new Date('2026-10-25T16:00:00Z')),settlePokerWeeklyRewards(db,new Date('2026-10-25T16:00:00Z'))])
   assert.equal((await db.query("SELECT coin_balance FROM members WHERE id='a'")).rows[0].coin_balance,100)
-  assert.deepEqual(await readPokerWeeklyAwards(db,'a'),[{periodKey:'2026-10-19',coins:2000}])
+  assert.deepEqual(await readPokerWeeklyAwards(db,'a'),[{periodKey:'2026-10-19',coins:1000}])
   assert.deepEqual(await readPokerWeeklyAwards(db,'b'),[])
   assert.equal(await claimPokerWeeklyReward(db,'b','2026-10-19'),0)
   const claims=await Promise.all([claimPokerWeeklyReward(db,'a','2026-10-19'),claimPokerWeeklyReward(db,'a','2026-10-19')])
-  assert.deepEqual(claims.sort((a,b)=>a-b),[0,2000])
+  assert.deepEqual(claims.sort((a,b)=>a-b),[0,1000])
   assert.deepEqual(await readPokerWeeklyAwards(db,'a'),[])
-  assert.equal((await db.query("SELECT coin_balance FROM members WHERE id='a'")).rows[0].coin_balance,2100)
+  assert.equal((await db.query("SELECT coin_balance FROM members WHERE id='a'")).rows[0].coin_balance,1100)
   assert.equal((await db.query('SELECT * FROM poker_king_weekly_awards_v2')).rows.length,1)
   assert.equal((await db.query('SELECT * FROM member_coin_transactions')).rows.length,1)
 })
@@ -281,4 +281,55 @@ test('exit closes an unfinished deal and preserves any refund above browser capa
   assert.equal(exited.browserReturned,20);assert.equal(exited.balance,70);assert.equal(exited.state,null)
   assert.equal(exited.accountBalance,0)
   for(const browserAmount of [-1,101,.5])await assert.rejects(()=>executePokerFunding(db,'exit','bad'+browserAmount,{action:'load',amount:100,browserAmount},'new'))
+})
+
+test('local browser-funded settlement counts hits and profit only once per visit without wallet writes', async()=>{
+  const db=store()
+  await db.query("INSERT INTO members VALUES ('player','玩家',100,NULL)")
+  const report={balance:120,funded:100,netCoins:20,wonCoins:30,handCounts:{'两对':2}}
+  const submit=()=>recordLocalPokerResult(db,'player','visit-1',report)
+  assert.deepEqual(await Promise.all([submit(),submit()]),[true,true])
+  assert.equal(await recordLocalPokerResult(db,'player','visit-2',{...report,balance:90,netCoins:-10}),true)
+  assert.equal(await recordLocalPokerResult(db,'player','bad',{...report,netCoins:200}),false)
+  assert.equal(await recordLocalPokerResult(db,'player','unknown',{...report,handCounts:{unknown:10}}),false)
+  const ranks=await readPokerRankings(db)
+  assert.equal(ranks.champions[0].count,4)
+  assert.equal(ranks.coins[0].coins,20)
+  assert.equal(ranks.weeklyCoins[0].coins,20)
+  assert.equal((await db.query('SELECT coin_balance FROM members')).rows[0].coin_balance,100)
+  assert.equal((await db.query('SELECT * FROM member_coin_transactions')).rows.length,0)
+})
+
+test('browser-only poker wins survive a failed upload and retry under the original account',async t=>{
+  const {queuePokerResult,flushPokerResults}=await import('./poker-results.ts')
+  const {newLocalPokerSession}=await import('./poker-local-wallet.ts')
+  const data=new Map<string,string>()
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    get length(){return data.size},key:(i:number)=>[...data.keys()][i],
+    getItem:(k:string)=>data.get(k),setItem:(k:string,v:string)=>data.set(k,v),removeItem:(k:string)=>data.delete(k)
+  }})
+  t.after(()=>{if(previous)Object.defineProperty(globalThis,'localStorage',previous);else Reflect.deleteProperty(globalThis,'localStorage')})
+  const db=store()
+  await db.query("INSERT INTO members VALUES ('player','玩家',100,NULL)")
+  let attempts=0
+  t.mock.method(globalThis,'fetch',async (_url:string,init:RequestInit)=>{
+    const row=JSON.parse(String(init.body))
+    const recorded=await recordLocalPokerResult(db,row.expectedMember,row.visitId,row.result)
+    if(++attempts===1)throw Error('lost acknowledgement')
+    return Response.json({recorded})
+  })
+  const session=newLocalPokerSession(100,crypto.randomUUID())
+  queuePokerResult('player',session)
+  assert.equal(data.size,0)
+  queuePokerResult('player',{...session,played:true,browserFunded:30,balance:45,handCounts:{'两对':1},wonCoins:20,netCoins:15})
+  await flushPokerResults('player',true)
+  assert.equal(data.size,1)
+  await flushPokerResults('other')
+  assert.equal(attempts,1)
+  await flushPokerResults('player')
+  assert.equal(data.size,0)
+  const rankings=await readPokerRankings(db)
+  assert.equal(rankings.weeklyCoins[0].coins,15)
+  assert.equal(rankings.champions[0].count,1)
 })

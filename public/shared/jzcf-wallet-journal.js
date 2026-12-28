@@ -26,9 +26,10 @@ export const roundSlot = slot => 'ucg-jzcf-round-v1:' + slot;
 export const uuid = () => crypto.randomUUID();
 export const browserLock = fn => navigator.locks.request('ggemu-browser-coins', fn);
 export const readBrowser = () => Math.max(0, Math.min(999999, Math.floor(Number(localStorage.getItem(BALANCE_KEY)) || 0)));
-export function writeBrowser(amount) {
+export function writeBrowser(amount, useReserve = false) {
   if (!Number.isSafeInteger(amount) || amount < 0 || amount > 999999) throw Error('浏览币余额需要核对');
-  localStorage.setItem(BALANCE_KEY, String(amount));
+  if (useReserve) writeCritical(BALANCE_KEY, String(amount));
+  else localStorage.setItem(BALANCE_KEY, String(amount));
   if (readBrowser() !== amount) throw Error('浏览币保存失败，请保留页面');
   window.dispatchEvent(new CustomEvent(BALANCE_EVENT, { detail: amount }));
 }
@@ -58,9 +59,12 @@ export function saveJournal(row, create = false) {
   validateJournal(row);
   const previous = readJournal();
   if (previous ? previous.id !== row.id || (previous.revision || 0) !== (row.revision || 0) : !create) throw Error('游戏币记录已变化，请重新进入');
+  delete row.stats;
   const revision = (row.revision || 0) + 1, encoded = JSON.stringify({ ...row, revision });
-  try { localStorage.setItem(KEY, encoded); }
-  catch (error) { if (localStorage.getItem(KEY) !== encoded) throw error; }
+  try { writeCritical(KEY, encoded); }
+  catch (error) {
+    if (localStorage.getItem(KEY) !== encoded) throw error;
+  }
   if (localStorage.getItem(KEY) !== encoded) throw Error('游戏币记录保存失败');
   row.revision = revision;
 }
@@ -68,15 +72,68 @@ export function clearJournal(row) {
   const current = readJournal();
   if (current?.id !== row.id || (current.revision || 0) !== (row.revision || 0)) throw Error('游戏币记录已变化，请重新进入');
   localStorage.setItem(KEY, 'null');
+  localStorage.removeItem(reserveKey);
   if (localStorage.getItem(KEY) !== 'null') throw Error('游戏币记录清理失败，请保留页面');
   if (row.round) localStorage.removeItem(roundSlot(row.round.slot));
 }
 // Write the new snapshot before charging. Alternate slots so an interrupted
 // replacement cannot damage the last paid save.
-export function storeRoundData(slot, data) {
-  const key = roundSlot(slot);
-  localStorage.setItem(key, data);
-  if (localStorage.getItem(key) !== data) throw Error('存档写入失败');
+const reserveKey = 'ucg-jzcf-wallet-reserve-v1';
+export function reserveWalletSpace() {
+  if (localStorage.getItem(reserveKey)) return;
+  try { localStorage.setItem(reserveKey, '0'.repeat(8192)); }
+  catch (error) {
+    if (error.name !== 'QuotaExceededError') throw error;
+    localStorage.setItem(reserveKey, '0'.repeat(2048));
+  }
+}
+function writeCritical(key, value) {
+  try { localStorage.setItem(key, value); }
+  catch (error) {
+    if (error.name !== 'QuotaExceededError' || !localStorage.getItem(reserveKey)) throw error;
+    localStorage.removeItem(reserveKey);
+    localStorage.setItem(key, value);
+  }
+}
+async function roundRequest(slot, data) {
+  const db = await new Promise((resolve, reject) => {
+    const req = indexedDB.open('ucg-jzcf-saves', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('rounds');
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => resolve(req.result);
+  });
+  try {
+    return await new Promise((resolve,reject) => {
+      const tx = db.transaction('rounds', data === undefined ? 'readonly' : 'readwrite');
+      const store = tx.objectStore('rounds');
+      const req = data === undefined ? store.get(slot) : store.put(data, slot);
+      tx.oncomplete = () => resolve(req.result);
+      tx.onabort = () => reject(tx.error || Error('存档写入中断'));
+    });
+  } finally { db.close(); }
+}
+export async function storeRoundData(slot, data) {
+  if (!globalThis.indexedDB) throw Error('浏览器未开放存档空间，未保存');
+  if (!data || data.length > 2*1024*1024) throw Error('存档大小异常');
+  await roundRequest(slot, data);
+  const stored = await roundRequest(slot);
+  if (stored === data) return;
+  if (!(stored instanceof Uint8Array) || stored.length !== data.length) throw Error('存档写入校验失败');
+  for (let i=0; i<data.length; i++) {
+    if (stored[i] !== data[i]) throw Error('存档写入校验失败');
+  }
+}
+export async function loadRoundData(round) {
+  const legacy = localStorage.getItem(roundSlot(round.slot));
+  if (!round.idb && legacy) return legacy;
+  return roundRequest(round.slot);
+}
+// Called only after the emulator has validated the old hash and state.
+export async function migrateRound(round, data, bytes) {
+  const key = roundSlot(round.slot);
+  if (round.idb || localStorage.getItem(key) !== data) return;
+  await storeRoundData(round.slot, bytes);
+  if (localStorage.getItem(key) === data) localStorage.removeItem(key);
 }
 function commitRoundChange(row) {
   const {round} = row.roundChange;
@@ -97,7 +154,7 @@ export async function changeRound(row, round, delta) {
     saveJournal(prepared);
     Object.assign(row, prepared);
     try {
-      if (delta) writeBrowser(after);
+      if (delta) writeBrowser(after, true);
       row.roundChange.applied = true;
       commitRoundChange(row);
     } catch (error) {
@@ -122,7 +179,7 @@ export async function payBrowserDeposit(row, nativeBefore) {
     if (p.amount < 1) throw Error('浏览游戏币不足');
     if (nativeBefore + p.amount > 65535) throw Error('游戏余分空间不足，请选择较小数量');
     saveJournal(row);
-    try { writeBrowser(p.before - p.amount); p.phase = 'paid'; saveJournal(row); }
+    try { writeBrowser(p.before - p.amount, true); p.phase = 'paid'; saveJournal(row); }
     catch (error) {
       // Only this lock can identify whether this attempted write happened.
       // Persist that evidence before other tabs are allowed to change coins.
@@ -152,7 +209,7 @@ export async function finishRefund(row, post = postWallet, onMember = () => {}) 
     if (p.before !== undefined) throw Error('上次退币余额需要核对，记录已保留');
     if (balance + p.amount > 999999) throw Error('浏览币余额空间不足，退币记录已保留');
     p.before = balance; saveJournal(row);
-    try { writeBrowser(balance + p.amount); p.phase = 'credited'; saveJournal(row); }
+    try { writeBrowser(balance + p.amount, true); p.phase = 'credited'; saveJournal(row); }
     catch (error) {
       try {
         if (readBrowser() === balance + p.amount) { p.phase = 'credited'; saveJournal(row); }
@@ -166,41 +223,28 @@ export async function finishRefund(row, post = postWallet, onMember = () => {}) 
     onMember(row.memberId, data.balance);
   } else if (p.amount) throw Error('缺少会员投币凭据，退币记录已保留');
   if (row.rankMemberId && row.invested > 0 && p.amount !== row.invested) {
-    localStorage.setItem(rankPrefix + row.id, JSON.stringify({ season:"jzcf-net-20261210", sessionId:row.id, expectedMember:row.rankMemberId, invested:row.invested, returned:p.amount }));
+    writeCritical(rankPrefix + row.id, JSON.stringify({ season:"jzcf-net-20261210", sessionId:row.id, expectedMember:row.rankMemberId, invested:row.invested, returned:p.amount }));
     void flushJzcfRanks();
   }
-  queueMachineSession(row,p.amount);
+
   clearJournal(row);
-}
-const machinePrefix = 'jzcf-stat-v1:';
-function queueMachineSession(row, returned) {
-  if (!row.invested) return;
-  try {
-    const {rounds=0,wagered=0,awards=0} = row.stats || {};
-    const key = machinePrefix + row.id;
-    localStorage.setItem(key, JSON.stringify({sessionId:row.id,invested:row.invested,returned,rounds,wagered,awards}));
-    sendMachineSession(key);
-  } catch { /* A reporting failure must not withhold a refund. */ }
-}
-function sendMachineSession(key) {
-  const body = localStorage.getItem(key);
-  if (!body) return;
-  void fetch('/api/jzcf-rankings?machine=1',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true})
-    .then(async response=>{
-      if (!response.ok) return;
-      localStorage.removeItem(key);
-      const data = await response.json();
-      localStorage.setItem('jzcf-public-totals-v1',JSON.stringify(data));
-      window.dispatchEvent(new CustomEvent('jzcf-totals',{detail:data}));
-    }).catch(()=>{});
-}
-export function retryMachineSessions() {
-  for (const key of Object.keys(localStorage)) if (key.startsWith(machinePrefix)) sendMachineSession(key);
 }
 // The old emulator no longer exists during recovery. Return its last confirmed
 // credit and any paid transfer that never reached a playable native frame.
 export async function recoverHeld(post = postWallet, onMember = () => {}) {
   const row = readJournal();
+  // Only retire obsolete public counters. Keep score receipts and game saves.
+  localStorage.removeItem('jzcf-public-totals-v1');
+  for (let i=localStorage.length-1; i>=0; --i) {
+    const key=localStorage.key(i);
+    if (key?.startsWith('jzcf-stat-v1:')) localStorage.removeItem(key);
+  }
+  // Under SESSION_LOCK, only the committed slot and an interrupted switch can be live.
+  for (const slot of [0, 1]) {
+    if (row?.round?.slot !== slot && row?.roundChange?.round?.slot !== slot) {
+      localStorage.removeItem(roundSlot(slot));
+    }
+  }
   if (!row) return;
   if (row.roundChange) {
     if (!row.roundChange.applied) throw Error('上次存档扣款需要核对，记录已保留');

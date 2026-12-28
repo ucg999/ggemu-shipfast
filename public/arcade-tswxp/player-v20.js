@@ -46,13 +46,22 @@ function fail(error){statusLine.textContent='加载失败：'+(error.message||er
   return new Uint8Array(await response.arrayBuffer());
  })();
  protectedRom.catch(()=>{});
- const wasmBinary=await ArcadeCoreCache.compile('core-wallet.bin','477103a162b14081b353d1f5d8ae32f94185c2f4c14c2eba680b1a763e9d6c28');
+ // Clean V101CN operator profile: overall 93, double-up 94, low variance.
+ const [settings,wasmBinary]=await Promise.all([
+  fetch('settings-93.bin').then(async response=>{
+   if(!response.ok)throw Error('原机设置加载失败');
+   const bytes=new Uint8Array(await response.arrayBuffer());
+   if(bytes.length!==32768||bytes[0x19c6]!==1||bytes[0x19c8]!==4||bytes.slice(0x278,0x280).some(Boolean))throw Error('原机设置无效');
+   return bytes;
+  }),
+  ArcadeCoreCache.compile('core-wallet.bin','477103a162b14081b353d1f5d8ae32f94185c2f4c14c2eba680b1a763e9d6c28')]);
  window.Module={canvas,onTswxpFrame:(ptr,length)=>window.tswxpNative.frame(ptr,length),arcadeRenderSize:ArcadePower.renderSize,noInitialRun:true,onAbort:fail,
   instantiateWasm(imports,receive){ArcadeCoreCache.instantiate(wasmBinary,imports).then(({instance,module})=>receive(instance,module)).catch(fail);return {};},
   async onRuntimeInitialized(){try{
    Module.FS=FS;Module.callMain=callMain;
    FS.writeFile('/tswxp.zip',await protectedRom);
-   const result=callMain(['tswxp','-rompath','/','-window','-resolution',ArcadePower.resolution,'-video','soft','-skip_gameinfo','-noplugins','-keyboardprovider','sdl',...ArcadePower.arguments()]);
+   FS.mkdirTree('/nvram/tswxp');FS.writeFile('/nvram/tswxp/nvram',settings);
+   const result=callMain(['tswxp','-rompath','/','-nvram_directory','/nvram','-window','-resolution',ArcadePower.resolution,'-video','soft','-skip_gameinfo','-noplugins','-keyboardprovider','sdl',...ArcadePower.arguments()]);
    if(result)throw Error('核心退出 '+result);
    game.loaded=true;buttons.forEach(button=>button.disabled=false);statusLine.textContent='';
    ArcadePower.start({module:Module,game,isBusy:()=>held.size>0});canvas.focus();

@@ -7,6 +7,19 @@ test('paid round survives homepage recovery and a failed replacement without an 
   const shared = browserShared(), game = browserFixture(shared)
   await flushTurns()
   await game.wallet.fund(100)
+  const slots = new Map<number, unknown>()
+  game.context.indexedDB = { open() {
+    const req:any = {result:{close(){}, transaction(){
+      const tx:any = {objectStore:()=>({
+        put(value:unknown, slot:number){slots.set(slot,structuredClone(value));return {}},
+        get(slot:number){return {result:structuredClone(slots.get(slot))}}
+      })}
+      queueMicrotask(()=>tx.oncomplete())
+      return tx
+    }}}
+    queueMicrotask(()=>req.onsuccess())
+    return req
+  }}
   const frame = { ...game.state, credit: 92, bet: 8, pending: 8, phase: 'idle' }
   game.context.window.JzcfPlayer = { captureRound: async () => ({ data: 'test-state', hash: 'a'.repeat(64), state: frame }) }
   await Promise.all([game.wallet.saveRound(), game.wallet.saveRound()])
@@ -303,4 +316,53 @@ test('authentication and transient member-recovery errors preserve all original 
     await assert.rejects(f.journal.recoverHeld(async () => { throw Object.assign(Error(message), { definitive: true }) }))
     assert.deepEqual(s.row(), row); assert.equal(s.balance(), 1000)
   }
+})
+
+test('quota exhaustion freezes play and retries the same balance without charging again', async () => {
+  const shared = browserShared(), game = browserFixture(shared)
+  await flushTurns()
+  await game.wallet.fund(100)
+  const before = shared.balance()
+  let retry: (() => void) | undefined
+  game.context.setTimeout = (fn: () => void, ms: number) => {
+    assert.equal(ms, 5000)
+    retry = fn
+  }
+  shared.setFault(key => {
+    if (key === journalKey) throw new DOMException('full', 'QuotaExceededError')
+  })
+  Object.assign(game.state, { valid:true, idle:true, credit:88 })
+  await new Promise(resolve => setTimeout(resolve, 110))
+  game.wallet.frame()
+  assert.equal(game.wallet.state().busy, true)
+  assert.equal(game.context.Module.jzcfWalletHold, true)
+  assert.equal(shared.row().credit, 100)
+  assert.ok(retry)
+  shared.setFault(null)
+  retry()
+  assert.equal(game.wallet.state().busy, false)
+  assert.equal(shared.row().credit, 88)
+  assert.equal(shared.balance(), before)
+})
+
+test('quota recovery frees only orphan slots and returns the exact deposit', async () => {
+  const s = browserShared()
+  const slot = 'ucg-jzcf-round-v1:1'
+  s.storage.setItem(slot, 'x'.repeat(12000))
+  s.storage.setItem('other-game-save', 'keep')
+  s.setFault((key,value) => {
+    if (s.data.has(slot) || value.length > 3000) throw new DOMException('full','QuotaExceededError')
+  })
+  const f = browserFixture(s)
+  await flushTurns()
+  await f.wallet.fund(100)
+  assert.equal(s.balance(),900)
+  assert.equal(s.row().credit,100)
+  const reserve='ucg-jzcf-wallet-reserve-v1'
+  assert.equal(s.storage.getItem(reserve)?.length,2048)
+  s.setFault(key=>{if(key===journalKey && s.data.has(reserve)) throw new DOMException('full','QuotaExceededError')})
+  await f.wallet.cashout()
+  assert.equal(s.balance(),1000)
+  assert.equal(s.row(),null)
+  assert.equal(s.storage.getItem('other-game-save'),'keep')
 })

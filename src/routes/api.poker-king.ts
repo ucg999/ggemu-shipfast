@@ -2,7 +2,7 @@ import { rankingPlayerNumbers } from '#/lib/ranking-player-numbers.server'
 import { createFileRoute } from '@tanstack/react-router'
 import { assertSameOrigin, getMemberFromRequest, getMemberIdentityFromRequest, jsonError } from '#/lib/member-auth.server'
 import { pokerLocalPreview, withPokerStore } from '#/lib/poker-coin.server'
-import { claimPokerWeeklyReward, executePokerCoin, executePokerFunding, readPokerRankings, readPokerWeeklyAwards, settlePokerWeeklyRewards, type PokerFundingAction, type PokerFundingResponse, type PokerCoinResponse } from '#/lib/poker-coin-store'
+import { recordLocalPokerResult, claimPokerWeeklyReward, executePokerCoin, executePokerFunding, readPokerRankings, readPokerWeeklyAwards, settlePokerWeeklyRewards, type PokerFundingAction, type PokerFundingResponse, type PokerCoinResponse } from '#/lib/poker-coin-store'
 import { pokerCoinView, type PokerCoinAction, type PokerCoinState } from '#/lib/poker-coin-game'
 
 const validId = (id: unknown): id is string => typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id)
@@ -40,8 +40,13 @@ export const Route = createFileRoute('/api/poker-king')({ server: { handlers: {
         const authMs = performance.now() - authStarted
         if (!member) return jsonError('请先登录会员账号，用游戏币游玩并参与排行榜', 401)
         if (member.needsNickname) return jsonError('请先设置玩家昵称', 428)
-        const body = await request.json() as { action?: string; periodKey?: string; expectedMember?: string; operationId: string; roundId: string | null; input: PokerCoinAction | PokerFundingAction; visitId?: string }
+        const body = await request.json() as { result?: unknown; action?: string; periodKey?: string; expectedMember?: string; operationId: string; roundId: string | null; input: PokerCoinAction | PokerFundingAction; visitId?: string }
         if(body.expectedMember!==undefined&&body.expectedMember!==member.id)return jsonError('账号已切换，请登录原账号后结算',409)
+        if (body.action === 'local-result') {
+          if (body.expectedMember!==member.id || !validId(body.visitId)) return jsonError('成绩标记无效')
+          const recorded=await recordLocalPokerResult(db,member.id,body.visitId,body.result)
+          return recorded ? Response.json({recorded}) : jsonError('成绩数据无效')
+        }
         if (body.action === 'claim-weekly-reward') {
           if (body.expectedMember !== member.id) return jsonError('账号已切换，请重新登录后领取', 409)
           if (!/^\d{4}-\d{2}-\d{2}$/.test(body.periodKey ?? '')) return jsonError('奖励周次无效')

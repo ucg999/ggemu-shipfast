@@ -9,7 +9,7 @@ export type PokerCoinResponse = { state: PokerCoinView; balance: number; cost: n
 export type PokerFundingAction = ({ action: 'deposit'; amount: number } | { action: 'load'; amount: number; browserAmount: number } | { action: 'cashout'; browserCapacity?: number } | { action: 'exit'; browserCapacity?: number } | { action: 'offline-open' } | { action: 'checkpoint' }) & { offline?: PokerOfflineSnapshot }
 export type PokerFundingResponse = { state: PokerCoinView | null; balance: number; accountBalance: number; cost: number; credited: number; browserReturned?: number; offlineState?: PokerCoinState | null; preview?: boolean }
 export type PokerRankings = { champions: { hand: string; playerNumber?: number; displayName: string; count: number }[]; coins: { playerNumber?: number; displayName: string; coins: number }[]; weeklyCoins: { playerNumber?: number; displayName: string; coins: number }[] }
-const POKER_WEEKLY_REWARD = 2000
+const POKER_WEEKLY_REWARD = 1000
 
 export function pokerWeekKey(now = new Date()) {
   const china = new Date(now.getTime() + 8 * 60 * 60 * 1000)
@@ -158,10 +158,7 @@ export async function executePokerFunding(store: PokerStore, memberId: string, o
       if(input.action==='exit'){
         state=null;offlineVisit=null
         if (visitId && store.rankingsEnabled !== false) {
-          await tx.query(`INSERT INTO poker_king_visit_totals_v2(member_id,net_coins) VALUES ($1,$2)
-            ON CONFLICT(member_id) DO UPDATE SET net_coins=poker_king_visit_totals_v2.net_coins+excluded.net_coins,updated_at=CURRENT_TIMESTAMP`,[memberId,Math.max(0,visitNet)])
-          await tx.query(`INSERT INTO poker_king_weekly_net_v2(period_key,member_id,net_coins) VALUES ($1,$2,$3)
-            ON CONFLICT(period_key,member_id) DO UPDATE SET net_coins=poker_king_weekly_net_v2.net_coins+excluded.net_coins,updated_at=CURRENT_TIMESTAMP`,[pokerWeekKey(),memberId,Math.max(0,visitNet)])
+          await addPokerProfit(tx,memberId,visitNet)
         }
         visitNet=0
       }
@@ -242,4 +239,35 @@ export async function readPokerRankings(db: PokerSql, playerNumbers?: (ids: stri
     const champion = champions.find(row => row.hand_name === hand.name)
     return champion ? [{ hand: hand.name, playerNumber: numbers?.get(champion.member_id), displayName: champion.display_name, count: Number(champion.hit_count) }] : []
   }), coins: coins.map(row => ({ playerNumber: numbers?.get(row.member_id), displayName: row.display_name, coins: Number(row.net_coins) })), weeklyCoins: weeklyCoins.map(row => ({ playerNumber: numbers?.get(row.member_id), displayName: row.display_name, coins: Number(row.net_coins) })) }
+}
+
+// Rank-only settlement. Never debit or credit either wallet from a local report.
+export async function recordLocalPokerResult(store: PokerStore, memberId: string, visitId: string, raw: unknown) {
+  if (!raw || typeof raw !== 'object') return false
+  const {balance,funded,handCounts,netCoins,wonCoins}=raw as Record<string,any>
+  if (!Number.isSafeInteger(funded) || funded<1 || funded>1e12 || netCoins!==balance-funded ||
+      !Number.isSafeInteger(balance) || balance<0 || balance>99999 ||
+      !Number.isSafeInteger(wonCoins) || wonCoins<Math.max(0,netCoins) || wonCoins>1e12 ||
+      !handCounts || typeof handCounts!=='object' || Array.isArray(handCounts)) return false
+  const hits=Object.entries(handCounts) as [string,number][]
+  if (hits.some(([name,n])=>!PAYOUTS.some(p=>p.name===name)||!Number.isSafeInteger(n)||n<1||n>1000000)) return false
+  if (netCoins>0 && !hits.length) return false
+  await store.transaction(async tx=>{
+    const receipt=await tx.query(`INSERT INTO poker_king_closed_visits(member_id,visit_id)
+      VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING visit_id`,[memberId,visitId])
+    if (!receipt.rows.length) return
+    for (const [name,count] of hits) {
+      await tx.query(`INSERT INTO poker_king_hand_counts(member_id,hand_name,hit_count) VALUES ($1,$2,$3)
+        ON CONFLICT(member_id,hand_name) DO UPDATE SET hit_count=poker_king_hand_counts.hit_count+excluded.hit_count,updated_at=CURRENT_TIMESTAMP`,[memberId,name,count])
+    }
+    if (netCoins>0) await addPokerProfit(tx,memberId,netCoins)
+  })
+  return true
+}
+
+async function addPokerProfit(tx: PokerSql, memberId: string, visitNet: number) {
+  await tx.query(`INSERT INTO poker_king_visit_totals_v2(member_id,net_coins) VALUES ($1,$2)
+    ON CONFLICT(member_id) DO UPDATE SET net_coins=poker_king_visit_totals_v2.net_coins+excluded.net_coins,updated_at=CURRENT_TIMESTAMP`,[memberId,Math.max(0,visitNet)])
+  await tx.query(`INSERT INTO poker_king_weekly_net_v2(period_key,member_id,net_coins) VALUES ($1,$2,$3)
+    ON CONFLICT(period_key,member_id) DO UPDATE SET net_coins=poker_king_weekly_net_v2.net_coins+excluded.net_coins,updated_at=CURRENT_TIMESTAMP`,[pokerWeekKey(),memberId,Math.max(0,visitNet)])
 }
