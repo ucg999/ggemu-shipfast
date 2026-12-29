@@ -8,6 +8,37 @@ body {
   margin: 0;
 }
 
+.vip-player-name {
+  --vip-ink: light-dark(#964409, #ffc554);
+  --vip-gold: light-dark(#cd6700, #ffdb74);
+  color: var(--vip-ink);
+  font-weight: 700;
+}
+
+.vip-player-name[data-surface="light"] { --vip-ink: #964409; --vip-gold: #cd6700; }
+.vip-player-name[data-surface="dark"] { --vip-ink: #ffc554; --vip-gold: #ffdb74; }
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  @supports (background-clip: text) or (-webkit-background-clip: text) {
+    .vip-player-name {
+      background-image: linear-gradient(110deg,
+        var(--vip-ink) 33%, var(--vip-gold) 43%, #ffca51 48%, #fff5c2 50%,
+        #ffca51 52%, var(--vip-gold) 57%, var(--vip-ink) 67%);
+      background-size: 270% 100%;
+      background-repeat: no-repeat;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: vip-name-shimmer 3s ease-in-out infinite;
+    }
+  }
+}
+
+@keyframes vip-name-shimmer {
+  0%, 15% { background-position: 100% 50%; }
+  80%, 100% { background-position: 0% 50%; }
+}
+
 .game-play-screen {
   position: fixed;
   inset: 0;

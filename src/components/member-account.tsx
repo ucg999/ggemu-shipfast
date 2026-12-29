@@ -1,6 +1,6 @@
 import { MemberEmailLogin } from './member-email-login'
 import { MemberAvatarUpload } from './member-avatar-upload'
-import { FramedAvatarImage, VipBadge } from './player-avatar'
+import { FramedAvatarImage, PlayerName } from './player-avatar'
 import { depositToMember, MEMBER_DEPOSIT_KEY, transferMemberCoinsToBrowser, MEMBER_WITHDRAWAL_KEY } from '#/lib/member-browser-transfer'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -372,8 +372,7 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
                     <MemberAvatarUpload key={member.id} memberId={member.id} src={avatarSrc} english={english} />
                     <div className="min-w-0 flex-1">
                       <strong className="flex items-center text-base sm:text-xl" title={member.displayName || undefined}>
-                        <span className="truncate">{member.displayName || copy.nicknameRequired}</span>
-                        {member.isVip && <VipBadge />}
+                        <span className="truncate"><PlayerName isVip={member.isVip} surface="light">{member.displayName || copy.nicknameRequired}</PlayerName></span>
                       </strong>
                       <p className="mt-1 text-xs text-black/55">ID {String(member.playerNumber).padStart(5, '0')} · {english ? level.id : level.name}</p>
                     </div>
