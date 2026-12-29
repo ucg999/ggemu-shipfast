@@ -6,7 +6,9 @@ import { latestCoinSettlementDay, settleCoinPlaytimeDays } from '#/lib/coin-play
 import { CoinPlaytimeError, readCoinPlaytimeRankings, recordCoinGamePlaytime } from '#/lib/coin-playtime-rankings.server'
 
 async function playtimeDb() {
-  if (import.meta.env.DEV) return (await import('#/lib/coin-playtime-local.server')).localCoinPlaytimeDb
+  if (import.meta.env.DEV && process.env.LOCAL_VIP_PREVIEW !== '1') {
+    return (await import('#/lib/coin-playtime-local.server')).localCoinPlaytimeDb
+  }
   return memberDb()
 }
 

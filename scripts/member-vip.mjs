@@ -5,6 +5,7 @@ import { previewDatabase } from '../src/lib/raiden-preview-database.server.ts'
 import { creditVipReward } from '../src/lib/member-vip-reward.server.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
+import { setupPreviewVipPlaytime } from './preview-vip-playtime.mjs'
 
 const [id, action = 'status', flag, ...extra] = process.argv.slice(2)
 if (!/^[0-9]{1,5}$/.test(id ?? '') || !Number(id) || !['status','on','off'].includes(action)
@@ -39,7 +40,10 @@ if (flag === '--preview') {
   if (process.env.VPS_ENV) throw Error('仅本地开发环境可使用预览库')
   const path = fileURLToPath(new URL('../tmp/vip-check/preview.sqlite', import.meta.url))
   const db = new DatabaseSync(path)
-  try { console.log(await manageVip(previewDatabase(db))) }
+  try {
+    setupPreviewVipPlaytime(db)
+    console.log(await manageVip(previewDatabase(db)))
+  }
   finally { db.close() }
 } else {
   const url = process.env.SUPABASE_DATABASE_URL

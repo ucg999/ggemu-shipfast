@@ -1,4 +1,4 @@
-import { mergeMemberPlaytime } from './member-playtime.server.ts'
+import { mergeMemberPlaytime, newCoverage } from './member-playtime.server.ts'
 import type { DatabaseLike } from './postgres-d1.server.ts'
 import { COIN_ENTERTAINMENT_GAMES } from './coin-entertainment-games.ts'
 import { mergePlayIntervals, validatePlayIntervals, type PlayInterval } from './member-level.ts'
@@ -28,22 +28,6 @@ type Submission = { memberId?: unknown; gameId?: unknown; batchId?: unknown; int
 export class CoinPlaytimeError extends Error {
   status: number
   constructor(message: string, status: number) { super(message); this.status = status }
-}
-
-function newCoverage(input: PlayInterval[], existing: PlayInterval[]) {
-  const result: PlayInterval[] = []
-  for (const interval of input) {
-    let cursor = interval.start
-    for (const covered of existing) {
-      if (covered.end <= cursor) continue
-      if (covered.start >= interval.end) break
-      if (covered.start > cursor) result.push({ start: cursor, end: covered.start })
-      cursor = Math.max(cursor, covered.end)
-      if (cursor >= interval.end) break
-    }
-    if (cursor < interval.end) result.push({ start: cursor, end: interval.end })
-  }
-  return result
 }
 
 function dailyDurations(intervals: PlayInterval[]) {

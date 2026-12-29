@@ -1,4 +1,4 @@
-import { MEMBER_PLAYTIME_SCHEMA } from './member-playtime.server.ts'
+import { MEMBER_PLAYTIME_SCHEMA, recordMemberPlaytime, readMemberPlaytime } from './member-playtime.server.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
@@ -12,10 +12,9 @@ function setup() {
   sqlite.exec(`PRAGMA foreign_keys=ON; CREATE TABLE members(id TEXT PRIMARY KEY,display_name TEXT,player_number INTEGER UNIQUE);
     INSERT INTO members VALUES ('a','玩家甲',1),('b','玩家乙',2),('guest','游客',NULL);
     CREATE TABLE wanted_weekly_fair_time(member_id TEXT,raw_minutes INTEGER);
-    CREATE TABLE member_playtime_totals(member_id TEXT PRIMARY KEY,total_ms INTEGER);
-    INSERT INTO wanted_weekly_fair_time VALUES ('a',777);
-    INSERT INTO member_playtime_totals VALUES ('a',999999);`)
+    INSERT INTO wanted_weekly_fair_time VALUES ('a',777);`)
   MEMBER_PLAYTIME_SCHEMA.concat(COIN_PLAYTIME_SCHEMA).forEach(sql => sqlite.exec(sql))
+  sqlite.exec("INSERT INTO member_playtime_totals(member_id,total_ms) VALUES ('a',999999)")
   const prepare = (source: string, values: unknown[] = []): DatabaseStatement => ({
     bind: (...next) => prepare(source, next),
     first: async <T>() => (sqlite.prepare(source).get(...values as never[]) as T) ?? null,
@@ -61,6 +60,25 @@ test('retries and concurrent overlapping games/devices count only their union, c
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM coin_game_playtime_intervals').get()!.n, 1)
   assert.equal(sqlite.prepare('SELECT raw_minutes FROM wanted_weekly_fair_time').get()!.raw_minutes, 777)
   assert.equal(sqlite.prepare('SELECT total_ms FROM member_playtime_totals').get()!.total_ms, 1239999)
+})
+
+test('VIP time doubles only for the account, both boards use real time regardless of upload order', async t => {
+  const { db, sqlite } = setup()
+  t.after(() => sqlite.close())
+  sqlite.exec("INSERT INTO member_vip_playtime_periods VALUES ('a',0,NULL)")
+  for (const end of [now - 60000, now]) {
+    const report = submit([{ start: end - 60000, end }])
+    if (end < now) await recordMemberPlaytime(db, 'a', report.intervals, now)
+    assert.equal((await recordCoinGamePlaytime(db, 'a', report, now)).addedMs, 60000)
+    await recordMemberPlaytime(db, 'a', report.intervals, now)
+    assert.equal((await recordCoinGamePlaytime(db, 'a', report, now)).addedMs, 0)
+  }
+  await recordCoinGamePlaytime(db, 'b', submit([{ start: now - 150000, end: now }], 'b'), now)
+  assert.equal(await readMemberPlaytime(db, 'a'), 999999 + 240000)
+  const ranks = await readCoinPlaytimeRankings(db, now)
+  for (const board of [ranks.entries, ranks.todayEntries]) {
+    assert.deepEqual(board.map(row => [row.playerNumber, row.playtimeMs]), [[2,150000],[1,120000]])
+  }
 })
 
 test('Shanghai midnight splits only newly covered time and today rolls over while permanent totals remain', async () => {

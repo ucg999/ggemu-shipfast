@@ -20,6 +20,8 @@ sqlite.exec(`CREATE TABLE IF NOT EXISTS member_coin_transactions (
   member_id TEXT NOT NULL, amount INTEGER NOT NULL, balance_after INTEGER NOT NULL,
   reason TEXT NOT NULL, idempotency_key TEXT NOT NULL, UNIQUE(member_id,idempotency_key))`)
 MEMBER_PLAYTIME_SCHEMA.concat(COIN_PLAYTIME_SCHEMA).forEach(sql => sqlite.exec(sql))
+if (!sqlite.prepare('PRAGMA table_info(member_playtime_totals)').all().some(row => row.name === 'vip_bonus_ms'))
+  sqlite.exec('ALTER TABLE member_playtime_totals ADD COLUMN vip_bonus_ms INTEGER NOT NULL DEFAULT 0')
 function prepare(sql: string, values: unknown[] = []): DatabaseStatement {
   return {
     bind: (...next) => prepare(sql, next),

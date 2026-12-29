@@ -42,7 +42,7 @@ async function getMemberAccountStatus(memberId: string) {
     SELECT coin_balance,
       CASE WHEN is_vip=1 AND NOT EXISTS (SELECT 1 FROM member_coin_transactions c
         WHERE c.member_id=members.id AND c.idempotency_key=?) THEN 1 ELSE 0 END AS reward_due,
-      COALESCE((SELECT total_ms FROM member_playtime_totals WHERE member_id=members.id),0) AS playtime_ms,
+      COALESCE((SELECT total_ms + vip_bonus_ms FROM member_playtime_totals WHERE member_id=members.id),0) AS playtime_ms,
       COALESCE((SELECT next_transfer_at_ms FROM member_browser_coin_transfer_cooldowns WHERE member_id=members.id),0) AS next_transfer_at_ms,
       ${nicknameConflict} AS nickname_conflict,
       EXISTS (SELECT 1 FROM member_daily_transfers t

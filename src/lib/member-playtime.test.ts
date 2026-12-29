@@ -66,6 +66,35 @@ test('partial database failure rolls back both coverage and the permanent total'
   assert.equal(sqlite.prepare('SELECT end_ms FROM member_playtime_intervals').get()!.end_ms, 200_000)
 })
 
+test('VIP only doubles new active time, including delayed reports across cancellation and renewal', async t => {
+  const { db, sqlite } = setup(), now = 1_000_000
+  t.after(() => sqlite.close())
+  const record = (start: number, end: number) => recordMemberPlaytime(db, 'one', [{ start, end }], now)
+  assert.equal(await record(10_000, 50_000), 40_000)
+  sqlite.exec(`INSERT INTO member_vip_playtime_periods VALUES
+    ('one',100000,180000),('one',220000,NULL)`)
+  assert.equal(await record(130_000, 170_000), 120_000)
+  assert.equal(await record(40_000, 250_000), 350_000) // 240s real + 80s first VIP + 30s renewed
+  assert.equal(await record(10_000, 250_000), 350_000)
+  assert.equal(await readMemberPlaytime(db, 'one'), 350_000)
+  assert.equal(sqlite.prepare('SELECT total_ms FROM member_playtime_totals').get()!.total_ms, 240_000)
+  assert.equal(sqlite.prepare('SELECT end_ms FROM member_playtime_intervals').get()!.end_ms, 250_000)
+  assert.equal(await recordMemberPlaytime(db, 'two', [{ start: 100_000, end: 250_000, isVip: true }], now), 150_000)
+})
+
+test('30 minutes of VIP play reach bronze without stretching any five-minute report', async t => {
+  const { db, sqlite } = setup()
+  t.after(() => sqlite.close())
+  sqlite.exec("INSERT INTO member_vip_playtime_periods VALUES ('one',0,1800000)")
+  for (let start = 0; start < 1_800_000; start += 300_000) {
+    await recordMemberPlaytime(db, 'one', [{ start, end: start + 300_000 }], 2_000_000)
+  }
+  const ms = await readMemberPlaytime(db, 'one')
+  assert.equal(ms, 3_600_000)
+  assert.equal(getMemberLevel(ms).id, 'bronze')
+  assert.equal(await recordMemberPlaytime(db, 'one', [{ start: 1_800_000, end: 1_860_000 }], 2_000_000), ms + 60_000)
+})
+
 test('many shuffled overlapping reports match a reference union without inflating permanent time', async () => {
   const { db } = setup(), intervals = []
   for (let i = 0; i < 50; i++) {

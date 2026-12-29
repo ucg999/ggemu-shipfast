@@ -42,7 +42,7 @@ async function avatar(request: Request) {
       const player = url.searchParams.get('player') ?? ''
       if (!/^[1-9]\d{0,9}$/.test(player) || Number(player) > 2147483647) return new Response(null, { status: 400, headers })
       const row = await memberDb().prepare(`
-        SELECT m.id, m.is_vip, a.png_base64, p.total_ms FROM members m LEFT JOIN member_avatars a ON a.member_id=m.id
+        SELECT m.id, m.is_vip, a.png_base64, p.total_ms + p.vip_bonus_ms AS total_ms FROM members m LEFT JOIN member_avatars a ON a.member_id=m.id
         LEFT JOIN member_playtime_totals p ON p.member_id=m.id
         WHERE m.player_number=?
       `).bind(Number(player)).first<{ id: string; is_vip: number; png_base64: string | null; total_ms: number | string | null }>()

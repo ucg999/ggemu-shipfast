@@ -13,8 +13,23 @@ test('every coin-library entry has independent and member time coverage, never w
  for(const game of COIN_ENTERTAINMENT_GAMES){
   if('route' in game){assert.equal(isMemberGameRoute('/zh-CN/'+game.route),true,game.id);assert.equal(getWantedGameSurface('/zh-CN/'+game.route,''),null,game.id);continue}
   const entry=game.id==='coin-kof97boss'?'kof97-boss/assets/playtime.js':game.id==='coin-fruit'?'arcade-msaiche/account-clock.js':'shared/wanted-static-game.js'
-  assert.ok(read(game.path.slice(1)).includes(entry.split('/').at(-1)+'?v='),game.id)
+  const html=read(game.path.slice(1))
   assert.equal(getCoinPlaytimeGameId(game.path),game.id)
+  const inline=html.match(/<script type="module">import \{startMemberGameplayClock\} from ['"]\/shared\/member-static-playtime\.js\?v=[^'"]+['"];([^<]+)<\/script>/)
+  if(inline){
+   let active=false
+   const hooks:{playing:()=>boolean;owner:()=>string}[]=[]
+   const ctx={window:{iqPlaying:()=>active,ShuihuWallet:{playing:()=>active},UcgMemberAccess:{member:{id:'vip'}}},running:false,freeze:false,over:false,
+    startMemberGameplayClock:(playing:()=>boolean,owner:()=>string)=>hooks.push({playing,owner})}
+   vm.runInNewContext(inline[1],ctx)
+   assert.equal(hooks.length,1,game.id)
+   assert.equal(hooks[0].owner(),'vip',game.id)
+   assert.equal(hooks[0].playing(),false,game.id)
+   active=ctx.running=true
+   assert.equal(hooks[0].playing(),true,game.id)
+   continue
+  }
+  assert.ok(html.includes(entry.split('/').at(-1)+'?v='),game.id)
   const clocks:Function[]=[],member:Function[]=[]
   vm.runInNewContext(standalone(entry),{location:{pathname:game.path},window:{addEventListener(){}},getCoinPlaytimeGameId,startWantedGameplayClock:(p:Function)=>clocks.push(p),startMemberGameplayClock:(p:Function,_owner:Function,onIdentity:Function)=>{member.push(p);onIdentity?.('member-a')}})
   assert.equal(clocks.length,0,game.id);assert.equal(member.length,1,game.id)

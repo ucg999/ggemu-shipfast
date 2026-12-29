@@ -9,7 +9,7 @@ import { getLocalizedSeoLinks } from '#/lib/seo'
 import { SITE_ORIGIN } from '#/lib/site-url'
 
 type RankingPlayer = { isVip?: boolean; rank: number; displayName: string; playerNumber: number }
-type RankingEntry = RankingPlayer & ({ coins: number } | { playtimeMs: number })
+type RankingEntry = RankingPlayer & ({ coins: number } | { playtimeMs: number; levelTimeMs?: number })
 type RankingData = { date: string; total: Array<RankingEntry>; daily: Array<RankingEntry>; levels: Array<RankingEntry> }
 
 export const Route = createFileRoute('/$locale/rankings/coins')({
@@ -45,7 +45,7 @@ function CoinRankingsPage() {
   const boards = {
     total: { title: english ? 'Total Coins' : '游戏币总榜', subtitle: data?.date },
     daily: { title: english ? "Today's Coins" : '本日游戏币榜', subtitle: english ? 'Coins deposited into accounts today' : '仅统计今日存入账号的游戏币' },
-    levels: { title: english ? 'Account Ranks' : '账号段位', subtitle: english ? 'Ranked by lifetime playtime' : '按永久累计游戏时长排名' },
+    levels: { title: english ? 'Account Ranks' : '账号段位', subtitle: english ? 'Ranked by actual playtime, excluding VIP bonuses' : '按实际游玩时长排名，VIP 加成只计入等级' },
   }
 
   return (
@@ -93,7 +93,7 @@ function RankingPanel({ entries, loading, english, subtitle, title }: { entries:
           </div>
         </div>
         <span className="font-mono text-lg font-bold">{'coins' in entry ? entry.coins.toLocaleString() : <>
-          <span className="block text-right">{english ? getMemberLevel(entry.playtimeMs).id : getMemberLevel(entry.playtimeMs).name}</span>
+          <span className="block text-right">{english ? getMemberLevel(entry.levelTimeMs ?? entry.playtimeMs).id : getMemberLevel(entry.levelTimeMs ?? entry.playtimeMs).name}</span>
           <span className="block text-right text-xs font-normal">{formatPlaytime(entry.playtimeMs, english)}</span>
         </>}</span>
       </li>)}

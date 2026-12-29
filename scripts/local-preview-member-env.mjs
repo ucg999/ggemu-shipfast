@@ -3,11 +3,18 @@ import { DatabaseSync } from 'node:sqlite'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { setupPreviewVipPlaytime } from './preview-vip-playtime.mjs'
+import { COIN_PLAYTIME_SCHEMA } from '../src/lib/coin-playtime-rankings.server.ts'
 
 function localMemberEnv() {
   const dir = join(process.env.LOCALAPPDATA || homedir(), 'ggemu-local-preview')
   if (process.env.LOCAL_VIP_PREVIEW === '1' && !process.env.VPS_ENV) {
     process.env.TEST_DB_PATH = join(process.cwd(), 'tmp/vip-check/preview.sqlite')
+    const preview = new DatabaseSync(process.env.TEST_DB_PATH)
+    try {
+      setupPreviewVipPlaytime(preview)
+      for (const sql of COIN_PLAYTIME_SCHEMA) preview.exec(sql)
+    } finally { preview.close() }
     const require = createRequire(join(process.cwd(), 'package.json'))
     return { LOCAL_PREVIEW_MEMBER_DB: require('./scripts/vps/environment.ts').env.LEADERBOARD_DB }
   }
@@ -24,6 +31,7 @@ function localMemberEnv() {
       preview.exec('ALTER TABLE members ADD COLUMN is_vip INTEGER NOT NULL DEFAULT 0')
     if (!preview.prepare('PRAGMA table_info(member_daily_transfers)').all().some(row => row.name === 'vip_to_member'))
       preview.exec('ALTER TABLE member_daily_transfers ADD COLUMN vip_to_member INTEGER NOT NULL DEFAULT 0')
+    setupPreviewVipPlaytime(preview)
   } finally { preview.close() }
   process.env.TEST_DB_PATH = filename
   const require = createRequire(join(process.cwd(), 'package.json'))
