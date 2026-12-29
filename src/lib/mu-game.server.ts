@@ -1,4 +1,5 @@
 import { injectMuBootstrap } from './mu-bootstrap'
+import { MuPresence } from './mu-presence'
 import { muAction, muStatus, muWallet, VipError } from './mu-vip.server'
 import { leaderboardDb, memberDb, memberSessionTokenHash, sha256 } from './member-auth.server'
 
@@ -6,6 +7,7 @@ import { leaderboardDb, memberDb, memberSessionTokenHash, sha256 } from './membe
 // Require a game page session even when playing anonymously.
 const hunts=new Map<string,{scope:string;created:number;last:number;receipt:string;victories?:number[]}>()
 const recent = new Map<string, { scope: string; id: string; until: number }>()
+const muPresence = new MuPresence()
 async function account(request: Request, fresh: boolean) {
   const hash = await memberSessionTokenHash(request)
   if (!hash) return null
@@ -30,6 +32,22 @@ export async function serveMu(request: Request, path: string) {
   const fail = (status: number) => new Response(null, { status, headers })
   const signal = path === 'signal'
   const cloud = path === 'save'
+  if(path==='presence'){
+    const url=new URL(request.url)
+    if(request.method!=='POST')return fail(405)
+    if(request.headers.get('origin')!==url.origin)return fail(403)
+    const session=hunts.get(request.headers.get('x-mu-hunt')||'')
+    if(!session||session.scope!==request.headers.get('x-mu-account'))return fail(403)
+    if(!request.headers.get('content-type')?.startsWith('application/json'))return fail(415)
+    if(Number(request.headers.get('content-length'))>128)return fail(413)
+    try{
+      const text=await request.text();if(text.length>128)return fail(413)
+      const body=JSON.parse(text)
+      if(typeof body.visitor!=='string'||!/^[a-f0-9-]{36}$/.test(body.visitor))return fail(400)
+      const identity=['guest','local-preview'].includes(session.scope)?'guest:'+body.visitor:'member:'+session.scope
+      return Response.json({online:muPresence.touch(identity),refreshMs:120000},{headers})
+    }catch{return fail(400)}
+  }
   if (path === 'heroes') {
     const url = new URL(request.url)
     try {
@@ -98,7 +116,12 @@ export async function serveMu(request: Request, path: string) {
     }
     if (cloud) return await cloudSave(request,scope,headers)
     const level=member&&(path==='session'||path==='index.html')?await muStatus(leaderboardDb(),memberDb(),member):{tier:0,expiry:0}
-    if (path === 'session') return Response.json({ scope,...level }, { headers })
+    if (path === 'session') {
+      const key=crypto.randomUUID()
+      if(hunts.size>=8192)hunts.delete(hunts.keys().next().value!)
+      hunts.set(key,{scope,created:Date.now(),last:0,receipt:''})
+      return Response.json({scope,...level,huntKey:key},{headers})
+    }
     // Only forward game data. The private loopback service never receives website cookies.
     const service = 'http://127.0.0.1:8096'
     const init: RequestInit = { redirect: 'error' }

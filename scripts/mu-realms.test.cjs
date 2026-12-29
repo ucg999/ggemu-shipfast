@@ -2,7 +2,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 test('MU cloud saves isolate realms while preserving old scope and account checks',async()=>{
  const sql=new DatabaseSync(':memory:');sql.exec('CREATE TABLE mu_imports(owner TEXT,until_ms INTEGER)');
  const db={prepare(q){const st=sql.prepare(q);let args=[];return{bind(...v){args=v;return this},async run(){return {meta:{changes:st.run(...args).changes}}},async first(){return st.get(...args)}}}};
- const box={exports:{},require:()=>({leaderboardDb:()=>db}),Request,Response,Headers,URL,TextDecoder,Uint8Array,crypto:webcrypto,atob,Date};
+ const box={exports:{},require:(name)=>name==='./mu-presence'?require('../src/lib/mu-presence.ts'):({leaderboardDb:()=>db}),Request,Response,Headers,URL,TextDecoder,Uint8Array,crypto:webcrypto,atob,Date};
  const source=fs.readFileSync('src/lib/mu-game.server.ts','utf8').replaceAll('import.meta.env.DEV','false')+'\nexport {cloudSave};';
  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,box);
  const bytes=new Uint8Array(1000),checksum=Buffer.from(await webcrypto.subtle.digest('SHA-256',bytes)).toString('hex');

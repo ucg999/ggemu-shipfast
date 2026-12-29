@@ -20,7 +20,7 @@ async function fixture(size,opts={}){
  if(opts.other)afterFiles['other.dat']='ZA=='
  return {role:opts.role??'Hero',action:opts.action||'creation',qty:opts.qty??3,before:await seal(beforeFiles),after:await seal(afterFiles)}
 }
-for(const size of [1336,1472,1492,1540,1576,1604,1632,1652,4856])test('accepts exact three-gem debit in '+size+' byte save',async()=>check(await fixture(size)))
+for(const size of [1336,1472,1492,1540,1576,1604,1632,1652,4856,4860])test('accepts exact three-gem debit in '+size+' byte save',async()=>check(await fixture(size)))
 for(const size of [1335,1340,1473])test('rejects unknown save length '+size,async()=>assert.rejects(check(await fixture(size))))
 for(const [label,opts] of Object.entries({insufficient:{count:2,remaining:0},wrongDebit:{remaining:18},characterChange:{tamper:100},questChange:{tamper:1400},otherFile:{other:true},wrongRole:{role:'Other'}}))test('rejects '+label,async()=>assert.rejects(check(await fixture(1472,opts))))
 test('rejects damaged encrypted save',async()=>{const body=await fixture(1472);body.after='{}';await assert.rejects(check(body))})
@@ -67,3 +67,4 @@ test('shared gem debit affects only the requested gem in the account bank',async
 test('pet extension is preserved during gem debit',async()=>assert.rejects(check(await fixture(1604,{tamper:1492}))))
 test('Gengar extension is preserved during gem debit',async()=>assert.rejects(check(await fixture(1652,{tamper:1632}))))
 test('Pikachu backpacks are preserved during gem debit',async()=>assert.rejects(check(await fixture(4856,{tamper:1700}))))
+test('golden summon unlocks are preserved during gem debit',async()=>assert.rejects(check(await fixture(4860,{tamper:4856}))))
