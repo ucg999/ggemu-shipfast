@@ -114,9 +114,9 @@ test('offline guests win once while unbet or undeducted bombs never win',async()
 
 function fixture(amount = 0) {
   const sqlite = new DatabaseSync(':memory:')
-  sqlite.exec(`CREATE TABLE members(id TEXT PRIMARY KEY, coin_balance INTEGER NOT NULL, updated_at TEXT);
+  sqlite.exec(`CREATE TABLE members(id TEXT PRIMARY KEY, coin_balance INTEGER NOT NULL, updated_at TEXT,is_vip INTEGER DEFAULT 0);
     CREATE TABLE member_coin_transactions(member_id TEXT, amount INTEGER, balance_after INTEGER, reason TEXT, idempotency_key TEXT, UNIQUE(member_id, idempotency_key));
-    INSERT INTO members VALUES ('a', 10, NULL), ('b', 20, NULL);`)
+    INSERT INTO members(id,coin_balance,updated_at) VALUES ('a', 10, NULL), ('b', 20, NULL);`)
   for (const sql of JACKPOT_SCHEMA) sqlite.exec(sql)
   sqlite.prepare('UPDATE coin_challenge_jackpot SET amount = ?').run(amount)
   const queries: string[] = []

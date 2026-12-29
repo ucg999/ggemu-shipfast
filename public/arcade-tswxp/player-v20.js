@@ -46,12 +46,12 @@ function fail(error){statusLine.textContent='加载失败：'+(error.message||er
   return new Uint8Array(await response.arrayBuffer());
  })();
  protectedRom.catch(()=>{});
- // Clean V101CN operator profile: overall 93, double-up 94, low variance.
+ // Clean V101CN operator profile: lowest overall setting 92, double-up 94, low variance.
  const [settings,wasmBinary]=await Promise.all([
-  fetch('settings-93.bin').then(async response=>{
+  fetch('settings-92.bin').then(async response=>{
    if(!response.ok)throw Error('原机设置加载失败');
    const bytes=new Uint8Array(await response.arrayBuffer());
-   if(bytes.length!==32768||bytes[0x19c6]!==1||bytes[0x19c8]!==4||bytes.slice(0x278,0x280).some(Boolean))throw Error('原机设置无效');
+   if(bytes.length!==32768||bytes[0x19c6]!==0||bytes[0x1cd4]!==92||bytes[0x1d34]!==0||bytes[0x19c8]!==4||bytes.slice(0x278,0x280).some(Boolean))throw Error('原机设置无效');
    return bytes;
   }),
   ArcadeCoreCache.compile('core-wallet.bin','477103a162b14081b353d1f5d8ae32f94185c2f4c14c2eba680b1a763e9d6c28')]);

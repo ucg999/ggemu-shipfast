@@ -129,7 +129,7 @@ export const Route = createFileRoute('/api/raiden')({ server: { handlers: {
     if(['tswxp','klxyj104cn','sdmg2p','chessc2','xypmd','jbell','cjddzsp','dahuaxy','mahjongways','emojiriches','wildbandito','supermarketspree','mgdh','lthyp'].includes(game)&&url.searchParams.get('account')==='1'){
       const member=await getMemberFromRequest(request)
       if(!member)return Response.json({member:null},{headers:{'Cache-Control':'no-store'}})
-      return Response.json({member:{id:member.id,displayName:member.displayName,coinBalance:Number(member.coinBalance||0)}},{headers:{'Cache-Control':'no-store'}})
+      return Response.json({member:{id:member.id,displayName: member.displayName, isVip: member.isVip, coinBalance: Number(member.coinBalance||0)}},{headers:{'Cache-Control':'no-store'}})
     }
     if (game === 'tarzanc' && url.searchParams.get('stock') === '1') {
       const member=await getMemberFromRequest(request)

@@ -1,20 +1,21 @@
 import { MemberEmailLogin } from './member-email-login'
 import { MemberAvatarUpload } from './member-avatar-upload'
-import { FramedAvatarImage } from './player-avatar'
-import { transferMemberCoinsToBrowser, MEMBER_WITHDRAWAL_KEY } from '#/lib/member-browser-transfer'
+import { FramedAvatarImage, VipBadge } from './player-avatar'
+import { depositToMember, MEMBER_DEPOSIT_KEY, transferMemberCoinsToBrowser, MEMBER_WITHDRAWAL_KEY } from '#/lib/member-browser-transfer'
 import { useCallback, useEffect, useState } from 'react'
 
+import { coinPlaytimeDayKey } from '#/lib/coin-playtime-rankings'
 import { formatPlaytime, getMemberLevel, getNextMemberLevel, MEMBER_LEVELS } from '#/lib/member-level'
-import { MAX_BROWSER_COIN_TRANSFER } from '#/lib/member-coin-limits'
+import { MAX_BROWSER_COIN_TRANSFER, VIP_COIN_BALANCE, VIP_DAILY_REWARD } from '#/lib/member-coin-limits'
 import type { Locale } from '#/lib/ggemu'
-import { readCoinBalance, spendBrowserCoinBalance } from '#/lib/coin-wallet'
+import { readCoinBalance, browserCoinCapacity, COIN_BALANCE_EVENT } from '#/lib/coin-wallet'
 import {
   getMemberSession,
+  memberServerTime,
   syncMemberPlaytime,
   logoutMember,
   MEMBER_LOGIN_REQUEST_EVENT,
   submitMemberCredentials,
-  transferBrowserCoinsToMember,
   updateMemberNickname,
   useMemberSession,
 } from '#/lib/member-client'
@@ -24,7 +25,7 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
   const [registrationPreview, setRegistrationPreview] = useState(false)
   const member = registrationPreview ? null : sessionMember
   const level = getMemberLevel(member?.playtimeMs)
-  const avatarSrc = member ? '/api/member-avatar?' + new URLSearchParams({ member: member.id, v: member.avatarRevision ?? '', level: level.id }) : ''
+  const avatarSrc = member ? '/api/member-avatar?' + new URLSearchParams({ member: member.id, v: member.avatarRevision ?? '', level: level.id, vip: member.isVip ? '1' : '0' }) : ''
   const [legacyLogin, setLegacyLogin] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
   const [bindingPromptFor, setBindingPromptFor] = useState('')
@@ -48,6 +49,20 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
   const [remainingToday, setRemainingToday] = useState(MAX_BROWSER_COIN_TRANSFER)
   const [nextTransferAt, setNextTransferAt] = useState(0)
   const copy = getMemberCopy(locale)
+  const [browserCoins, setBrowserCoins] = useState(0)
+  useEffect(() => {
+    if (!isOpen) return
+    const update = () => setBrowserCoins(readCoinBalance())
+    update()
+    window.addEventListener(COIN_BALANCE_EVENT, update)
+    window.addEventListener('storage', update)
+    return () => {
+      window.removeEventListener(COIN_BALANCE_EVENT, update)
+      window.removeEventListener('storage', update)
+    }
+  }, [isOpen])
+  const dailyGift = VIP_DAILY_REWARD.toLocaleString('en-US')
+  const depositMax = member?.isVip ? Math.max(0, Math.min(browserCoins, VIP_COIN_BALANCE - member.coinBalance)) : Math.min(remainingToday, MAX_BROWSER_COIN_TRANSFER)
   const fieldClass = 'mt-1 h-11 w-full rounded-xl border border-black/20 px-3 outline-none focus:border-black'
   const showNicknameForm = Boolean(nicknameSetup || member?.needsNickname || member?.nicknameConflict)
   const showBindingPrompt = Boolean(member && member.id === bindingPromptFor && !showNicknameForm)
@@ -128,12 +143,18 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
 
   useEffect(() => {
     if (!member || !isOpen) return
-    void refreshAccount()
+    void refreshAccount(true)
     const controller = new AbortController()
     let reading = false
+    let rewardDay = coinPlaytimeDayKey(memberServerTime())
     const refreshTime = async () => {
       if (reading || document.hidden) return
       reading = true
+      const today = coinPlaytimeDayKey(memberServerTime())
+      if (member.isVip && rewardDay !== today) {
+        rewardDay = today
+        void refreshAccount(true)
+      }
       try {
         const response = await fetch('/api/member-playtime', { credentials: 'same-origin', cache: 'no-store', signal: controller.signal })
         if (response.ok) {
@@ -147,7 +168,7 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
     const timer = window.setInterval(refreshTime, 10_000)
     document.addEventListener('visibilitychange', refreshTime)
     return () => { clearInterval(timer); controller.abort(); document.removeEventListener('visibilitychange', refreshTime) }
-  }, [isOpen, member?.id, refreshAccount])
+  }, [isOpen, member?.id, member?.isVip, refreshAccount])
 
   useEffect(() => {
     if (!member?.needsNickname && !member?.nicknameConflict) return
@@ -258,21 +279,23 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
 
   async function handleTransfer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const amount = Math.floor(Number(transferAmount))
+    if (!member || busy) return
+    const amount = Number(transferAmount)
     const browserBalance = readCoinBalance()
-    if (!Number.isFinite(amount) || amount < 1) return setError(copy.invalidAmount)
+    if (!Number.isSafeInteger(amount) || amount < 1) return setError(copy.invalidAmount)
     if (amount > browserBalance) return setError(copy.browserInsufficient)
-    if (amount > remainingToday) return setError(copy.dailyLimit.replace('{count}', String(MAX_BROWSER_COIN_TRANSFER)))
+    if (member.isVip && amount > depositMax) return setError(english ? 'Member wallet is full' : '会员币余额空间不足')
+    if (!member.isVip && amount > remainingToday) return setError(copy.dailyLimit.replace('{count}', String(MAX_BROWSER_COIN_TRANSFER)))
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      const result = await transferBrowserCoinsToMember(amount)
-      if (!spendBrowserCoinBalance(result.transferred)) throw new Error(copy.browserInsufficient)
+      const result = await depositToMember(member.id, amount)
+      if (!result) return
       setRemainingToday(result.remainingToday)
       setNextTransferAt(result.nextTransferAt)
       setTransferAmount('')
-      setNotice(copy.availableTomorrow)
+      setNotice(result.availableTomorrow ? copy.availableTomorrow : (english ? 'Member coins credited' : '会员币已即时到账') + ' +' + result.transferred)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : copy.failed)
     } finally {
@@ -287,9 +310,16 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
     catch(error){setError(error instanceof Error?error.message:copy.failed)}finally{setBusy(false)}
   }
   useEffect(()=>{
-    if(!isOpen||!member?.id||!localStorage.getItem(MEMBER_WITHDRAWAL_KEY))return
+    if(!isOpen||!member?.id||(!localStorage.getItem(MEMBER_WITHDRAWAL_KEY) && !localStorage.getItem(MEMBER_DEPOSIT_KEY)))return
     setBusy(true)
-    void transferMemberCoinsToBrowser(member.id).then(amount=>{if(amount)setNotice('上次转出的 '+amount+' 浏览币已恢复到账')}).catch(error=>setError(error.message)).finally(()=>setBusy(false))
+    void depositToMember(member.id).then(result => {
+      if (result) {
+        setNotice(result.availableTomorrow ? copy.availableTomorrow : '上次转入已到账 +' + result.transferred)
+        setRemainingToday(result.remainingToday)
+        setNextTransferAt(result.nextTransferAt)
+      }
+      return transferMemberCoinsToBrowser(member.id)
+    }).then(amount=>{if(amount)setNotice('上次转出的 '+amount+' 浏览币已恢复到账')}).catch(error=>setError(error.message)).finally(()=>setBusy(false))
   },[isOpen,member?.id])
   async function handleLogout() {
     setBusy(true)
@@ -341,14 +371,23 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
                   <div className="mt-1 flex items-center gap-3">
                     <MemberAvatarUpload key={member.id} memberId={member.id} src={avatarSrc} english={english} />
                     <div className="min-w-0 flex-1">
-                      <strong className="block truncate text-base sm:text-xl" title={member.displayName || undefined}>{member.displayName || copy.nicknameRequired}</strong>
+                      <strong className="flex items-center text-base sm:text-xl" title={member.displayName || undefined}>
+                        <span className="truncate">{member.displayName || copy.nicknameRequired}</span>
+                        {member.isVip && <VipBadge />}
+                      </strong>
                       <p className="mt-1 text-xs text-black/55">ID {String(member.playerNumber).padStart(5, '0')} · {english ? level.id : level.name}</p>
                     </div>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
-                    <p>{copy.browserCoins}：<b>{readCoinBalance()}</b></p>
-                    <p>{copy.memberCoins}：<b>{member.coinBalance}</b></p>
+                    <p>{english ? copy.browserCoins : '浏览币'}：<b>{browserCoins}</b></p>
+                    <p>{english ? copy.memberCoins : '会员币'}：<b>{member.coinBalance}</b></p>
                   </div>
+                  {member.isVip && (
+                    <div className="mt-2 text-xs leading-5 text-amber-900">
+                      <p className="font-semibold">{english ? 'VIP · ' + dailyGift + ' member coins automatically credited daily' : 'VIP · 每天自动赠送 ' + dailyGift + ' 会员币'}</p>
+                      <p>{english ? 'Each wallet holds up to 9,999,999 coins' : '浏览币和会员币上限各为 9,999,999'}</p>
+                    </div>
+                  )}
                   <p className="mt-2 text-xs tabular-nums text-black/65">{english ? 'Playtime' : '累计时长'}：{formatPlaytime(member.playtimeMs ?? 0, english)}{Math.floor((member.playtimeMs ?? 0) / 1000) % 60}{english ? 's' : '秒'}</p>
                   <details className="mt-2 text-xs text-black/60">
                     <summary className="cursor-pointer">{english ? 'Account details' : '账号详情'}</summary>
@@ -378,15 +417,16 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
                   <form className="border-t border-black/10 py-3" onSubmit={handleWithdraw}>
                   <label className="text-sm font-semibold" htmlFor="member-browser-withdraw">会员币转出为浏览币</label>
                   <p className="mt-1 text-xs text-black/50">1:1 兑换，即时到账。</p>
-                  <div className="mt-2 flex gap-2"><input id="member-browser-withdraw" aria-label="转出数量" className="h-11 min-w-0 flex-1 rounded-xl border border-black/20 px-3" type="number" min="1" max={Math.min(member.coinBalance,999999-readCoinBalance())} step="1" required placeholder="转出数量" value={withdrawAmount} onChange={event=>setWithdrawAmount(event.target.value)}/><button type="submit" className="h-11 shrink-0 rounded-xl bg-amber-400 px-4 font-semibold disabled:opacity-50" disabled={busy||member.coinBalance<1}>转出到浏览币</button></div>
+                  <div className="mt-2 flex gap-2"><input id="member-browser-withdraw" aria-label="转出数量" className="h-11 min-w-0 flex-1 rounded-xl border border-black/20 px-3" type="number" min="1" max={Math.min(member.coinBalance,browserCoinCapacity())} step="1" required placeholder="转出数量" value={withdrawAmount} onChange={event=>setWithdrawAmount(event.target.value)}/><button type="submit" className="h-11 shrink-0 rounded-xl bg-amber-400 px-4 font-semibold disabled:opacity-50" disabled={busy||member.coinBalance<1||!browserCoinCapacity()}>转出到浏览币</button></div>
                   </form>
                   <form className="border-t border-black/10 py-3" onSubmit={handleTransfer}>
+                  <label className="mb-2 block text-sm font-semibold" htmlFor="member-deposit">{english ? 'Browser coins to member coins' : '浏览币转入会员币'}</label>
                   <div className="flex gap-2">
-                    <input aria-label={copy.transferAmount} className="h-11 min-w-0 flex-1 rounded-xl border border-black/20 px-3 outline-none focus:border-black" max={Math.min(MAX_BROWSER_COIN_TRANSFER, remainingToday)} min="1" onChange={(event) => setTransferAmount(event.target.value)} placeholder={copy.transferAmount} type="number" value={transferAmount} />
-                    <button className="h-11 shrink-0 rounded-xl bg-amber-400 px-4 font-semibold disabled:opacity-50" disabled={busy || remainingToday <= 0} type="submit">{copy.transfer}</button>
+                    <input id="member-deposit" required step="1" aria-label={copy.transferAmount} className="h-11 min-w-0 flex-1 rounded-xl border border-black/20 px-3 outline-none focus:border-black" max={depositMax} min="1" onChange={(event) => setTransferAmount(event.target.value)} placeholder={copy.transferAmount} type="number" value={transferAmount} />
+                    <button className="h-11 shrink-0 rounded-xl bg-amber-400 px-4 font-semibold disabled:opacity-50" disabled={busy || depositMax <= 0} type="submit">{copy.transfer}</button>
                   </div>
-                  <p className="mt-2 text-xs text-black/50">{copy.remainingToday.replace('{count}', String(remainingToday)).replace('{limit}', String(MAX_BROWSER_COIN_TRANSFER))}</p>
-                  {nextTransferAt > 0 ? <p className="mt-1 text-xs text-black/60">{copy.nextTransfer}：{new Date(nextTransferAt).toLocaleString(locale, { timeZone: 'Asia/Shanghai', hour12: false })}</p> : null}
+                  <p className="mt-2 text-xs text-black/50">{member.isVip ? (english ? 'VIP · Unlimited transfers, instant 1:1 credit' : 'VIP · 1:1 即时到账，转入不限次数和单笔额度') : copy.remainingToday.replace('{count}', String(remainingToday)).replace('{limit}', String(MAX_BROWSER_COIN_TRANSFER))}</p>
+                  {!member.isVip && nextTransferAt > 0 ? <p className="mt-1 text-xs text-black/60">{copy.nextTransfer}：{new Date(nextTransferAt).toLocaleString(locale, { timeZone: 'Asia/Shanghai', hour12: false })}</p> : null}
                   </form>
                   <CoinEarningGuide locale={locale} />
                 </details>}
@@ -620,7 +660,7 @@ function getMemberCopy(locale: Locale) {
   }
   return {
     email: '找回邮箱', emailCode: '邮箱验证码', sendCode: '发送验证码', passwordHint: '8–12 位', backToLogin: '返回登录', resetEmail: '发送重置邮件', haveCode: '使用恢复码或重置码',
-    account: '玩家账号', availableTomorrow: '已存入待到账，按北京时间次日统一更新为可用玩家游戏币。', browserCoins: '浏览器游戏币', browserInsufficient: '浏览器游戏币不足', changeNickname: '修改昵称', close: '关闭', create: '创建玩家账号', currentPassword: '当前密码', dailyLimit: '每12小时可转入一次，每次最多 {count} 个游戏币', nextTransfer: '下次可转入（北京时间）', description: '玩家账号只存放游戏币和玩一些特殊游戏，不用注册也可以玩大部分游戏。', failed: '操作失败，请稍后重试', forgot: '忘记密码', invalidAmount: '请输入正确的游戏币数量', invitationCode: '邀请码', invitationHint: '邀请码可向站长索取。', login: '登录', loginAccount: '登录账号', logout: '退出登录', member: '玩家', memberCoins: '玩家游戏币', newPassword: '新密码（8–12位）', newRecoveryCode: '生成恢复码', nickname: '展示昵称', nicknameHint: '只能使用中文、英文字母和数字；总长1–12个字符，其中中文最多6个字；修改后需等待30天才能再次修改。', nicknameRequired: '请先设置昵称', password: '密码', recoveryCode: '恢复码或一次性重置码', recoveryWarning: '请立即保存恢复码。它只显示一次，可用于自助重置密码。', register: '注册', remainingToday: '每12小时可转入一次，每次最多 {limit} 币 · 次日到账', resetPassword: '重置密码', saveNickname: '保存', security: '账号安全', separateHint: '系统会自动生成排行榜昵称，注册后可自行修改；浏览器游戏币仍保留在当前设备。', setNickname: '设置昵称', signedInAs: '当前玩家', transfer: '转入玩家账号', transferAmount: '转入数量', username: '用户名', usernameHint: '6–20 位字母、数字或下划线', wait: '请稍候…',
+    account: '玩家账号', availableTomorrow: '已存入待到账，按北京时间次日统一更新为可用玩家游戏币。', browserCoins: '浏览器游戏币', browserInsufficient: '浏览器游戏币不足', changeNickname: '修改昵称', close: '关闭', create: '创建玩家账号', currentPassword: '当前密码', dailyLimit: '每12小时可转入一次，每次最多 {count} 个游戏币', nextTransfer: '下次可转入（北京时间）', description: '玩家账号只存放游戏币和玩一些特殊游戏，不用注册也可以玩大部分游戏。', failed: '操作失败，请稍后重试', forgot: '忘记密码', invalidAmount: '请输入正确的游戏币数量', invitationCode: '邀请码', invitationHint: '邀请码可向站长索取。', login: '登录', loginAccount: '登录账号', logout: '退出登录', member: '玩家', memberCoins: '玩家游戏币', newPassword: '新密码（8–12位）', newRecoveryCode: '生成恢复码', nickname: '展示昵称', nicknameHint: '只能使用中文、英文字母和数字；总长1–12个字符，其中中文最多6个字；修改后需等待30天才能再次修改。', nicknameRequired: '请先设置昵称', password: '密码', recoveryCode: '恢复码或一次性重置码', recoveryWarning: '请立即保存恢复码。它只显示一次，可用于自助重置密码。', register: '注册', remainingToday: '每12小时可转入一次，每次最多 {limit} 币 · 次日到账', resetPassword: '重置密码', saveNickname: '保存', security: '账号安全', separateHint: '系统会自动生成排行榜昵称，注册后可自行修改；浏览器游戏币仍保留在当前设备。', setNickname: '设置昵称', signedInAs: '当前玩家', transfer: '转入会员币', transferAmount: '转入数量', username: '用户名', usernameHint: '6–20 位字母、数字或下划线', wait: '请稍候…',
   }
 }
 

@@ -27,7 +27,7 @@ function finish(next) {
 }
 
 export function commitBalance(old, before, after, next) {
-  if (!valid(after) || after > 999999 || balance() !== before) throw Error('浏览币余额变动，请刷新核对');
+  if (!valid(after) || after > 9999999 || balance() !== before) throw Error('浏览币余额变动，请刷新核对');
   if (after > before) next.receipt = {
     member:old.member, id:old.id, invested:old.invested, returned:after - before
   };
@@ -55,7 +55,7 @@ export function refundOnExit() {
         (next.score && (!next.invested || next.carry))) throw Error('余分记录异常，已暂停结算');
     if (transaction || next.receipt) finish(next);
     const amount = Math.floor(next.score / rate);
-    if (!amount || before + amount > 999999) return { next, amount:0 };
+    if (!amount || before + amount > (globalThis.UcgMemberAccess?.member?.isVip || globalThis.document?.documentElement?.dataset?.memberVip === "true" ? 9999999 : 999999)) return { next, amount:0 };
     return { next:commitBalance(next, before, before + amount, empty(next.score % rate)), amount };
   });
 }

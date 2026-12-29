@@ -1,5 +1,5 @@
 import { settleWantedWeeks, readPreviousWantedChampion } from '#/lib/wanted-weekly-awards.server'
-import { MAX_BROWSER_COIN_BALANCE, MAX_MEMBER_COIN_BALANCE } from '../lib/member-coin-limits.ts'
+import { MAX_BROWSER_COIN_BALANCE, coinLimit } from '../lib/member-coin-limits.ts'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { assertSameOrigin, getMemberFromRequest, jsonError, leaderboardDb, memberDb } from '#/lib/member-auth.server'
@@ -257,8 +257,8 @@ export const Route = createFileRoute('/api/wanted')({
         let credited = Math.min(total, MAX_BROWSER_COIN_BALANCE)
         if (member) {
           const rewardKey = `wanted-weekly:${awards.results.map(row => row.period_key).join(',')}`
-          const account = await memberDb().prepare('SELECT coin_balance FROM members WHERE id = ?').bind(member.id).first<{ coin_balance: number }>()
-          credited = Math.min(total, Math.max(0, MAX_MEMBER_COIN_BALANCE - (Number(account?.coin_balance) || 0)))
+          const account = await memberDb().prepare('SELECT coin_balance,is_vip FROM members WHERE id = ?').bind(member.id).first<{ coin_balance: number; is_vip: number }>()
+          credited = Math.min(total, Math.max(0, coinLimit(account?.is_vip === 1) - (Number(account?.coin_balance) || 0)))
           if (account && credited > 0) await memberDb().batch([
             memberDb().prepare(`UPDATE members SET coin_balance = coin_balance + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND NOT EXISTS (SELECT 1 FROM member_coin_transactions WHERE member_id = ? AND idempotency_key = ?)`)
               .bind(credited, member.id, member.id, rewardKey),

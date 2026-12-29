@@ -1,3 +1,4 @@
+import { isExclusiveGame } from '#/lib/exclusive-games'
 import { getPriorityGameSeoById, PRIORITY_GAME_SEO_UPDATED_AT } from '#/lib/priority-game-seo'
 import { createFileRoute } from '@tanstack/react-router'
 
@@ -247,7 +248,7 @@ function buildSitemapEntries(
   const entries: Array<SitemapEntry> = []
 
   for (const locale of locales) {
-    for (const path of ['/arcade', '/platform/famicom', '/platform/gba', '/platform/flash', '/platform/coin', '/platform/mahjong', '/platform/psp', '/platform/switch', '/rankings/latest', '/rankings/popular', '/rankings/weekly', '/rankings/rising']) {
+    for (const path of ['/arcade', '/platform/famicom', '/platform/gba', '/platform/flash', '/platform/mahjong', '/platform/psp', '/platform/switch', '/rankings/latest', '/rankings/popular', '/rankings/weekly', '/rankings/rising']) {
       entries.push({ locale, loc: toAbsoluteLocalizedUrl(origin, locale, path), path, changefreq: 'daily', priority: 0.8 })
     }
     entries.push({
@@ -295,6 +296,7 @@ function buildSitemapEntries(
 
     entries.push({locale,loc:toAbsoluteLocalizedUrl(origin,locale,'/pokemon'),path:'/pokemon',lastmod:'2026-11-26',changefreq:'weekly',priority:0.8})
     for (const game of games) {
+      if (isExclusiveGame(game)) continue
       const profile = getPriorityGameSeoById(getGameRouteId(game), locale)
       const gameId = encodeURIComponent(getGameRouteId(game))
       const path = `/games/${gameId}`

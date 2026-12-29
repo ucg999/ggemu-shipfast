@@ -1,3 +1,4 @@
+import { exclusiveHeaders, isExclusiveGame } from '#/lib/exclusive-games'
 import { games, newMu } from '#/lib/online-games'
 import { getGameDetailReturnUrl } from '#/lib/game-detail-return'
 import { Link, createFileRoute, useBlocker, useNavigate, useRouter, useRouterState } from '@tanstack/react-router'
@@ -6,7 +7,7 @@ import { MahjongWellbeingNotice, useMahjongWellbeing } from '#/components/use-ma
 import { useServerFn } from '@tanstack/react-start'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { getCoinModeGameMinimumBalance, getCoinModeGameRequiredRank, getGameDetail, searchGames, type Locale, type PublicGame } from '#/lib/ggemu'
+import { getGameDetail, searchGames, type Locale, type PublicGame } from '#/lib/ggemu'
 import { normalizeLocale } from '#/lib/i18n'
 import { getPlatformLabel } from '#/lib/platform-label'
 import { siteConfig } from '#/lib/site-config'
@@ -18,7 +19,6 @@ import {
   addCoinReward,
   consumeGamePlayStartedAt,
   getDailyGameCoinMultiplier,
-  hasCoinRank,
 } from '#/lib/coin-wallet'
 import { getCurrentMemberSession, getMemberSession, requestMemberLogin } from '#/lib/member-client'
 
@@ -54,7 +54,7 @@ export const Route = createFileRoute('/$locale/games/$gameId/play')({
     inline: search.inline === '1' ? ('1' as const) : undefined,
   }),
   loader: async ({ params }) => {
-    const game = await getGameDetail({ data: { id: params.gameId } })
+    const game = await getGameDetail({ data: { id: params.gameId, locale: normalizeLocale(params.locale) } })
     const trialGames = ['ghost', 'coin', 'arena'] as const
 
     return {
@@ -65,6 +65,7 @@ export const Route = createFileRoute('/$locale/games/$gameId/play')({
   headers: ({ loaderData }) => ({
     ...noindexHeaders,
     'Cache-Control': 'public, max-age=30, s-maxage=600, stale-while-revalidate=3600',
+    ...(isExclusiveGame(loaderData?.game) ? exclusiveHeaders : {}),
     ...(loaderData && isPspGame(loaderData.game) ? pspCrossOriginIsolationHeaders : {}),
   }),
   component: LocalizedPlayGamePage,
@@ -79,14 +80,11 @@ function LocalizedPlayGamePage() {
   const locationHash = useRouterState({ select: state => state.location.hash })
   const isProGame = locationHash === 'PRO' || locationHash === '#PRO'
   const lang = normalizeLocale(locale)
-  const requiredCoinRank = getCoinModeGameRequiredRank(game)
   const isMahjongCoinChargeGame = isArcadeMahjongGame(game)
   // Arcade mahjong no longer enforces session, daily, or mandatory-rest limits.
   const wellbeingEnabled = false
   const memberOnlyMahjongGame = requiresArcadeMahjongLogin(game)
   const loadingTrialDisabled = isMahjongCoinChargeGame
-  const minimumCoinBalance = getCoinModeGameMinimumBalance(game)
-  const [rankAccessGranted, setRankAccessGranted] = useState(requiredCoinRank === null)
   const [memberAccessGranted, setMemberAccessGranted] = useState(!memberOnlyMahjongGame)
   const embedId = encodeURIComponent(game._id || game.url_slug || gameId)
   const forceAutoplay = gameId === 'mahjong-nes-1983'
@@ -109,7 +107,7 @@ function LocalizedPlayGamePage() {
     && hasKof97Backdrop
     && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
   const theme = useCurrentSiteTheme()
-  const embedSrc = rankAccessGranted && memberAccessGranted ? `https://ggemu.com/${lang}/game/${embedId}?${buildEmbedSearch(refcode, isPsp, theme, autoplay === '1' || forceAutoplay)}` : 'about:blank'
+  const embedSrc = memberAccessGranted ? `https://ggemu.com/${lang}/game/${embedId}?${buildEmbedSearch(refcode, isPsp, theme, autoplay === '1' || forceAutoplay)}` : 'about:blank'
   const [showRecommendations, setShowRecommendations] = useState(false)
   const [recommendations, setRecommendations] = useState<Array<PublicGame>>([])
   const [recommendationType, setRecommendationType] = useState<'series' | 'category'>('category')
@@ -156,35 +154,6 @@ function LocalizedPlayGamePage() {
     return () => { cancelled = true }
   }, [gameId, isProGame, lang, memberOnlyMahjongGame, navigate])
 
-  useEffect(() => {
-    if (!requiredCoinRank) {
-      setRankAccessGranted(true)
-      return
-    }
-    let cancelled = false
-    void getMemberSession().then(({ member }) => {
-      if (cancelled) return
-      if (!member) {
-        setRankAccessGranted(false)
-        requestMemberLogin()
-        void navigate({ hash: isProGame ? 'PRO' : undefined, params: { gameId, locale: lang }, to: '/$locale/games/$gameId' })
-        return
-      }
-      if (hasCoinRank(requiredCoinRank, member.coinBalance) && member.coinBalance >= minimumCoinBalance) {
-        setRankAccessGranted(true)
-        return
-      }
-      const rankName = requiredCoinRank === 'platinum' ? '铂金' : requiredCoinRank === 'gold' ? '黄金' : requiredCoinRank === 'silver' ? '白银' : '青铜'
-      window.alert(minimumCoinBalance > 0 ? `需要达到青铜段位并拥有至少 ${minimumCoinBalance} 个玩家游戏币才可以开始游戏，游戏币不会扣除。` : `需要达到${rankName}段位才可以开始游戏。`)
-      void navigate({ hash: isProGame ? 'PRO' : undefined, params: { gameId, locale: lang }, to: '/$locale/games/$gameId' })
-    }).catch(() => {
-      if (cancelled) return
-      setRankAccessGranted(false)
-      requestMemberLogin()
-      void navigate({ hash: isProGame ? 'PRO' : undefined, params: { gameId, locale: lang }, to: '/$locale/games/$gameId' })
-    })
-    return () => { cancelled = true }
-  }, [gameId, isProGame, lang, minimumCoinBalance, navigate, requiredCoinRank])
 
   useEffect(() => {
     const update = () => setIsFullscreen(document.fullscreenElement === playerRef.current)

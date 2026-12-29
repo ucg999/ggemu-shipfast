@@ -1,4 +1,4 @@
-import { MAX_BROWSER_COIN_BALANCE, MAX_MEMBER_COIN_BALANCE } from './member-coin-limits.ts'
+import { VIP_COIN_BALANCE, MEMBER_LIMIT_SQL, coinLimit } from './member-coin-limits.ts'
 import { validatePokerOfflineSnapshot, type PokerOfflineSnapshot } from './poker-offline.ts'
 import { PAYOUTS } from './poker-king.ts'
 import { pokerCoinAction, pokerCoinPayment, pokerCoinView, type PokerCoinAction, type PokerCoinState, type PokerCoinView } from './poker-coin-game.ts'
@@ -88,11 +88,11 @@ export async function executePokerCoin(store: PokerStore, memberId: string, oper
 export async function executePokerFunding(store: PokerStore, memberId: string, operationId: string, input: PokerFundingAction, visitId?: string): Promise<PokerFundingResponse> {
   if ((input.action === 'deposit'||input.action==='load') && (!Number.isSafeInteger(input.amount) || input.amount < 1 || input.amount > 99_999)) throw new Error('加入游戏币须为1～99,999的整数')
   if(input.action==='load'&&(!Number.isSafeInteger(input.browserAmount)||input.browserAmount<0||input.browserAmount>input.amount))throw new Error('浏览器游戏币数量无效')
-  if((input.action==='cashout'||input.action==='exit')&&input.browserCapacity!==undefined&&(!Number.isSafeInteger(input.browserCapacity)||input.browserCapacity<0||input.browserCapacity>MAX_BROWSER_COIN_BALANCE))throw new Error('游戏币袋容量无效')
+  if((input.action==='cashout'||input.action==='exit')&&input.browserCapacity!==undefined&&(!Number.isSafeInteger(input.browserCapacity)||input.browserCapacity<0||input.browserCapacity>VIP_COIN_BALANCE))throw new Error('游戏币袋容量无效')
   return store.transaction(async tx => {
     // Funding always locks the account before the session. Game rounds never
     // lock accounts, so simultaneous cashouts cannot deadlock a game round.
-    const member = (await tx.query('SELECT coin_balance FROM members WHERE id = $1 FOR UPDATE', [memberId])).rows[0]
+    const member = (await tx.query('SELECT coin_balance,is_vip FROM members WHERE id = $1 FOR UPDATE', [memberId])).rows[0]
     if (!member) throw new Error('玩家账号不存在')
     await tx.query('INSERT INTO poker_king_sessions(member_id) VALUES ($1) ON CONFLICT(member_id) DO NOTHING', [memberId])
     const row = (await tx.query('SELECT state_json, credit_coins, credit_enabled, return_to_browser, offline_visit_id, visit_net_coins FROM poker_king_sessions WHERE member_id = $1 FOR UPDATE', [memberId])).rows[0]
@@ -116,7 +116,7 @@ export async function executePokerFunding(store: PokerStore, memberId: string, o
     // Legacy rounds had already used the account wallet. Return an unfinished
     // deal's stake once before switching to reserved CREDIT; paid wins stay put.
     if (!Number(row.credit_enabled)) {
-      const refund = state?.phase === 'hold' ? Math.min(state.bet, MAX_MEMBER_COIN_BALANCE - accountBalance) : 0
+      const refund = state?.phase === 'hold' ? Math.min(state.bet, Math.max(0, coinLimit(member.is_vip === 1) - accountBalance)) : 0
       if (refund) {
         upgradeRefund = refund
         accountBalance += refund
@@ -151,7 +151,7 @@ export async function executePokerFunding(store: PokerStore, memberId: string, o
       if (state?.phase === 'hold'&&input.action!=='exit') throw new Error('请先完成当前换牌，再退币')
       if (balance < 1&&input.action!=='exit') throw new Error('没有可退回的CREDIT')
       if(input.browserCapacity!==undefined)returnToBrowser=1
-      credited = Math.min(balance,returnToBrowser?(input.browserCapacity??MAX_BROWSER_COIN_BALANCE):MAX_MEMBER_COIN_BALANCE - accountBalance)
+      credited = Math.min(balance,returnToBrowser?(input.browserCapacity??coinLimit(member.is_vip === 1)):Math.max(0, coinLimit(member.is_vip === 1) - accountBalance))
       if (credited < 1&&input.action!=='exit') throw new Error('账户游戏币已满，CREDIT将继续保留')
       if(returnToBrowser)browserReturned=credited;else accountBalance+=credited
       balance -= credited
@@ -212,7 +212,7 @@ export async function claimPokerWeeklyReward(store: PokerStore, memberId: string
   return store.transaction(async tx => {
     const applied = await tx.query('UPDATE poker_king_weekly_awards_v2 SET reward_applied=1 WHERE period_key=$1 AND member_id=$2 AND reward_applied=0 RETURNING period_key', [periodKey, memberId])
     if (!applied.rows.length) return 0
-    const credit = await tx.query('UPDATE members SET coin_balance=coin_balance+$1,updated_at=CURRENT_TIMESTAMP WHERE id=$2 AND coin_balance<=$3 RETURNING coin_balance', [POKER_WEEKLY_REWARD, memberId, MAX_MEMBER_COIN_BALANCE - POKER_WEEKLY_REWARD])
+    const credit = await tx.query(`UPDATE members SET coin_balance=coin_balance+$1,updated_at=CURRENT_TIMESTAMP WHERE id=$2 AND coin_balance<=${MEMBER_LIMIT_SQL}-$1 RETURNING coin_balance`, [POKER_WEEKLY_REWARD, memberId])
     if (!credit.rows.length) throw new Error('账号游戏币空间不足，请先使用游戏币再领奖')
     await tx.query(`INSERT INTO member_coin_transactions(member_id,amount,balance_after,reason,idempotency_key)
       VALUES ($1,$2,$3,'poker_king_weekly_reward',$4)`, [memberId, POKER_WEEKLY_REWARD, credit.rows[0].coin_balance, `poker-weekly-v2:${periodKey}`])

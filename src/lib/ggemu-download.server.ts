@@ -1,3 +1,5 @@
+import { isExclusiveGame } from './exclusive-games'
+import { hasExclusiveAccess } from './exclusive-games.server'
 import { getMemberIdentityFromRequest } from '#/lib/member-auth.server'
 import { siteConfig } from '#/lib/site-config'
 
@@ -11,6 +13,8 @@ export async function authorizeGgemuDownload(request: Request) {
     const locale = params.get('locale') ?? ''
     if (!slug || slug.length > 512 || /[/\\?#]/.test(slug) || /^\.{1,2}$/.test(slug) || !['zh-CN', 'zh-TW', 'en', 'ja'].includes(locale))
       return Response.json({ error: 'invalid_game' }, { status: 400, headers })
+    if (isExclusiveGame(slug) && !await hasExclusiveAccess(request))
+      return Response.json({ error: 'vip_required' }, { status: 403, headers })
     const url = new URL('https://ggemu.com/' + locale + '/download/' + encodeURIComponent(slug))
     url.searchParams.set('r', siteConfig.GGEMU_REFCODE)
     url.searchParams.set('embed', '1')

@@ -7,7 +7,7 @@ import { RaidenVisitCount } from './raiden-visit-count'
 import { hourlyData } from '#/lib/hourly-data-client'
 import { CoinTodayRankingRail, CoinTotalRankingDialog, useCoinTimeRankings } from './coin-playtime-rankings'
 import { mahjongHallIds, fruitArcadeIds, cardBoards, hasCardBoard, type CardRankings } from '#/lib/coin-card-rankings'
-import { PlayerAvatar } from './player-avatar'
+import { PlayerAvatar, PlayerBadge } from './player-avatar'
 
 
 export function CoinEntertainmentLibrary({ locale }: { locale: Locale }) {
@@ -131,7 +131,7 @@ export function CoinEntertainmentLibrary({ locale }: { locale: Locale }) {
                 {rows.map((row, index) => <li key={index} className={'flex items-center gap-1 px-2 py-1 text-[11px] sm:gap-2 sm:px-3 sm:text-sm' + (index === 0 ? ' bg-amber-400/10' : '')}>
                   <span aria-label={`第${index + 1}名`} className={'w-4 shrink-0 text-center text-sm font-bold ' + ['text-amber-600', 'text-slate-500', 'text-orange-700'][index]}>{index + 1}</span>
                   <PlayerAvatar playerNumber={row.playerNumber} size="1.35rem" />
-                  <span className="min-w-0 flex-1 truncate" title={row.name}>{row.name}</span>
+                  <span className="min-w-0 flex-1 truncate" title={row.name}>{row.name}<PlayerBadge playerNumber={row.playerNumber} /></span>
                   <strong className="shrink-0 tabular-nums">{row.value.toLocaleString(locale)}<small className="ml-0.5 font-normal">{board.unit}</small></strong>
                 </li>)}
               </ol> : <p className="px-2 py-2 text-[11px] text-base-content/60 sm:px-3">{cardRanks === null ? '读取中…' : rows ? '暂无成绩' : '暂时无法读取'}</p>}

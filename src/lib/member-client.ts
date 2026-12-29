@@ -1,4 +1,4 @@
-import { MAX_BROWSER_COIN_TRANSFER, MAX_MEMBER_COIN_BALANCE } from './member-coin-limits.ts'
+import { MAX_BROWSER_COIN_TRANSFER, VIP_COIN_BALANCE } from './member-coin-limits.ts'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 
 export const MEMBER_SESSION_EVENT = 'ucg999-member-session-change'
@@ -9,6 +9,8 @@ export type MemberSession = {
   username: string
   displayName: string
   coinBalance: number
+  isVip?: boolean
+  vipUntilMs?: number
   playerNumber: number
   needsNickname: boolean
   nicknameConflict?: boolean
@@ -36,6 +38,7 @@ function publishMember(member: MemberSession | null) {
   currentMember = member
   memberListeners.forEach(listener => listener())
   if (typeof window !== 'undefined') {
+    document.documentElement.dataset.memberVip = member?.isVip ? 'true' : 'false'
     document.documentElement.dataset.memberLoggedIn = member ? 'true' : 'false'
     window.dispatchEvent(new CustomEvent(MEMBER_SESSION_EVENT, { detail: member }))
   }
@@ -68,7 +71,7 @@ export function notifyMemberAvatarChanged(memberId: string) {
 }
 
 export function syncMemberCoinBalance(memberId: string, balance: number) {
-  if (!currentMember || currentMember.id !== memberId || !Number.isSafeInteger(balance) || balance < 0 || balance > MAX_MEMBER_COIN_BALANCE) return
+  if (!currentMember || currentMember.id !== memberId || !Number.isSafeInteger(balance) || balance < 0 || balance > VIP_COIN_BALANCE) return
   if (currentMember.coinBalance !== balance) publishMember({ ...currentMember, coinBalance: balance })
 }
 
@@ -116,7 +119,8 @@ export async function getMemberSession({ reuseRecent = true, force = false } = {
     publishMember(data.member)
     const value = { member: currentMember, remainingToday: data.remainingToday ?? MAX_BROWSER_COIN_TRANSFER, nextTransferAt: data.nextTransferAt ?? 0 }
     const updatedAt = Math.min(Date.now(), Number(response.headers.get('X-Data-Updated-At')) || Date.now())
-    memberSessionSnapshot = { expiresAt: updatedAt + 3_600_000, value }
+    const remaining = data.member?.vipUntilMs == null ? Infinity : Math.max(0, data.member.vipUntilMs - memberServerTime())
+    memberSessionSnapshot = { expiresAt: Math.min(updatedAt + 3_600_000, Date.now() + remaining), value }
     return value
   })().finally(() => {
     if (revision === sessionRevision) memberSessionRequest = null
@@ -190,17 +194,22 @@ export async function logoutMember() {
   window.dispatchEvent(new Event('ucg-member-logout'))
 }
 
-export async function transferBrowserCoinsToMember(amount: number) {
+export async function transferBrowserCoinsToMember(amount: number, expectedMember: string, idempotencyKey: string) {
   const response = await fetch('/api/member', {
     method: 'PUT',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ amount, idempotencyKey: crypto.randomUUID() }),
+    body: JSON.stringify({ amount, expectedMember, idempotencyKey }),
   })
-  const data = await response.json() as { error?: string; member?: MemberSession; remainingToday?: number; transferred?: number; nextTransferAt?: number }
-  if (!response.ok || !data.member || !data.transferred) throw new Error(data.error || '转入失败')
-  publishMember(data.member)
-  return { member: data.member, remainingToday: data.remainingToday ?? 0, transferred: data.transferred, nextTransferAt: data.nextTransferAt ?? 0 }
+  const data = await response.json() as { error?: string; member?: MemberSession; availableTomorrow?: boolean; remainingToday?: number; transferred?: number; nextTransferAt?: number }
+  if (!response.ok) throw Object.assign(new Error(data.error || '转入失败'), { rejected: [400, 404, 429].includes(response.status) })
+  if (data.member?.id !== expectedMember || data.transferred !== amount) throw Error('转入回执异常，请重新打开账号核对')
+  if (currentMember?.id === expectedMember) {
+    sessionRevision++
+    memberSessionRequest = null
+    publishMember(data.member)
+  }
+  return { member: data.member, availableTomorrow: data.availableTomorrow, remainingToday: data.remainingToday ?? 0, transferred: data.transferred, nextTransferAt: data.nextTransferAt ?? 0 }
 }
 
 export function spendMemberCoinsOptimistic(amount: number) {

@@ -1,4 +1,4 @@
-import { MAX_BROWSER_COIN_BALANCE } from './member-coin-limits.ts'
+import { VIP_COIN_BALANCE } from './member-coin-limits.ts'
 export function pokerCreditLoadPlan(amount: number, browserCoins: number, _memberCoins: number) {
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > 99_999) throw new Error('加入数量须为1～99,999的整数')
   const browserAmount = Math.min(Math.max(0, Math.floor(browserCoins)), amount)
@@ -9,7 +9,7 @@ export function pokerCreditLoadPlan(amount: number, browserCoins: number, _membe
 
 export function pokerBrowserReturnPlan(pending: Record<string,number>, capacity: number) {
   const next={...pending},ids:string[]=[]
-  let room=Math.max(0,Math.min(MAX_BROWSER_COIN_BALANCE,Math.floor(capacity))),amount=0
+  let room=Math.max(0,Math.min(VIP_COIN_BALANCE,Math.floor(capacity))),amount=0
   for(const [id,remaining] of Object.entries(next)){
     if(!Number.isSafeInteger(remaining)||remaining<1)continue
     const take=Math.min(remaining,room)

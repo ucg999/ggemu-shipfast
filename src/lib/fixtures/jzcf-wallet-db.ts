@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import vm from 'node:vm'
+import { migratePreviewMemberColumns, previewDatabase } from '../raiden-preview-database.server.ts'
 import type { DatabaseLike, DatabaseStatement } from '../postgres-d1.server.ts'
 
 export const testMember = { id: 'jzcf-test-member', displayName: '测试会员' }
@@ -12,7 +13,7 @@ export function walletFixture(balance = 2500) {
     .replace(/^import .*\r?\n/gm, '')
     .replace(/^const sqlite = .*\r?\n/m, 'const sqlite = fixtureSqlite\n')
     .replace('export const localRaidenDb', 'const localRaidenDb') + '\nlocalRaidenDb'
-  const db = vm.runInNewContext(stripTypeScriptTypes(source), { fixtureSqlite: sqlite }) as DatabaseLike
+  const db = vm.runInNewContext(stripTypeScriptTypes(source), { fixtureSqlite: sqlite, migratePreviewMemberColumns, previewDatabase }) as DatabaseLike
   sqlite.prepare('INSERT INTO members(id,display_name,coin_balance) VALUES(?,?,?)').run(testMember.id, testMember.displayName, balance)
   return {
     db, sqlite,

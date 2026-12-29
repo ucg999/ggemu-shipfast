@@ -1,4 +1,4 @@
-import { MAX_MEMBER_COIN_BALANCE } from './member-coin-limits.ts'
+import { MEMBER_LIMIT_SQL } from './member-coin-limits.ts'
 import { applyPokeInput, levelRankingForm, POKEMON, newPokeState, rankingRecords, upgradePokeState, type PokeInput, type PokeState } from './poke-arena.ts'
 import type { DatabaseLike } from './postgres-d1.server.ts'
 import { CHALLENGE_SCHEMA } from './poke-challenge-schema.ts'
@@ -27,14 +27,14 @@ export async function applyPokeWallet(db:DatabaseLike,memberId:string,operationI
   await db.batch([
     db.prepare('UPDATE members SET coin_balance = coin_balance WHERE id = ?').bind(memberId),
     db.prepare(`INSERT OR IGNORE INTO member_coin_transactions(member_id, amount, balance_after, reason, idempotency_key)
-      SELECT id, CASE WHEN coin_balance + ? > ${MAX_MEMBER_COIN_BALANCE} THEN ${MAX_MEMBER_COIN_BALANCE} - coin_balance ELSE ? END,
-      CASE WHEN coin_balance + ? > ${MAX_MEMBER_COIN_BALANCE} THEN ${MAX_MEMBER_COIN_BALANCE} ELSE coin_balance + ? END, 'poke_arena', ?
-      FROM members WHERE id = ? AND coin_balance + ? >= 0 AND (? = 0 OR coin_balance + ? <= ${MAX_MEMBER_COIN_BALANCE})`).bind(delta,delta,delta,delta,key,memberId,delta,strictCredit?1:0,delta),
+      SELECT id, CASE WHEN coin_balance + ? > coin_balance AND coin_balance + ? > ${MEMBER_LIMIT_SQL} THEN CASE WHEN coin_balance >= ${MEMBER_LIMIT_SQL} THEN 0 ELSE ${MEMBER_LIMIT_SQL} - coin_balance END ELSE ? END,
+      CASE WHEN coin_balance + ? > coin_balance AND coin_balance + ? > ${MEMBER_LIMIT_SQL} THEN CASE WHEN coin_balance >= ${MEMBER_LIMIT_SQL} THEN coin_balance ELSE ${MEMBER_LIMIT_SQL} END ELSE coin_balance + ? END, 'poke_arena', ?
+      FROM members WHERE id = ? AND coin_balance + ? >= 0 AND (? = 0 OR coin_balance + ? <= ${MEMBER_LIMIT_SQL})`).bind(delta,delta,delta,delta,delta,delta,key,memberId,delta,strictCredit?1:0,delta),
     db.prepare(`UPDATE members SET coin_balance = (SELECT balance_after FROM member_coin_transactions WHERE member_id = ? AND idempotency_key = ?), updated_at = CURRENT_TIMESTAMP
       WHERE id = ? AND changes() = 1`).bind(memberId,key,memberId),
   ])
   const receipt=await db.prepare('SELECT amount FROM member_coin_transactions WHERE member_id = ? AND idempotency_key = ?').bind(memberId,key).first<{amount:number}>()
-  if(!receipt&&strictCredit&&delta>0)throw new Error('会员余额将超过999999，请先使用部分游戏币再取回')
+  if(!receipt&&strictCredit&&delta>0)throw new Error('会员余额将超过上限，请先使用部分游戏币再取回')
   if(!receipt||((delta<0||strictCredit)&&Number(receipt.amount)!==delta))throw new Error(delta<0?'会员游戏币不足':'游戏币记账待恢复，请重试')
 }
 

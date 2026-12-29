@@ -25,9 +25,10 @@ export function flushJzcfRanks() {
 export const roundSlot = slot => 'ucg-jzcf-round-v1:' + slot;
 export const uuid = () => crypto.randomUUID();
 export const browserLock = fn => navigator.locks.request('ggemu-browser-coins', fn);
-export const readBrowser = () => Math.max(0, Math.min(999999, Math.floor(Number(localStorage.getItem(BALANCE_KEY)) || 0)));
+const walletLimit = () => (globalThis.UcgMemberAccess?.member?.isVip || globalThis.document?.documentElement?.dataset?.memberVip === "true" ? 9999999 : 999999);
+export const readBrowser = () => Math.max(0, Math.min(9999999, Math.floor(Number(localStorage.getItem(BALANCE_KEY)) || 0)));
 export function writeBrowser(amount, useReserve = false) {
-  if (!Number.isSafeInteger(amount) || amount < 0 || amount > 999999) throw Error('浏览币余额需要核对');
+  if (!Number.isSafeInteger(amount) || amount < 0 || amount > 9999999) throw Error('浏览币余额需要核对');
   if (useReserve) writeCritical(BALANCE_KEY, String(amount));
   else localStorage.setItem(BALANCE_KEY, String(amount));
   if (readBrowser() !== amount) throw Error('浏览币保存失败，请保留页面');
@@ -46,7 +47,7 @@ function validateJournal(row) {
   if (row.round && (row.source !== 'browser' || !validRound(row.round, row.invested))) throw Error('金猪存档记录需要核对');
   const change = row.roundChange;
   if (change && (row.source !== 'browser' || row.deposit || row.refund || !validRound(change.round, row.invested)
-    || ![change.before, change.after].every(n => Number.isSafeInteger(n) && n >= 0 && n <= 999999)
+    || ![change.before, change.after].every(n => Number.isSafeInteger(n) && n >= 0 && n <= 9999999)
     || typeof change.applied !== 'boolean')) throw Error('金猪存档扣款记录需要核对');
 }
 export function readJournal() {
@@ -148,7 +149,7 @@ export async function changeRound(row, round, delta) {
     if (row.source !== 'browser' || row.deposit || row.refund || row.roundChange) throw Error('游戏币操作尚未完成');
     const before = readBrowser(), after = before + delta;
     if (after < 0) throw Error('保存需要10浏览币，余额不足');
-    if (!Number.isSafeInteger(after) || after > 999999) throw Error('浏览币余额空间不足');
+    if (!Number.isSafeInteger(after) || after > Math.max(walletLimit(), readBrowser())) throw Error('浏览币余额空间不足');
     const previous = row.round;
     const prepared = {...row, roundChange:{round, before, after, applied:false}};
     saveJournal(prepared);
@@ -207,7 +208,7 @@ export async function finishRefund(row, post = postWallet, onMember = () => {}) 
     if (p.phase === 'credited') return;
     const balance = readBrowser();
     if (p.before !== undefined) throw Error('上次退币余额需要核对，记录已保留');
-    if (balance + p.amount > 999999) throw Error('浏览币余额空间不足，退币记录已保留');
+    if (balance + p.amount > walletLimit()) throw Error('浏览币余额空间不足，退币记录已保留');
     p.before = balance; saveJournal(row);
     try { writeBrowser(balance + p.amount, true); p.phase = 'credited'; saveJournal(row); }
     catch (error) {

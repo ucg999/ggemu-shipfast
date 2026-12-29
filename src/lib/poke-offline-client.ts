@@ -3,7 +3,8 @@ import { pokeBrowserContribution } from './poke-payment.ts'
 import { pokeOfflineRandom, type PokeOfflineJournal } from './poke-offline.ts'
 import { readCoinBalance, spendBrowserCoinBalance, addCoinBalance, withBrowserCoinLock } from './coin-wallet'
 import { syncMemberCoinBalance } from './member-client'
-import { MAX_MEMBER_COIN_BALANCE } from './member-coin-limits.ts'
+import { browserCoinLimit } from './coin-wallet.ts'
+import { VIP_COIN_BALANCE } from './member-coin-limits.ts'
 
 type View = { state: PokeState; balance: number; version: number; serverNow?: number }
 export class PokeOfflineSession {
@@ -30,7 +31,7 @@ export class PokeOfflineSession {
   }
   private reconcileBrowserCredit(){
     const credit=this.journal?.browserCredit;if(!credit)return
-    const current=readCoinBalance(),after=Math.min(MAX_MEMBER_COIN_BALANCE,credit.before+credit.amount)
+    const current=readCoinBalance(),after=Math.min(Math.max(credit.before,browserCoinLimit()),credit.before+credit.amount)
     if(current===credit.before)addCoinBalance(after-current)
     else if(current!==after)throw Error('浏览币变化，奖励记录已保留，请导出后核对')
     delete this.journal!.browserCredit;this.save()
@@ -82,7 +83,7 @@ export class PokeOfflineSession {
     const outcome = applyPokeInput(current.state, input, at, pokeOfflineRandom(seed), id)
     const before = readCoinBalance(), browserCoins = pokeBrowserContribution(Math.max(0, -outcome.delta), 0, before)
     const balance = current.balance
-    if (!Number.isSafeInteger(balance) || balance < 0 || balance > MAX_MEMBER_COIN_BALANCE) throw Error('游戏币余额不足或超过上限')
+    if (!Number.isSafeInteger(balance) || balance < 0 || balance > VIP_COIN_BALANCE) throw Error('游戏币余额不足或超过上限')
     const next: PokeOfflineJournal = { ...current, state: outcome.state, balance, steps: [...current.steps, { id, seed, at, input: { ...input, browserOnly:true, browserCoins } }], ...(browserCoins ? { browserDebit: { before, amount: browserCoins } } : {}), ...(outcome.delta>0?{browserCredit:{before,amount:outcome.delta}}:{}) }
     if (next.steps.length > 10000 || JSON.stringify(next.steps).length > 850000) throw Error('本次本地记录较多，请先点手动同步后继续')
     this.journal = next; this.save(); this.reconcileBrowserDebit()

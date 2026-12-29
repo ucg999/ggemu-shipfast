@@ -10,6 +10,9 @@ const sqlite = new DatabaseSync(fileURLToPath(new URL('../../tmp/coin-playtime-p
 sqlite.exec(`PRAGMA foreign_keys=ON;
   CREATE TABLE IF NOT EXISTS members(id TEXT PRIMARY KEY, display_name TEXT NOT NULL, player_number INTEGER UNIQUE);
   INSERT OR IGNORE INTO members(id,display_name,player_number) VALUES('local-owner-00001','游戏历险记',1);`)
+if (!sqlite.prepare('PRAGMA table_info(members)').all().some(row => row.name === 'is_vip')) {
+  sqlite.exec('ALTER TABLE members ADD COLUMN is_vip INTEGER NOT NULL DEFAULT 0')
+}
 if (!(sqlite.prepare('PRAGMA table_info(members)').all() as { name: string }[]).some(column => column.name === 'coin_balance')) {
   sqlite.exec('ALTER TABLE members ADD COLUMN coin_balance INTEGER NOT NULL DEFAULT 0')
 }

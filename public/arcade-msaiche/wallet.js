@@ -70,7 +70,7 @@
   }
   if(record.source==='browser')await browserLock(()=>{
    if(p.phase==='credited')return;
-   if(p.before===undefined){p.before=read();if(p.before+p.amount>999999)throw Error('浏览游戏币余额空间不足');save();}
+   if(p.before===undefined){p.before=read();if(p.before+p.amount>(member?.isVip ? 9999999 : 999999))throw Error('浏览游戏币余额空间不足');save();}
    const balance=read();
    if(balance!==p.before&&balance!==p.before+p.amount)throw Error('浏览币余额已变化，请保留页面重试');
    setBrowser(p.before+p.amount);p.phase='credited';save();

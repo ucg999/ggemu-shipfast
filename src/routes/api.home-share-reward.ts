@@ -1,4 +1,4 @@
-import { MAX_MEMBER_COIN_BALANCE } from '../lib/member-coin-limits.ts'
+import { coinLimit } from '../lib/member-coin-limits.ts'
 import { createFileRoute } from '@tanstack/react-router'
 import { cachedPublicRanking } from '#/lib/edge-ranking-cache.server'
 import { ensureHomeShareSchema } from '#/lib/home-share-schema.server'
@@ -99,9 +99,9 @@ async function awardMember(row: ShareLinkRow) {
   if (!row.member_id || row.claimed_at_ms) return 0
   if (!await reserveDailyReward(row)) return 0
   const claimKey = `homepage_share_reward:${row.share_day}`
-  const account = await memberDb().prepare('SELECT coin_balance FROM members WHERE id = ?').bind(row.member_id).first<{ coin_balance: number }>()
+  const account = await memberDb().prepare('SELECT coin_balance,is_vip FROM members WHERE id = ?').bind(row.member_id).first<{ coin_balance: number; is_vip: number }>()
   if (!account) return 0
-  const awarded = Math.min(SHARE_REWARD, Math.max(0, MAX_MEMBER_COIN_BALANCE - account.coin_balance))
+  const awarded = Math.min(SHARE_REWARD, Math.max(0, coinLimit(account?.is_vip === 1) - account.coin_balance))
   await memberDb().batch([
     memberDb().prepare(`UPDATE homepage_share_links SET claimed_at_ms = ? WHERE token = ? AND claimed_at_ms IS NULL`).bind(Date.now(), row.token),
     memberDb().prepare(`UPDATE members SET coin_balance = coin_balance + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND NOT EXISTS (SELECT 1 FROM member_coin_transactions WHERE member_id = ? AND idempotency_key = ?)`).bind(awarded, row.member_id, row.member_id, claimKey),

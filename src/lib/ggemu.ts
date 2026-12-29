@@ -1,4 +1,6 @@
-import { notFound } from '@tanstack/react-router'
+import { exclusiveHeaders, exclusiveQueries, isExclusiveGame } from './exclusive-games'
+import { verifyExclusiveRequest } from './exclusive-games.server'
+import { notFound, redirect } from '@tanstack/react-router'
 import { ARCADE_MAHJONG_NEW_GAMES, ARCADE_MAHJONG_GAME_QUERIES, normalizeArcadeMahjongGameName } from './arcade-mahjong-games'
 import { createServerFn } from '@tanstack/react-start'
 
@@ -15,16 +17,6 @@ const NON_GCOIN_GAME = '0'
 const PUBLIC_API_CACHE_TTL_MS = 5 * 60 * 1000
 const PUBLIC_API_CACHE_LIMIT = 120
 const publicApiCache = new Map<string, { expiresAt: number; value: Promise<unknown> }>()
-export type CoinModeRequiredRank = 'bronze' | 'silver' | 'gold' | 'platinum'
-const COIN_MODE_GAME_RANKS: Readonly<Record<string, CoinModeRequiredRank>> = {
-  'wiggie waggie': 'silver',
-  'wow new fantasia': 'silver',
-  excelsior: 'silver',
-  '美女弹珠打砖块': 'silver',
-  '美女天蚕变': 'silver',
-  '美女打钻': 'silver',
-}
-const COIN_MODE_GAME_QUERIES = ['wiggie waggie', 'wow new fantasia', 'excelsior'] as const
 const COIN_MODE_CHINESE_NAMES: Readonly<Record<string, string>> = {
   varth: '威虎战机',
   'fire shark': '鲛鲛鲛',
@@ -311,11 +303,11 @@ async function fetchJson<T>(path: string, params: URLSearchParams) {
   return value
 }
 
-async function fetchGames(params: URLSearchParams, includeCoinMode = true) {
+async function fetchGames(params: URLSearchParams, includeCoinMode = false) {
   const result = await fetchJson<GameSearchResponse>('/api/games/search', params)
   const games = includeCoinMode
     ? result.data
-    : result.data.filter((game) => !isCoinModeGame(game))
+    : result.data.filter((game) => !isExclusiveGame(game))
 
   return {
     games,
@@ -576,13 +568,17 @@ export const searchGames = createServerFn({ method: 'GET' })
     }
   })
 
+export const checkExclusiveAccess = createServerFn({ method: 'POST' })
+  .handler(async () => verifyExclusiveRequest())
+
 export const searchCoinModeGames = createServerFn({ method: 'GET' })
   .validator((payload: { locale?: Locale }) => ({
     locale: normalizeLocale(payload.locale),
   }))
   .handler(async ({ data }) => {
+    if (!await verifyExclusiveRequest()) return null
     const results = await Promise.all(
-      COIN_MODE_GAME_QUERIES.map((query) =>
+      exclusiveQueries.map((query) =>
         fetchGames(new URLSearchParams({
           is_gcoin_game: NON_GCOIN_GAME,
           limit: '20',
@@ -594,7 +590,7 @@ export const searchCoinModeGames = createServerFn({ method: 'GET' })
       ),
     )
     const games = dedupeGames(results.flatMap((result) => result.games))
-      .filter((game) => isCoinModeGame(game))
+      .filter((game) => isExclusiveGame(game))
       .map(game => localizeCoinModeGame(game, data.locale))
 
     return {
@@ -602,24 +598,6 @@ export const searchCoinModeGames = createServerFn({ method: 'GET' })
       pagination: { limit: games.length || 1, page: 1, pages: 1, total: games.length },
     } satisfies GameSearchResult
   })
-
-export function isCoinModeGame(game: Pick<PublicGame, 'name'> | string | undefined) {
-  return getCoinModeGameRequiredRank(game) !== null
-}
-
-export function getCoinModeGameCost(game: Pick<PublicGame, 'name'> | string | undefined) {
-  return getCoinModeGameRequiredRank(game) === null ? null : 0
-}
-
-export function getCoinModeGameRequiredRank(game: Pick<PublicGame, 'name'> | string | undefined) {
-  const name = typeof game === 'string' ? game : game?.name
-  const normalized = name?.trim().toLocaleLowerCase() ?? ''
-  return COIN_MODE_GAME_RANKS[normalized] ?? null
-}
-
-export function getCoinModeGameMinimumBalance(_game: Pick<PublicGame, 'name'> | string | undefined) {
-  return 0
-}
 
 function resolveCoinModeSearchQuery(query: string) {
   const normalized = query.trim().toLocaleLowerCase()
@@ -692,18 +670,6 @@ export async function loadCuratedGames(locale: Locale, queries: readonly string[
   return dedupeGames([...additions, ...selected])
 }
 
-// Room titles can be localized or decorated by the upstream service.
-const rankedLiveIds = new Set([
-  '6aa523cd44df121bb82414d1', 'wiggie-waggie-arcade-1994',
-  '6a8fd99f407b36a9717cbf69', 'wow-new-fantasia-arcade-2002',
-  '6a8fd92d407b36a9717cbf4c', 'excelsior-arcade-1995',
-])
-
-function isRankedLiveGame(game: PublicGame) {
-  return rankedLiveIds.has(game._id ?? '') || rankedLiveIds.has(game.url_slug ?? '')
-    || isCoinModeGame(game) || isCoinModeGame(game.original_name)
-}
-
 function localLiveGame(room: PublicGame, catalog: PublicGame[]) {
   const title = (name?: string) => normalizeArcadeMahjongGameName(name?.normalize('NFKC').replace(/\bgcoin\b/gi, '').replace(/[【】()[\]（）]/g,''))
   return catalog.find(g => (g._id && g._id === room._id) || (g.url_slug && g.url_slug === room.url_slug))
@@ -727,7 +693,7 @@ export const searchLiveRooms = createServerFn({ method: 'GET' })
     const hasGCoin = (game: { name?: string; is_gcoin_game?: unknown }) =>
       Number(game.is_gcoin_game) === 1 || /\bgcoin\b/i.test((game.name ?? '').normalize('NFKC'))
     // Confirmed upstream-only live game. Match its identity across localized titles.
-    const candidates = rooms.filter(({ game }) => game && !isRankedLiveGame(game) && game._id !== '6b1437c165ffd66a835a16d3' && game.url_slug !== 'golden-pig-blessing-fruit-machine-html-2010')
+    const candidates = rooms.filter(({ game }) => game && !isExclusiveGame(game) && game._id !== '6b1437c165ffd66a835a16d3' && game.url_slug !== 'golden-pig-blessing-fruit-machine-html-2010')
     let catalog: Promise<PublicGame[]> | undefined
     const matchCatalog = async (game: PublicGame) => localLiveGame(game, await (catalog ??= loadMahjongGames('zh-CN')))
     const localLinks = new Map<string,string>()
@@ -737,7 +703,7 @@ export const searchLiveRooms = createServerFn({ method: 'GET' })
       await Promise.all(ids.slice(offset, offset + 8).map(async id => {
         try {
           const { data: game } = await fetchJson<GameDetailResponse>('/api/game/detail', new URLSearchParams({ id }))
-          if (!game || isRankedLiveGame(game)) return
+          if (!game || isExclusiveGame(game)) return
           const roomGame = candidates.find(r => (r.game._id || r.game.url_slug) === id)!.game
           if (hasGCoin(game) || hasGCoin(roomGame)) {
             const local = await matchCatalog({...roomGame, ...game}) ?? await matchCatalog(roomGame)
@@ -830,26 +796,32 @@ export const getRandomPlayableGame = createServerFn({ method: 'GET' })
     return fetchRandomPlayableGame(platform)
   })
 
-export const getGameDetail = createServerFn({ method: 'GET' })
-  .validator((payload: GameDetailPayload) => ({
-    id: payload.id,
-  }))
-  .handler(async ({ data }) => {
-    const params = new URLSearchParams({ id: data.id })
-    const result = await fetchJson<GameDetailResponse>('/api/game/detail', params)
+function validateGameDetail(payload: GameDetailPayload) {
+  return { id: String(payload.id), locale: normalizeLocale(payload.locale) }
+}
 
-    return result.data
-  })
+async function fetchAuthorizedGame({ id, locale }: ReturnType<typeof validateGameDetail>) {
+  const requireVip = async () => {
+    if (!await verifyExclusiveRequest()) {
+      throw redirect({ to: '/$locale/platform/$platformId', params: { locale, platformId: 'coin' }, replace: true, headers: exclusiveHeaders })
+    }
+  }
+  const exclusive = isExclusiveGame(id)
+  if (exclusive) await requireVip()
+  const result = await fetchJson<GameDetailResponse>('/api/game/detail', new URLSearchParams({ id }))
+  // Also check the canonical identity when the upstream accepts an alternate URL.
+  if (!exclusive && isExclusiveGame(result.data)) await requireVip()
+  return result.data
+}
+
+export const getGameDetail = createServerFn({ method: 'GET' })
+  .validator(validateGameDetail)
+  .handler(async ({ data }) => fetchAuthorizedGame(data))
 
 export const getGameDetailPageData = createServerFn({ method: 'GET' })
-  .validator((payload: GameDetailPayload) => ({
-    id: payload.id,
-    locale: normalizeLocale(payload.locale),
-  }))
+  .validator(validateGameDetail)
   .handler(async ({ data }) => {
-    const params = new URLSearchParams({ id: data.id })
-    const result = await fetchJson<GameDetailResponse>('/api/game/detail', params)
-    const game = localizeCoinModeGame(result.data, data.locale)
+    const game = localizeCoinModeGame(await fetchAuthorizedGame(data), data.locale)
     return {
       canonicalUrl: getAbsoluteGameUrl(SITE_ORIGIN, data.locale, game, data.id),
       game,

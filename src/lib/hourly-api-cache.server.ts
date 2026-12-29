@@ -10,6 +10,8 @@ const namespace = 'https://ucg999.com/__hourly-api-cache/'
 
 export function hourlyRead(request: Request) {
   const url = new URL(request.url)
+  // A download grant must reflect logout and VIP revocation immediately.
+  if (url.pathname === '/api/member' && url.searchParams.get('action') === 'ggemu-download') return false
   return request.method === 'GET' && (paths.has(url.pathname)
     || (url.pathname === '/api/poke-arena' && url.searchParams.get('rankings') === '1')
     || (url.pathname === '/api/poker-king' && ['rankings', 'rewardsOnly'].some(key => url.searchParams.get(key) === '1')))
@@ -88,7 +90,9 @@ export async function hourlyApiResponse(request: Request, load: () => Promise<Re
     if (!fresh.ok || fresh.headers.has('Set-Cookie') || !fresh.headers.get('Content-Type')?.includes('application/json')) return null
     const body = await fresh.clone().text()
     if (body.length > 1_048_576) return null
-    const value: Snapshot = { body, status: fresh.status, headers: [...fresh.headers], expires: Date.now() + HOUR, refreshed: Date.now(), manual: force }
+    const deadline = url.pathname === '/api/member' ? JSON.parse(body)?.member?.vipUntilMs : undefined
+    const expires = Number.isFinite(deadline) ? Math.min(Date.now() + HOUR, deadline) : Date.now() + HOUR
+    const value: Snapshot = { body, status: fresh.status, headers: [...fresh.headers], expires, refreshed: Date.now(), manual: force }
     if (generation === await version(actor, edge) && revision === (revisions.get(key) ?? 0)) {
       remember(key, value)
       try { await edge?.put(namespace + key, Response.json(value, { headers: { 'Cache-Control': 'public, max-age=3600' } })) } catch { /* Fall back to the bounded in-process cache. */ }

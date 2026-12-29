@@ -1,5 +1,7 @@
+import { isExclusiveGame } from '#/lib/exclusive-games'
+import { useMemberSession } from '#/lib/member-client'
 import { Link } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import type { Locale, PublicGame } from '#/lib/ggemu'
 import { GAME_COLLECTIONS } from '#/lib/game-collections'
@@ -125,7 +127,8 @@ export function useRecentPlayedGames() {
     setGames(readRecentPlayedGames())
   }, [])
 
-  return games
+  const vip = useMemberSession()?.isVip
+  return useMemo(() => vip ? games : games.filter(game => !isExclusiveGame(game)), [games, vip])
 }
 
 export function PopularGameCollections({ lang }: { lang: Locale }) {

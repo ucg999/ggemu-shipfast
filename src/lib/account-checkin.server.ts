@@ -1,3 +1,4 @@
+import { VIP_COIN_BALANCE } from './member-coin-limits.ts'
 import type { DatabaseLike } from './postgres-d1.server.ts'
 export function accountCheckinDay(now = Date.now()) {
   return new Intl.DateTimeFormat('sv-SE', {
@@ -65,7 +66,7 @@ export async function claimAccountCheckin(
     !/^[a-f0-9-]{36}$/i.test(requestId) ||
     !Number.isSafeInteger(capacity) ||
     capacity < 0 ||
-    capacity > 999999
+    capacity > VIP_COIN_BALANCE
   )
     throw Error('签到请求无效')
   const operation = async (tx: DatabaseLike) => {

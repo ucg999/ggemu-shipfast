@@ -84,7 +84,7 @@ function openPay(){
  $('summary').textContent='浏览币 '+readBrowser()+' · 已投 '+invested+' · 可退 '+Math.max(cash,0)+' · 净赢 '+(cash-invested)
  if(!invested){info.textContent='请先投币';return}
  if(!idle()){info.textContent='请完成本局并收分后再退币';return}
- if(readBrowser()+cash>999999){info.textContent='浏览币将超过上限，请先腾出余额';return}
+ if(readBrowser()+cash>(globalThis.UcgMemberAccess?.member?.isVip || globalThis.document?.documentElement?.dataset?.memberVip === "true" ? 9999999 : 999999)){info.textContent='浏览币将超过上限，请先腾出余额';return}
  info.textContent=row.member?'退回浏览币，按本局账号得币记榜。':'游客退回浏览币，不计入会员榜。'
  quote=cash;ok.disabled=false
 }
@@ -105,7 +105,7 @@ ok.onclick=()=>run(async()=>{
  ok.disabled=true
  if(!idle()||Module.msaicheCredit!==quote)return openPay()
  await browserLock(async()=>{
-  if(readBrowser()+quote>999999)throw Error('浏览币将超过上限')
+  if(readBrowser()+quote>(globalThis.UcgMemberAccess?.member?.isVip || globalThis.document?.documentElement?.dataset?.memberVip === "true" ? 9999999 : 999999))throw Error('浏览币将超过上限')
   row.pending={kind:'refund',amount:quote};save()
   if(!await change(quote,-quote)){
    row.pending=null;save();throw Error('请先完成本局并收分')

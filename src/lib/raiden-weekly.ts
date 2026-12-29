@@ -1,5 +1,5 @@
 import type { DatabaseLike } from './postgres-d1.server.ts'
-import { MAX_MEMBER_COIN_BALANCE } from './member-coin-limits.ts'
+import { MEMBER_LIMIT_SQL } from './member-coin-limits.ts'
 
 export function raidenWeek(now=Date.now()){
  const date=new Date(now+8*3600000)
@@ -93,7 +93,7 @@ export async function claimRaidenWeekly(db:DatabaseLike,actor:string,memberId:st
    const key='raiden:weekly:'+period
    const prior=await tx.prepare('SELECT 1 AS found FROM member_coin_transactions WHERE member_id=? AND idempotency_key=?').bind(memberId,key).first()
    if(!prior){
-    const row=await tx.prepare('UPDATE members SET coin_balance=coin_balance+? WHERE id=? AND coin_balance<=? RETURNING coin_balance').bind(amount,memberId,MAX_MEMBER_COIN_BALANCE-amount).first<{coin_balance:number}>()
+    const row=await tx.prepare(`UPDATE members SET coin_balance=coin_balance+? WHERE id=? AND coin_balance<=${MEMBER_LIMIT_SQL}-? RETURNING coin_balance`).bind(amount,memberId,amount).first<{coin_balance:number}>()
     if(!row)throw Error('账号游戏币空间不足，请先使用游戏币再领奖')
     await tx.prepare(`INSERT INTO member_coin_transactions(member_id,amount,balance_after,reason,idempotency_key) VALUES (?,?,?,'raiden_weekly_reward',?)`).bind(memberId,amount,row.coin_balance,key).run()
    }

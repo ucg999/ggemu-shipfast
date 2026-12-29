@@ -1,5 +1,5 @@
+import { coinLimit } from './member-coin-limits.ts'
 import type { DatabaseLike } from './postgres-d1.server'
-import { MAX_MEMBER_COIN_BALANCE } from './member-coin-limits.ts'
 
 export const KOF97_STAKES = [1, 10, 50, 100] as const
 export const KOF97_MODE = 'boss-rush-v3'
@@ -21,7 +21,7 @@ export async function settleKof97(db:DatabaseLike, memberId:string, body:Body, n
   if (!['start','progress','continue','finish','orochi-start','orochi-progress','orochi-finish'].includes(body.action||'')) throw Error('操作无效')
   if (!db.transaction) throw Error('结算服务暂不可用')
   return db.transaction(async tx=>{
-    const owner=await tx.prepare('UPDATE members SET coin_balance=coin_balance WHERE id=? RETURNING coin_balance').bind(memberId).first<{coin_balance:number}>()
+    const owner=await tx.prepare('UPDATE members SET coin_balance=coin_balance WHERE id=? RETURNING coin_balance,is_vip').bind(memberId).first<{coin_balance:number; is_vip:number}>()
     if(!owner)throw Error('账号不存在')
     const balance=Number(owner.coin_balance),prefix='kof97:v3:',startKey=prefix+'start:'+body.ticket,endKey=prefix+'end:'+body.ticket
     const receipt=async(key:string)=>tx.prepare('SELECT amount,reason FROM member_coin_transactions WHERE member_id=? AND idempotency_key=?').bind(memberId,key).first<Row>()
@@ -53,7 +53,7 @@ export async function settleKof97(db:DatabaseLike, memberId:string, body:Body, n
         if(body.opponent!==opened.order[clears-1])throw Error('挑战对手不匹配')
         if(clears<=progress.clears){const existing=await receipt(bonusPrefix+'win:'+String(clears).padStart(2,'0'));if(!existing)throw Error('胜场记录不存在');return {balance,amount:Number(existing.amount),clears,duplicate:true}}
         if(clears!==progress.clears+1||typeof frames!=='number'||!Number.isSafeInteger(frames)||frames-progress.frames<135||now-opened.at<clears*1500)throw Error('对战尚未完成，请按顺序挑战')
-        if(balance+entry.stake>MAX_MEMBER_COIN_BALANCE)throw Error('账号游戏币空间不足，请先使用后重试领奖')
+        if(balance+entry.stake>coinLimit(owner.is_vip === 1))throw Error('账号游戏币空间不足，请先使用后重试领奖')
         await tx.prepare('UPDATE members SET coin_balance=? WHERE id=?').bind(balance+entry.stake,memberId).run()
         await insert(entry.stake,balance+entry.stake,{clears,frames,opponent:body.opponent},bonusPrefix+'win:'+String(clears).padStart(2,'0'))
         return {balance:balance+entry.stake,amount:entry.stake,clears,totalAward:entry.stake*clears}
@@ -100,7 +100,7 @@ export async function settleKof97(db:DatabaseLike, memberId:string, body:Body, n
     if(body.outcome==='cashout'&&!progress.clears)throw Error('请先战胜一位挑战者')
     if(body.outcome==='cashout'&&continued)throw Error('已继续挑战，本场结束前不能领奖')
     const award=body.outcome==='loss'?0:body.outcome==='cancel'?entry.stake:entry.stake*kof97Multiplier(progress.clears)
-    if(balance+award>MAX_MEMBER_COIN_BALANCE)throw Error('账号游戏币空间不足，请先使用后重试结算')
+    if(balance+award>coinLimit(owner.is_vip === 1))throw Error('账号游戏币空间不足，请先使用后重试结算')
     await tx.prepare('UPDATE members SET coin_balance=? WHERE id=?').bind(balance+award,memberId).run()
     await insert(award,balance+award,{outcome:body.outcome,clears:progress.clears,multiplier:award/entry.stake},endKey)
     return {balance:balance+award,amount:award,clears:progress.clears,multiplier:award/entry.stake}

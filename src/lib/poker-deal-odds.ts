@@ -1,22 +1,19 @@
 import { newDeck, drawPokerHand, autoHold, judgeHand } from './poker-king.ts'
 
-// Entertainment dealing weights, calibrated against the automatic hold policy.
-// Choose the whole deck before showing any card; held cards and payouts stay fixed.
+// Scale paying hands together so the relative weights of the prizes stay intact.
+// This is a candidate deck acceptance weight, not the player's final win rate.
+const PAYING_DECK_FACTOR = 0.4
+const baseWeights = new Map([
+  [1, .7], [2, .55], [3, .44], [4, .4], [6, .3],
+  [9, .25], [25, .18], [50, .1], [250, .1], [500, .12],
+])
+
 export function pokerDealWeight(multiplier: number) {
   if (multiplier === 0) return 1
-  if (multiplier === 1) return .7
-  if (multiplier === 2) return .55
-  if (multiplier === 3) return .44
-  if (multiplier === 4) return .4
-  if (multiplier === 6) return .3
-  if (multiplier === 9) return .25
-  if (multiplier === 25) return .18
-  if (multiplier === 50) return .1
-  if (multiplier === 250) return .1
-  if (multiplier === 500) return .12
-  return .03
+  return (baseWeights.get(multiplier) ?? .03) * PAYING_DECK_FACTOR
 }
 
+// Choose the whole deck before showing any card. Held cards and payouts stay fixed.
 export function newPokerDealDeck(random = Math.random) {
   let deck = newDeck(random)
   for (let attempt = 0; attempt < 8; attempt++) {

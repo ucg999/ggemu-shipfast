@@ -18,6 +18,8 @@ type MemberRow = {
   password_salt: string
   password_iterations: number
   coin_balance: number
+  is_vip?: number
+  vip_until_ms?: number | string | null
   player_number: number
   recovery_hash: string | null
   recovery_salt: string | null
@@ -29,6 +31,8 @@ export type MemberView = {
   username: string
   displayName: string
   coinBalance: number
+  isVip?: boolean
+  vipUntilMs?: number
   playerNumber: number
   needsNickname: boolean
 }
@@ -218,12 +222,13 @@ export async function readMemberFromRequest(request: Request, responseHeaders?: 
   if (!token) return getLocalDevelopmentOwner(requestUrl)
   const tokenHash = await sha256(token)
   const row = await memberDb().prepare(`
-    SELECT m.id, m.username, m.display_name, m.coin_balance, m.player_number,
+    SELECT m.id, m.username, m.display_name, m.coin_balance, m.player_number, m.is_vip,
+      ${process.env.VPS_ENV === 'production' ? 'm.vip_until_ms,' : ''}
       CASE WHEN s.expires_at < ? THEN 1 ELSE 0 END AS renewal_due
     FROM member_sessions s JOIN members m ON m.id = s.member_id
     WHERE s.id = ? AND s.expires_at > CURRENT_TIMESTAMP
   `).bind(sessionTimestamp(SESSION_MAX_AGE - SESSION_RENEW_INTERVAL), tokenHash).first<
-    Pick<MemberRow, 'id' | 'username' | 'display_name' | 'coin_balance' | 'player_number'> & { renewal_due: number }
+    Pick<MemberRow, 'id' | 'username' | 'display_name' | 'coin_balance' | 'player_number' | 'is_vip' | 'vip_until_ms'> & { renewal_due: number }
   >()
   if (!row) return getLocalDevelopmentOwner(requestUrl)
   if (responseHeaders && Number(row.renewal_due) === 1) {
@@ -236,63 +241,13 @@ export async function readMemberFromRequest(request: Request, responseHeaders?: 
   return toMemberView(row)
 }
 
-export const pendingMemberDepositPredicate = `EXISTS (
-        SELECT 1 FROM member_coin_transactions p
-        WHERE p.member_id = t.member_id
-          AND p.idempotency_key = 'browser_coin_deposit_pending:' || t.transfer_date
-      )
-      AND NOT EXISTS (
-        SELECT 1 FROM member_coin_transactions c
-        WHERE c.member_id = t.member_id
-          AND c.idempotency_key = 'browser_coin_deposit_settlement:' || t.transfer_date
-      )`
-
-export async function settleMaturedMemberDeposits(memberId: string) {
-  const today = getShanghaiDateKey()
-  const pending = await memberDb().prepare(`
-    SELECT transfer_date, browser_to_member AS amount
-    FROM member_daily_transfers t
-    WHERE t.member_id = ? AND t.transfer_date < ?
-      AND ${pendingMemberDepositPredicate}
-    ORDER BY transfer_date ASC
-  `).bind(memberId, today).all<{ transfer_date: string; amount: number }>()
-  const amount = pending.results.reduce((sum, row) => sum + Math.max(0, Number(row.amount) || 0), 0)
-  if (amount < 1) return 0
-
-  const account = await memberDb().prepare('SELECT coin_balance FROM members WHERE id = ?').bind(memberId).first<{ coin_balance: number }>()
-  if (!account) return 0
-  const credited = Math.min(amount, Math.max(0, MAX_MEMBER_COIN_BALANCE - Number(account.coin_balance || 0)))
-  const nextBalance = Math.min(MAX_MEMBER_COIN_BALANCE, Number(account.coin_balance || 0) + credited)
-  let remainingCredit = credited
-  const settlements = pending.results.map(row => {
-    const rowAmount = Math.max(0, Number(row.amount) || 0)
-    const applied = Math.min(rowAmount, remainingCredit)
-    remainingCredit -= applied
-    return { ...row, applied }
-  })
-  await memberDb().batch([
-    memberDb().prepare(`
-      UPDATE members SET coin_balance = CASE
-        WHEN coin_balance + ? > ${MAX_MEMBER_COIN_BALANCE} THEN ${MAX_MEMBER_COIN_BALANCE}
-        ELSE coin_balance + ?
-      END, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `).bind(credited, credited, memberId),
-    ...settlements.map(row => memberDb().prepare(`
-      INSERT OR IGNORE INTO member_coin_transactions (member_id, amount, balance_after, reason, idempotency_key)
-      VALUES (?, ?, ?, 'browser_coin_deposit_settlement', ?)
-    `).bind(memberId, row.applied, nextBalance, `browser_coin_deposit_settlement:${row.transfer_date}`)),
-  ])
-  return credited
-}
-
 async function getLocalDevelopmentOwner(url: URL) {
   if (url.hostname !== 'localhost' && url.hostname !== '127.0.0.1' && url.hostname !== '[::1]') return null
   try {
     const owner = await memberDb().prepare(`
-      SELECT id, username, display_name, coin_balance, player_number
+      SELECT id, username, display_name, coin_balance, player_number, is_vip
       FROM members WHERE player_number = 1 LIMIT 1
-    `).first<Pick<MemberRow, 'id' | 'username' | 'display_name' | 'coin_balance' | 'player_number'>>()
+    `).first<Pick<MemberRow, 'id' | 'username' | 'display_name' | 'coin_balance' | 'player_number' | 'is_vip' | 'vip_until_ms'>>()
     if (owner) return toMemberView(owner)
   } catch (error) {
     console.warn('Local member database is unavailable; using the owner test profile')
@@ -303,6 +258,7 @@ async function getLocalDevelopmentOwner(url: URL) {
     displayName: '游戏历险记',
     coinBalance: MAX_MEMBER_COIN_BALANCE,
     playerNumber: 1,
+    isVip: false,
     needsNickname: false,
   }
 }
@@ -325,8 +281,14 @@ export async function findMemberByUsername(username: string) {
   return memberDb().prepare('SELECT * FROM members WHERE username = ?').bind(username).first<MemberRow>()
 }
 
-export function toMemberView(row: Pick<MemberRow, 'id' | 'username' | 'display_name' | 'coin_balance' | 'player_number'>): MemberView {
-  return { id: row.id, username: row.username, displayName: row.display_name, coinBalance: row.coin_balance, playerNumber: row.player_number, needsNickname: !row.display_name.trim() }
+export function toMemberView(row: Pick<MemberRow, 'id' | 'username' | 'display_name' | 'coin_balance' | 'player_number' | 'is_vip' | 'vip_until_ms'>): MemberView {
+  const vipUntilMs = row.vip_until_ms == null ? undefined : Number(row.vip_until_ms)
+  const isVip = row.is_vip === 1 && (vipUntilMs === undefined || vipUntilMs > Date.now())
+  return {
+    id: row.id, username: row.username, displayName: row.display_name, coinBalance: row.coin_balance,
+    playerNumber: row.player_number, isVip, needsNickname: !row.display_name.trim(),
+    ...(isVip && vipUntilMs !== undefined && { vipUntilMs }),
+  }
 }
 
 function readCookie(header: string | null, name: string) {
@@ -341,15 +303,6 @@ function randomHex(bytes: number) {
   const value = new Uint8Array(bytes)
   crypto.getRandomValues(value)
   return bytesToHex(value)
-}
-
-function getShanghaiDateKey() {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date())
 }
 
 export async function sha256(value: string) {

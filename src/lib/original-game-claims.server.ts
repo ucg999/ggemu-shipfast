@@ -1,4 +1,4 @@
-import { MAX_MEMBER_COIN_BALANCE } from './member-coin-limits.ts'
+import { MEMBER_LIMIT_SQL } from './member-coin-limits.ts'
 import { COIN_WEEKLY_REWARDS_SQL } from './coin-weekly-rewards.server.ts'
 import type { DatabaseLike, DatabaseStatement } from './postgres-d1.server'
 
@@ -27,7 +27,7 @@ export async function claimOriginalGameRewards(db: DatabaseLike, memberId: strin
     const playerColumn = channel === 'red-blue-arena' ? 'arrest_player_id' : 'champion_player_id'
     statements.push(
       db.prepare(`INSERT INTO original_game_reward_receipts (reward_key, member_id, coins)
-        SELECT ?, m.id, LEAST(p.reward_coins, GREATEST(0, ${MAX_MEMBER_COIN_BALANCE} - m.coin_balance))
+        SELECT ?, m.id, LEAST(p.reward_coins, GREATEST(0, ${MEMBER_LIMIT_SQL} - m.coin_balance))
         FROM members m JOIN (${eligible}) AS p ON p.period_key = ? AND p.reward_type = ?
         WHERE m.id = ? ON CONFLICT(reward_key) DO NOTHING`)
         .bind(key, ...bindings, award.period_key, award.reward_type, memberId),

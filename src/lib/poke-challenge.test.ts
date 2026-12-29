@@ -17,7 +17,7 @@ function database(){
 const id=(n:number)=>`20000000-0000-4000-8000-${String(n).padStart(12,'0')}`
 async function setup(){
  const game=database(),wallet=database();await ensurePokeSchema(game.db)
- wallet.sqlite.exec("CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER,updated_at TEXT);CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key));INSERT INTO members VALUES('a',20000,NULL),('b',20000,NULL),('c',20000,NULL)")
+ wallet.sqlite.exec("CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER,updated_at TEXT,is_vip INTEGER DEFAULT 0);CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key));INSERT INTO members(id,coin_balance,updated_at) VALUES('a',20000,NULL),('b',20000,NULL),('c',20000,NULL)")
  const stores:PokeStores={game:game.db,wallet:wallet.db}
  for(const [i,member] of ['a','b','c'].entries())await executePokeOperation(stores,member,member,id(i+1),{action:'claim',indices:[0,1,2,30,33,36,59,62,65]})
  return{stores,game,wallet}
@@ -221,7 +221,7 @@ test('insufficient member funds and full wallets retain escrow without losing co
  assert.equal(bankroll(game,'a'),0)
  await executeChallenge(stores,'b','b',id(61),join(),1000)
  wallet.sqlite.exec("UPDATE members SET coin_balance=999999 WHERE id='b'")
- await assert.rejects(executeChallenge(stores,'b','b',id(62),{action:'exit'},2000),/超过999999/)
+ await assert.rejects(executeChallenge(stores,'b','b',id(62),{action:'exit'},2000),/超过上限/)
  assert.equal(bankroll(game,'b'),2000)
  assert.equal(game.sqlite.prepare("SELECT status FROM poke_challenge_entries WHERE member_id='b'").get()!.status,'active')
  wallet.sqlite.exec("UPDATE members SET coin_balance=999000 WHERE id='b'")

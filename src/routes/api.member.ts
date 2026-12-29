@@ -1,7 +1,10 @@
+import type { DatabaseLike } from '#/lib/postgres-d1.server'
+import { creditVipReward, vipRewardKey } from '#/lib/member-vip-reward.server'
 import { authorizeGgemuDownload } from '#/lib/ggemu-download.server'
 import { withdrawMemberCoins } from '#/lib/member-browser-withdrawal.server'
 import { authorizeInvitationReservation, boundMembers, lockEmailBindings, verifyEmailLogin, ensureRegistrationEmailSchema, hashEmailVerificationCode, handleRecoveryEmail, normalizeRecoveryEmail } from '#/lib/member-recovery-email.server'
-import { BROWSER_COIN_TRANSFER_INTERVAL_MS, MAX_BROWSER_COIN_TRANSFER, MAX_MEMBER_COIN_BALANCE } from '../lib/member-coin-limits.ts'
+import { depositBrowserCoins, DepositError, settleMaturedMemberDeposits, pendingMemberDepositPredicate } from '#/lib/member-deposit.server'
+import { MAX_BROWSER_COIN_TRANSFER, VIP_COIN_BALANCE } from '../lib/member-coin-limits.ts'
 import { createFileRoute } from '@tanstack/react-router'
 
 import {
@@ -17,8 +20,6 @@ import {
   jsonError,
   memberDb,
   passwordNeedsRehash,
-  settleMaturedMemberDeposits,
-  pendingMemberDepositPredicate,
   sha256,
   toMemberView,
   validateCredentials,
@@ -35,15 +36,23 @@ import { reserveInvitationExchange, activateInvitationExchange, findInvitationEx
 import { nicknameConflict, availableMemberNickname, isMemberUsernameTaken, memberNameWriteLock, memberNicknameChangeStatements } from '#/lib/member-names'
 
 async function getMemberAccountStatus(memberId: string) {
-  const row = await memberDb().prepare(`
+  const db: DatabaseLike = memberDb()
+  const now = Date.now()
+  const row = await db.prepare(`
     SELECT coin_balance,
+      CASE WHEN is_vip=1 AND NOT EXISTS (SELECT 1 FROM member_coin_transactions c
+        WHERE c.member_id=members.id AND c.idempotency_key=?) THEN 1 ELSE 0 END AS reward_due,
       COALESCE((SELECT total_ms FROM member_playtime_totals WHERE member_id=members.id),0) AS playtime_ms,
       COALESCE((SELECT next_transfer_at_ms FROM member_browser_coin_transfer_cooldowns WHERE member_id=members.id),0) AS next_transfer_at_ms,
       ${nicknameConflict} AS nickname_conflict,
       EXISTS (SELECT 1 FROM member_daily_transfers t
         WHERE t.member_id=members.id AND t.transfer_date<? AND ${pendingMemberDepositPredicate}) AS has_due_deposits
     FROM members WHERE id=?
-  `).bind(getShanghaiDateKey(),memberId).first<{coin_balance:number;playtime_ms:number;next_transfer_at_ms:number;nickname_conflict:boolean|number;has_due_deposits:boolean|number}>()
+  `).bind(vipRewardKey(now),getShanghaiDateKey(),memberId).first<{coin_balance:number;reward_due:number;playtime_ms:number;next_transfer_at_ms:number;nickname_conflict:boolean|number;has_due_deposits:boolean|number}>()
+  if (row?.reward_due && db.transaction) {
+    const reward = await db.transaction(tx => creditVipReward(tx, memberId, now))
+    if (reward) row.coin_balance = reward.balance
+  }
   return {
     coinBalance: Math.max(0, Number(row?.coin_balance) || 0),
     playtimeMs: Math.max(0, Number(row?.playtime_ms) || 0),
@@ -54,8 +63,8 @@ async function getMemberAccountStatus(memberId: string) {
 }
 async function getMemberAccountDetails(memberId: string) {
   try {
-    const { playtimeMs, nicknameConflict } = await getMemberAccountStatus(memberId)
-    return { playtimeMs, nicknameConflict }
+    const { coinBalance, playtimeMs, nicknameConflict } = await getMemberAccountStatus(memberId)
+    return { coinBalance, playtimeMs, nicknameConflict }
   } catch {
     return {}
   }
@@ -73,20 +82,20 @@ export const Route = createFileRoute('/api/member')({
           try {
             details = await getMemberAccountStatus(member.id)
             if (details.hasDueDeposits) {
-              await settleMaturedMemberDeposits(member.id)
+              await settleMaturedMemberDeposits(memberDb(), member.id, getShanghaiDateKey())
               details = await getMemberAccountStatus(member.id)
             }
           } catch {
             // Preserve the member and balance from the session read.
           }
         }
-        const nextTransferAt = details?.nextTransferAt ?? 0
+        const nextTransferAt = member?.isVip ? 0 : details?.nextTransferAt ?? 0
         const transferAvailable = !member || member.id === 'local-owner-00001' || Boolean(details)
         return Response.json({
           member: member ? { ...member, ...(details && { coinBalance: details.coinBalance, playtimeMs: details.playtimeMs, nicknameConflict: details.nicknameConflict }) } : null,
           serverNow: Date.now(),
           nextTransferAt,
-          remainingToday: transferAvailable && nextTransferAt <= Date.now() ? MAX_BROWSER_COIN_TRANSFER : 0,
+          remainingToday: member?.isVip ? VIP_COIN_BALANCE : transferAvailable && nextTransferAt <= Date.now() ? MAX_BROWSER_COIN_TRANSFER : 0,
         }, { headers })
       },
       POST: async ({ request }) => {
@@ -284,19 +293,18 @@ export const Route = createFileRoute('/api/member')({
             if(body.expectedMember!==member.id)return jsonError('账号已切换，请恢复原账号后重试',409)
             let result
             try{result=await withdrawMemberCoins(memberDb(),member.id,String(body.requestId||''),Number(body.amount))}
-            catch(error){if(error instanceof Error&&['会员币不足','请输入1至999999的整数数量'].includes(error.message))return jsonError(error.message,400);throw error}
+            catch(error){if(error instanceof Error&&['会员币不足','请输入1至999999的整数数量','请输入1至9999999的整数数量'].includes(error.message))return jsonError(error.message,400);throw error}
             return Response.json({member:{...member,coinBalance:result.balance},withdrawn:result.amount,duplicate:result.duplicate},{headers:{'Cache-Control':'private, no-store'}})
           }
-          const amount = Math.floor(Number(body.amount) || 0)
+          const amount = Number(body.amount)
           const isSpend = body.action === 'spend'
-          const maximumAmount = isSpend ? MAX_MEMBER_COIN_BALANCE : MAX_BROWSER_COIN_TRANSFER
-          if (amount < 1 || amount > maximumAmount) return jsonError(isSpend ? '游戏币扣除数量不正确' : `单次转入数量需为 1–${MAX_BROWSER_COIN_TRANSFER} 个`)
+          if (isSpend && (!Number.isSafeInteger(amount) || amount < 1 || amount > VIP_COIN_BALANCE)) return jsonError('游戏币扣除数量不正确')
           const requestedIdempotencyKey = typeof body.idempotencyKey === 'string' ? body.idempotencyKey.trim().slice(0, 96) : ''
           const idempotencyKey = /^[a-zA-Z0-9:_-]{8,96}$/.test(requestedIdempotencyKey) ? requestedIdempotencyKey : crypto.randomUUID()
           if (isSpend) {
             const previousSpend = await memberDb().prepare('SELECT 1 AS found FROM member_coin_transactions WHERE member_id = ? AND idempotency_key = ?').bind(member.id, idempotencyKey).first<{ found: number }>()
             if (previousSpend) {
-              const current = await memberDb().prepare('SELECT id, username, display_name, coin_balance, player_number FROM members WHERE id = ?').bind(member.id).first<{ id: string; username: string; display_name: string; coin_balance: number; player_number: number }>()
+              const current = await memberDb().prepare('SELECT id, username, display_name, coin_balance, player_number, is_vip FROM members WHERE id = ?').bind(member.id).first<{ id: string; username: string; display_name: string; coin_balance: number; player_number: number; is_vip: number }>()
               if (!current) return jsonError('玩家账号不存在', 404)
               return Response.json({ member: toMemberView(current), spent: 0, duplicate: true }, { headers: { 'Cache-Control': 'private, no-store' } })
             }
@@ -305,7 +313,7 @@ export const Route = createFileRoute('/api/member')({
               WHERE id = ? AND coin_balance >= ?
             `).bind(amount, member.id, amount).run()
             if (!result.meta.changes) return jsonError('玩家游戏币不足')
-            const updated = await memberDb().prepare('SELECT id, username, display_name, coin_balance, player_number FROM members WHERE id = ?').bind(member.id).first<{ id: string; username: string; display_name: string; coin_balance: number; player_number: number }>()
+            const updated = await memberDb().prepare('SELECT id, username, display_name, coin_balance, player_number, is_vip FROM members WHERE id = ?').bind(member.id).first<{ id: string; username: string; display_name: string; coin_balance: number; player_number: number; is_vip: number }>()
             if (!updated) return jsonError('玩家账号不存在', 404)
             await memberDb().prepare(`
               INSERT OR IGNORE INTO member_coin_transactions (member_id, amount, balance_after, reason, idempotency_key)
@@ -313,59 +321,17 @@ export const Route = createFileRoute('/api/member')({
             `).bind(member.id, -amount, updated.coin_balance, idempotencyKey).run()
             return Response.json({ member: toMemberView(updated), spent: amount }, { headers: { 'Cache-Control': 'private, no-store' } })
           }
-          const transferTime = Date.now()
-          const nextTransferAt = transferTime + BROWSER_COIN_TRANSFER_INTERVAL_MS
-          const transferDate = getShanghaiDateKey()
-          const pending = await memberDb().prepare(`
-            SELECT COALESCE(SUM(t.browser_to_member), 0) AS amount
-            FROM member_daily_transfers t
-            WHERE t.member_id = ?
-              AND EXISTS (
-                SELECT 1 FROM member_coin_transactions p
-                WHERE p.member_id = t.member_id
-                  AND p.idempotency_key = 'browser_coin_deposit_pending:' || t.transfer_date
-              )
-              AND NOT EXISTS (
-                SELECT 1 FROM member_coin_transactions c
-                WHERE c.member_id = t.member_id
-                  AND c.idempotency_key = 'browser_coin_deposit_settlement:' || t.transfer_date
-              )
-          `).bind(member.id).first<{ amount: number }>()
-          if (member.coinBalance + Math.max(0, Number(pending?.amount) || 0) + amount > MAX_MEMBER_COIN_BALANCE) return jsonError('玩家游戏币与待到账游戏币合计已达到 999,999 个上限')
-          try {
-            const results = await memberDb().batch([
-              memberDb().prepare(`
-                INSERT INTO member_browser_coin_transfer_cooldowns (member_id, next_transfer_at_ms)
-                VALUES (?, ?)
-                ON CONFLICT(member_id) DO UPDATE SET next_transfer_at_ms = excluded.next_transfer_at_ms
-                WHERE member_browser_coin_transfer_cooldowns.next_transfer_at_ms <= ?
-              `).bind(member.id, nextTransferAt, transferTime),
-              memberDb().prepare(`
-                INSERT INTO member_daily_transfers (member_id, transfer_date, browser_to_member)
-                SELECT ?, ?, ? WHERE changes() > 0
-                ON CONFLICT(member_id, transfer_date) DO UPDATE SET
-                  browser_to_member = member_daily_transfers.browser_to_member + excluded.browser_to_member,
-                  updated_at = CURRENT_TIMESTAMP
-              `).bind(member.id, transferDate, amount),
-              memberDb().prepare(`
-                INSERT OR IGNORE INTO member_coin_transactions
-                  (member_id, amount, balance_after, reason, idempotency_key)
-                SELECT ?, 0, ?, 'browser_coin_deposit_pending', ? WHERE changes() > 0
-              `).bind(member.id, member.coinBalance, `browser_coin_deposit_pending:${transferDate}`),
-            ])
-            if (!results[0].meta.changes) return jsonError('每12小时只能转入一次，请稍后再试', 429)
-          } catch (error) {
-            const message = error instanceof Error ? error.message : ''
-            if (message.includes('CHECK constraint failed')) return jsonError('游戏币转入校验失败，请刷新账号后重试')
-            throw error
-          }
-          const updated = await memberDb().prepare('SELECT id, username, display_name, coin_balance, player_number FROM members WHERE id = ?').bind(member.id).first<{ id: string; username: string; display_name: string; coin_balance: number; player_number: number }>()
-          if (!updated) return jsonError('玩家账号不存在', 404)
-          return Response.json(
-            { member: toMemberView(updated), transferred: amount, pending: amount, availableTomorrow: true, remainingToday: 0, nextTransferAt },
-            { headers: { 'Cache-Control': 'private, no-store' } },
-          )
+          if (body.expectedMember !== member.id) return jsonError('账号已切换，请刷新后再试', 409)
+          const result = await depositBrowserCoins(memberDb(), member.id, amount, requestedIdempotencyKey)
+          return Response.json({
+            member: { ...member, coinBalance: result.balance, isVip: result.isVip },
+            transferred: amount, pending: result.immediate ? 0 : amount,
+            availableTomorrow: !result.immediate, duplicate: result.duplicate,
+            remainingToday: result.isVip ? VIP_COIN_BALANCE : result.nextTransferAt > Date.now() ? 0 : MAX_BROWSER_COIN_TRANSFER,
+            nextTransferAt: result.nextTransferAt,
+          }, { headers: { 'Cache-Control': 'private, no-store' } })
         } catch (error) {
+          if (error instanceof DepositError) return jsonError(error.message, error.status)
           if (error instanceof Response) return error
           return jsonError(error instanceof Error ? error.message : '游戏币保存失败', 500)
         }
@@ -441,15 +407,6 @@ export const Route = createFileRoute('/api/member')({
     },
   },
 })
-
-async function getNextTransferAt(memberId: string) {
-  const row = await memberDb().prepare(`
-    SELECT next_transfer_at_ms
-    FROM member_browser_coin_transfer_cooldowns
-    WHERE member_id = ?
-  `).bind(memberId).first<{ next_transfer_at_ms: number }>()
-  return Math.max(0, Number(row?.next_transfer_at_ms) || 0)
-}
 
 function getShanghaiDateKey() {
   return new Intl.DateTimeFormat('en-CA', {

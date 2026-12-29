@@ -1,4 +1,4 @@
-import { MAX_BROWSER_COIN_BALANCE } from './member-coin-limits.ts'
+import { browserCoinCapacity } from './coin-wallet.ts'
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
 import { getMemberSession } from './member-client'
 import { unseenJackpotAwards, type JackpotAward } from './coin-jackpot-awards'
@@ -29,7 +29,7 @@ export function useCoinJackpot(enabled: boolean, memberId?: string) {
     const credit=()=>{
       const key='coin-jackpot-browser-awards'
       const previous=JSON.parse(localStorage.getItem(key)||'{}') as Record<string,number>
-      const before=readCoinBalance(),plan=planBrowserJackpotAwards(awards,previous,MAX_BROWSER_COIN_BALANCE-before)
+      const before=readCoinBalance(),plan=planBrowserJackpotAwards(awards,previous,browserCoinCapacity())
       localStorage.setItem(key,JSON.stringify(plan.pending))
       if(plan.credited>0){
         addCoinBalance(plan.credited)

@@ -1,3 +1,5 @@
+import { ExclusiveAccess, ExclusiveDenied } from '#/components/exclusive-access'
+import { exclusiveHeaders } from '#/lib/exclusive-games'
 import { classicGameCopy } from '#/lib/classic-game-copy'
 import { loadMahjongGames, loadCuratedGames } from '#/lib/ggemu'
 import { createFileRoute, redirect } from '@tanstack/react-router'
@@ -107,9 +109,6 @@ const PLATFORM_MODES = {
 type PlatformModeId = keyof typeof PLATFORM_MODES
 
 export const Route = createFileRoute('/$locale/platform/$platformId')({
-  headers: () => ({
-    'Cache-Control': 'public, max-age=60, s-maxage=1800, stale-while-revalidate=86400',
-  }),
   loader: async ({ params }) => {
     const locale = normalizeLocale(params.locale)
     const mode = getPlatformMode(params.platformId)
@@ -124,11 +123,15 @@ export const Route = createFileRoute('/$locale/platform/$platformId')({
     ])
 
     return {
-      games,
+      denied: games === null,
+      games: games ?? [],
       modeId: params.platformId as PlatformModeId,
       seoOrigin,
     }
   },
+  headers: ({ loaderData }) => loaderData?.modeId === 'coin' ? exclusiveHeaders : ({
+    'Cache-Control': 'public, max-age=60, s-maxage=1800, stale-while-revalidate=86400',
+  }),
   head: ({ loaderData, params }) => {
     const locale = normalizeLocale(params.locale)
     const copy = getModeCopy(locale, loaderData?.modeId)
@@ -202,9 +205,10 @@ function getStaticLibrarySeoItems(modeId: PlatformModeId | undefined) {
 }
 
 function PlatformModePage() {
-  const { games, modeId } = Route.useLoaderData()
+  const { denied, games, modeId } = Route.useLoaderData()
   const { locale } = Route.useParams()
   const lang = normalizeLocale(locale)
+  if (denied) return <ExclusiveDenied lang={lang} />
   const copy = getModeCopy(lang, modeId)
 
   if (modeId === 'pc') return <DownloadLibrary lang={lang} platform="pc" />
@@ -215,9 +219,7 @@ function PlatformModePage() {
   if (modeId === 'gb-cartridges') return <GbCartridgeLibrary lang={lang} />
   if (modeId === 'gba-cartridges') return <GbaCartridgeLibrary lang={lang} />
 
-  return (
-    <>
-    {modeId === 'coin' ? <CoinMachineWelcome lang={lang} /> : null}
+  const content = (
     <PlatformModeContent
       classic={modeId === 'classic'}
       showViews={modeId === 'mahjong'}
@@ -229,7 +231,13 @@ function PlatformModePage() {
       showCoinChallenge={false}
       title={copy.title}
     />
-    </>
+  )
+  if (modeId !== 'coin') return content
+  return (
+    <ExclusiveAccess lang={lang}>
+      <CoinMachineWelcome lang={lang} />
+      {content}
+    </ExclusiveAccess>
   )
 }
 
@@ -324,7 +332,7 @@ async function loadModeGames(locale: Locale, platform: string) {
   if (platform === 'pc-library' || platform === 'switch-library' || platform === 'psp-library' || platform === 'fc-cartridge-library' || platform === 'gb-cartridge-library' || platform === 'gba-cartridge-library') return []
   if (platform === 'mahjong-curated') return loadMahjongGames(locale)
   if (platform === 'coin') {
-    return (await searchCoinModeGames({ data: { locale } })).games
+    return (await searchCoinModeGames({ data: { locale } }))?.games ?? null
   }
 
   const platforms = platform === 'web' ? ['FLASH', 'HTML5', 'DOS'] : [platform]
@@ -357,30 +365,13 @@ function loadPlatformPage(locale: Locale, platform: string, page: number) {
 }
 
 function getCoinModeCopy(locale: Locale) {
-  if (locale === 'zh-TW') return {
-    description: '段位遊戲依累計遊玩時間等級解鎖，開始遊戲不會扣除遊戲幣。',
-    seoTitle: '段位遊戲｜專屬遊戲｜懷舊遊戲廳',
-    subtitle: '美女打鑽、美女彈珠打磚塊、美女天蠶變均需白銀等級（累計遊玩5小時）。達到條件即可遊玩，不扣遊戲幣。',
-    title: '段位遊戲',
-  }
-  if (locale === 'en') return {
-    description: 'Rank games unlock by lifetime playtime level. Starting a game does not spend coins.',
-    seoTitle: 'Rank Games | Exclusive Games | Retro Game Hall',
-    subtitle: 'Wiggie Waggie, Excelsior, and WOW New Fantasia require Silver (5 hours of lifetime playtime). Coins are not deducted.',
-    title: 'Rank Games',
-  }
-  if (locale === 'ja') return {
-    description: 'ランクゲームのゲームはランクで解放され、開始時にコインは消費されません。',
-    seoTitle: 'ランクゲーム｜限定ゲーム｜レトロゲームセンター',
-    subtitle: 'Wiggie Waggie、Excelsior、WOW New Fantasiaはシルバー（累計プレイ5時間）が必要です。コインは消費されません。',
-    title: 'ランクゲーム',
-  }
-  return {
-    description: '段位游戏按累计游戏时间等级解锁，开始游戏不会扣除游戏币。',
-    seoTitle: '段位游戏｜段位专属游戏｜怀旧游戏厅',
-    subtitle: '美女打钻、美女弹珠打砖块、美女天蚕变均需白银等级（累计游玩5小时）。达到条件即可游玩，不扣游戏币。',
-    title: '段位游戏',
-  }
+  const [title, description, subtitle] = {
+    'zh-CN': ['专属游戏', '仅限 VIP 账号游玩。', '开始游戏不扣游戏币。'],
+    'zh-TW': ['專屬遊戲', '僅限 VIP 帳號遊玩。', '開始遊戲不扣遊戲幣。'],
+    en: ['Exclusive Games', 'VIP accounts only.', 'Playing these games costs no coins.'],
+    ja: ['VIP限定ゲーム', 'VIPアカウント限定です。', 'ゲーム開始時にコインは消費されません。'],
+  }[locale]
+  return { title, seoTitle: title, description, subtitle }
 }
 
 function dedupeGames(games: Array<PublicGame>) {

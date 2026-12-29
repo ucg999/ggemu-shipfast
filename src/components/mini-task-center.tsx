@@ -1,3 +1,4 @@
+import { browserCoinLimit } from '#/lib/coin-wallet.ts'
 import {useAccountCheckin} from '#/lib/use-account-checkin'
 import {ACCOUNT_CHECKIN_EVENT, refreshAccountCheckin} from '#/lib/account-checkin-client'
 import { useEffect, useRef, useState } from 'react'
@@ -49,7 +50,7 @@ export function MiniTaskCenter() {
   const streak = accountCheckin.state.completed ? accountCheckin.state.streak : accountCheckin.state.nextStreak
   const activeDay = (Math.max(1, streak) - 1) % 7
   const weekStart = Math.floor((Math.max(1, streak) - 1) / 7) * 7
-  const claimable = !!state && balance < 999999 && hasMiniReward(state, !!member)
+  const claimable = !!state && balance < browserCoinLimit() && hasMiniReward(state, !!member)
   const randomCount = state?.randomClaims ?? 0
   const randomReady = !!state && miniTaskEligible(state, !!member).random
   const randomMinutes = randomCount >= 5 ? 30 : Math.min(30, Math.floor(Math.max(0, (state?.randomMs ?? 0) - randomCount * 1800000) / 60000))

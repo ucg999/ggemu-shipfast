@@ -1,6 +1,6 @@
 import { rankingPlayerNumbers } from '#/lib/ranking-player-numbers.server'
 import { GAME_RANKINGS_ENABLED } from '#/lib/game-rankings'
-import { MAX_MEMBER_COIN_BALANCE } from '../lib/member-coin-limits.ts'
+import { coinLimit } from '../lib/member-coin-limits.ts'
 import { ensureOriginalGameSchema } from '#/lib/original-game-storage.server'
 import { claimOriginalGameRewards } from '#/lib/original-game-claims.server'
 import { readHistoricalRankingData, type HistoricalRankings } from '#/lib/coin-historical-rankings.server'
@@ -199,8 +199,8 @@ export const Route = createFileRoute('/api/coin-challenge-community')({
             const total = awards.results.reduce((sum: number, row: CoinWeeklyAward) => sum + Math.max(0, Number(row.reward_coins) || 0), 0)
             if (total <= 0) return Response.json({ ok: true, coins: 0 })
             const rewardKey = `coin-challenge-weekly:${awards.results.map((row: CoinWeeklyAward) => `${row.reward_type}:${row.period_key}`).join(',')}`
-            const account = await memberDb().prepare('SELECT coin_balance FROM members WHERE id = ?').bind(member.id).first<{ coin_balance: number }>()
-            const credited = Math.min(total, Math.max(0, MAX_MEMBER_COIN_BALANCE - (Number(account?.coin_balance) || 0)))
+            const account = await memberDb().prepare('SELECT coin_balance,is_vip FROM members WHERE id = ?').bind(member.id).first<{ coin_balance: number; is_vip: number }>()
+            const credited = Math.min(total, Math.max(0, coinLimit(account?.is_vip === 1) - (Number(account?.coin_balance) || 0)))
             if (account && credited > 0) await memberDb().batch([
               memberDb().prepare(`UPDATE members SET coin_balance = coin_balance + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND NOT EXISTS (SELECT 1 FROM member_coin_transactions WHERE member_id = ? AND idempotency_key = ?)`)
                 .bind(credited, member.id, member.id, rewardKey),
@@ -225,8 +225,8 @@ export const Route = createFileRoute('/api/coin-challenge-community')({
             const total = awards.results.reduce((sum, row) => sum + Math.max(0, Number(row.reward_coins) || 0), 0)
             if (total <= 0) return Response.json({ ok: true, coins: 0 })
             const rewardKey = `red-blue-weekly:${awards.results.map(row => row.period_key).join(',')}`
-            const account = await memberDb().prepare('SELECT coin_balance FROM members WHERE id = ?').bind(member.id).first<{ coin_balance: number }>()
-            const credited = Math.min(total, Math.max(0, MAX_MEMBER_COIN_BALANCE - (Number(account?.coin_balance) || 0)))
+            const account = await memberDb().prepare('SELECT coin_balance,is_vip FROM members WHERE id = ?').bind(member.id).first<{ coin_balance: number; is_vip: number }>()
+            const credited = Math.min(total, Math.max(0, coinLimit(account?.is_vip === 1) - (Number(account?.coin_balance) || 0)))
             if (account && credited > 0) await memberDb().batch([
               memberDb().prepare(`UPDATE members SET coin_balance = coin_balance + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND NOT EXISTS (SELECT 1 FROM member_coin_transactions WHERE member_id = ? AND idempotency_key = ?)`)
                 .bind(credited, member.id, member.id, rewardKey),
@@ -248,8 +248,8 @@ export const Route = createFileRoute('/api/coin-challenge-community')({
             const total = awards.results.reduce((sum, row) => sum + Math.max(0, Number(row.reward_coins) || 0), 0)
             if (total <= 0) return Response.json({ ok: true, coins: 0 })
             const rewardKey = `ghost-hunter-weekly:${awards.results.map(row => row.period_key).join(',')}`
-            const account = await memberDb().prepare('SELECT coin_balance FROM members WHERE id = ?').bind(member.id).first<{ coin_balance: number }>()
-            const credited = Math.min(total, Math.max(0, MAX_MEMBER_COIN_BALANCE - (Number(account?.coin_balance) || 0)))
+            const account = await memberDb().prepare('SELECT coin_balance,is_vip FROM members WHERE id = ?').bind(member.id).first<{ coin_balance: number; is_vip: number }>()
+            const credited = Math.min(total, Math.max(0, coinLimit(account?.is_vip === 1) - (Number(account?.coin_balance) || 0)))
             if (account && credited > 0) await memberDb().batch([
               memberDb().prepare(`UPDATE members SET coin_balance = coin_balance + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND NOT EXISTS (SELECT 1 FROM member_coin_transactions WHERE member_id = ? AND idempotency_key = ?)`)
                 .bind(credited, member.id, member.id, rewardKey),

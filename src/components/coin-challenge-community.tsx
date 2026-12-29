@@ -1,4 +1,4 @@
-import { PlayerAvatar } from './player-avatar'
+import { PlayerAvatar, PlayerBadge } from './player-avatar'
 import { BONUS_RANK_NAMES, type BonusRankEvent, type BonusChampion } from '#/lib/coin-bonus-ranking'
 import { useEffect, useRef, useState } from 'react'
 
@@ -248,7 +248,7 @@ export function CoinChallengeCommunity({
             {leaderboardTitle ? <p className="mb-2 text-center text-xs font-bold text-amber-300">{leaderboardTitle}</p> : null}
             {channel === 'coin-challenge' || channel === 'ghost-hunter' ? <h3 className="mb-2 text-center text-xs font-black text-amber-300">总榜</h3> : null}
             <div className="space-y-1">
-              {leaderboard.slice(0, channel === 'coin-challenge' ? 3 : 10).map(item => <div className="grid grid-cols-[36px_1fr_auto] items-center rounded-xl bg-white/5 px-3 py-2 text-sm" key={`${item.rank}-${item.displayName}`}><b className={item.rank <= 3 ? 'text-amber-300' : 'text-white/40'}>#{item.rank}</b><span className="flex min-w-0 items-center gap-1.5">{channel !== 'coin-challenge' && <PlayerAvatar playerNumber={item.playerNumber} size="1.75rem" />}<span className="truncate">{item.displayName}</span></span><strong>{channel === 'red-blue-arena' ? `胜 ${item.wins ?? 0} · 负 ${item.losses ?? 0}` : item.score}</strong></div>)}
+              {leaderboard.slice(0, channel === 'coin-challenge' ? 3 : 10).map(item => <div className="grid grid-cols-[36px_1fr_auto] items-center rounded-xl bg-white/5 px-3 py-2 text-sm" key={`${item.rank}-${item.displayName}`}><b className={item.rank <= 3 ? 'text-amber-300' : 'text-white/40'}>#{item.rank}</b><span className="flex min-w-0 items-center gap-1.5">{channel !== 'coin-challenge' && <PlayerAvatar playerNumber={item.playerNumber} size="1.75rem" />}<span className="truncate">{item.displayName}</span><PlayerBadge playerNumber={item.playerNumber} /></span><strong>{channel === 'red-blue-arena' ? `胜 ${item.wins ?? 0} · 负 ${item.losses ?? 0}` : item.score}</strong></div>)}
               {!leaderboard.length ? <p className="py-10 text-center text-sm text-white/40">暂时还没有挑战成绩</p> : null}
             </div>
             {channel === 'coin-challenge' ? <>
@@ -310,7 +310,7 @@ function WeeklyCoinRanking({ title, entries, tone, avatars = false, unit = 'coin
   return <section className="mt-4 border-t border-white/10 pt-3">
     <h3 className={`mb-2 text-center text-xs font-black ${tone === 'bounty' ? 'text-yellow-300' : 'text-red-300'}`}>{title}</h3>
     <div className="space-y-1.5">
-      {entries.slice(0, 10).map(item => <div className="grid grid-cols-[32px_1fr_auto] items-center rounded-xl bg-white/5 px-3 py-2 text-xs" key={`${tone}-${item.rank}-${item.displayName}`}><b className={item.rank <= 3 ? 'text-amber-300' : 'text-white/40'}>#{item.rank}</b><span className="flex min-w-0 items-center gap-1.5">{avatars && <PlayerAvatar playerNumber={item.playerNumber} size="1.75rem" />}<span className="truncate">{item.displayName}</span></span><strong>{unit === 'coin' ? `🪙 ${item.coins}` : `${item.coins} ${unit}`}</strong></div>)}
+      {entries.slice(0, 10).map(item => <div className="grid grid-cols-[32px_1fr_auto] items-center rounded-xl bg-white/5 px-3 py-2 text-xs" key={`${tone}-${item.rank}-${item.displayName}`}><b className={item.rank <= 3 ? 'text-amber-300' : 'text-white/40'}>#{item.rank}</b><span className="flex min-w-0 items-center gap-1.5">{avatars && <PlayerAvatar playerNumber={item.playerNumber} size="1.75rem" />}<span className="truncate">{item.displayName}</span><PlayerBadge playerNumber={item.playerNumber} /></span><strong>{unit === 'coin' ? `🪙 ${item.coins}` : `${item.coins} ${unit}`}</strong></div>)}
       {!entries.length ? <p className="py-4 text-center text-xs text-white/35">暂时没有记录</p> : null}
     </div>
   </section>

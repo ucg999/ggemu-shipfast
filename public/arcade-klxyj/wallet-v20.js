@@ -113,7 +113,7 @@
       const value=native.read();
       if(value.bet)throw Error('请等原版完成本局并收分，再点击退币');
       const balance=round.source==='browser'?browserCoins():member.coinBalance;
-      if(balance+Math.floor(value.credit/POINTS_PER_COIN)>999999)throw Error('游戏币余额空间不足，请先使用部分游戏币');
+      if(balance+Math.floor(value.credit/POINTS_PER_COIN)>(member?.isVip ? 9999999 : 999999))throw Error('游戏币余额空间不足，请先使用部分游戏币');
       await checkpoint();const current=native.read();if(current.credit!==value.credit)throw Error('原版正在结算，请稍后再退币');round.pending={kind:'refund',id:crypto.randomUUID(),phase:'clearing',points:current.credit,amount:Math.floor(current.credit/POINTS_PER_COIN),before:current.paidOut};await persist();
     }
     const pending=round.pending;
@@ -131,7 +131,7 @@
     }
     if(round.source==='browser'&&pending.phase!=='credited'){
       await withBrowser(async()=>{
-        if(pending.balanceBefore===undefined){pending.balanceBefore=browserCoins();if(pending.balanceBefore+pending.amount>999999)throw Error('浏览器游戏币余额空间不足');await persist();}
+        if(pending.balanceBefore===undefined){pending.balanceBefore=browserCoins();if(pending.balanceBefore+pending.amount>(member?.isVip ? 9999999 : 999999))throw Error('浏览器游戏币余额空间不足');await persist();}
         const balance=browserCoins();if(balance!==pending.balanceBefore&&balance!==pending.balanceBefore+pending.amount)throw Error('浏览器余额已变化，请保留页面核对');
         if(balance===pending.balanceBefore)setBrowser(balance+pending.amount);
         pending.phase='credited';await persist();

@@ -6,6 +6,29 @@
  const loadScript = src => new Promise((resolve, reject) => { const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=()=>reject(Error('无法加载 '+src));document.head.append(script); });
  const started=performance.now();let frames=0,idleBootFrames=0;
  window.JzcfPlayer={state(){return {frames,ready:!!window.Module?.jzcfReady,credit:window.Module?.jzcfCredit,win:window.Module?.jzcfWin,tickets:window.Module?.jzcfDispensedTickets};}};
+ // The lowest main-game setting in the native operator table is 900 per mille.
+ // Configure both feedback thresholds once, before enabling any player inputs.
+ // Only the running program copy changes. Saved rounds and the ROM ZIP stay intact.
+ function setMainGameRate(heap) {
+  const block = [
+   0xc2,0x6b,0xc2,0x55,0x75,0x54,0x19,0x75,0x4c,0x00,0x90,0x02,0xc3,0xe0,0xf5,0xf0,
+   0x90,0x00,0xa1,0xe0,0xb4,0x03,0x06,0x15,0x82,0xe0,0xb5,0xf0,0x00,0x40,0x26,0xd2,
+   0x55,0x75,0x54,0x23,0x05,0x4c,0x90,0x00,0xa1,0xe0,0xb4,0x03,0x0c,0xe5,0xf0,0x24,
+   0x10,0xf5,0xf0,0x15,0x82,0xe0,0xb5,0xf0,0x00,0x40,0x0a,0x20,0x63,0x07,0xd2,0x6b,
+   0x05,0x4c,0x75,0x54,0x2d,0x90,0x27,0x73,0xe5,0x4c,0x93,0xf5,0x4c,0x22,
+  ];
+  let base = -1;
+  for (let i=heap.indexOf(block[0],0x27d5);i>=0;i=heap.indexOf(block[0],i+1)) {
+   const start = i-0x27d5;
+   if (heap[start+0x75c2]!==5 || heap[start+0x75c0]!==0x75 || !block.every((b,j)=>heap[i+j]===b)) continue;
+   if (base!==-1) throw Error('无法唯一确认金猪主游戏设置');
+   base=start;
+  }
+  if (base===-1) throw Error('金猪主游戏设置版本不匹配');
+  // Both comparisons retain the original high byte 03. 0x0384 = 900.
+  heap.set([0x75,0xf0,0x84,0,0,0],base+0x27df);
+  heap[base+0x2805]=0;
+ }
  const statePath = '/jzcf-round.sta';
  const digest = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), n => n.toString(16).padStart(2,'0')).join('');
  window.JzcfPlayer.captureRound = async () => {
@@ -54,7 +77,11 @@
      // The native self-test emits valid-looking 77777/88888 before accepting
      // coins. Keep all inputs disabled through its observed 600-frame window.
      idleBootFrames=Module.jzcfCredit===0&&Module.jzcfWin===0?idleBootFrames+1:0;
-     if(frames>=600&&idleBootFrames>=30){Module.jzcfReady=true;Module.jzcfBooting=false;Module.jzcfInput=0;window.JzcfAudio?.flush();document.body.dataset.readyMs=String(Math.round(performance.now()-started));window.JzcfUI?.setReady(true);status('');}
+     if(frames>=600&&idleBootFrames>=30){
+      if(Module.jzcfRateError)return;
+      try { setMainGameRate(HEAPU8); }
+      catch(error){Module.jzcfRateError=true;fail(error);return;}
+      Module.jzcfReady=true;Module.jzcfBooting=false;Module.jzcfInput=0;window.JzcfAudio?.flush();document.body.dataset.readyMs=String(Math.round(performance.now()-started));window.JzcfUI?.setReady(true);status('');}
     }
     if(Module.jzcfReady){
      // A safely held CPU has not run its display interrupt yet. Show the actual

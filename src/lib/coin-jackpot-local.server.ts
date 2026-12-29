@@ -8,7 +8,10 @@ import type { DatabaseLike, DatabaseResult, DatabaseStatement } from './postgres
 const sqlite = new DatabaseSync(fileURLToPath(new URL('../../tmp/coin-jackpot-preview.sqlite', import.meta.url)))
 sqlite.exec(`CREATE TABLE IF NOT EXISTS members(id TEXT PRIMARY KEY, coin_balance INTEGER NOT NULL, updated_at TEXT);
   CREATE TABLE IF NOT EXISTS member_coin_transactions(member_id TEXT, amount INTEGER, balance_after INTEGER, reason TEXT, idempotency_key TEXT, UNIQUE(member_id, idempotency_key));
-  INSERT OR IGNORE INTO members VALUES ('local-owner-00001', 1000, NULL);`)
+  INSERT OR IGNORE INTO members(id,coin_balance,updated_at) VALUES ('local-owner-00001', 1000, NULL);`)
+if (!sqlite.prepare('PRAGMA table_info(members)').all().some(row => row.name === 'is_vip')) {
+  sqlite.exec('ALTER TABLE members ADD COLUMN is_vip INTEGER NOT NULL DEFAULT 0')
+}
 type LocalStatement = DatabaseStatement & { execute: () => DatabaseResult }
 function statement(sql: string, values: SQLInputValue[] = []): LocalStatement {
   const execute = (): DatabaseResult => {

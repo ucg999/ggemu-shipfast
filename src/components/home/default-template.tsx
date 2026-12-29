@@ -1,3 +1,4 @@
+import { isExclusiveGame } from '#/lib/exclusive-games'
 import { getCoinEntertainmentTitle } from '#/lib/coin-entertainment-games'
 import { markMiniRandomGame } from '#/lib/mini-game-tasks'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -752,7 +753,7 @@ function isHiddenHomeGame(game: { _id?: string; id?: string; name?: string; url_
   const identity = [game.name, game.url_slug, game._id, game.id]
     .map(normalizeHomeGameName)
     .join('|')
-  return identity.includes('美女天蚕变') || identity.includes('wownewfantasia')
+  return isExclusiveGame(game) || identity.includes('美女天蚕变') || identity.includes('wownewfantasia')
 }
 
 function getLocalDateKey(date: Date) {
@@ -1122,10 +1123,10 @@ function isKof97PlusGame(game: PublicGame) {
 }
 
 function getMobileModeLabels(lang: HomeTemplateProps['lang']) {
-  if (lang === 'zh-TW') return { arcade: '街機模式', famicom: '小霸王模式', gba: 'GBA模式', web: '網頁模式', coin: '段位遊戲', mahjong: '一些經典的老遊戲' }
-  if (lang === 'en') return { arcade: 'Arcade Mode', famicom: 'Famicom Mode', gba: 'GBA Mode', web: 'Web Mode', coin: 'Rank Games', mahjong: 'Classic Games' }
-  if (lang === 'ja') return { arcade: 'アーケードモード', famicom: 'FCモード', gba: 'GBAモード', web: 'ウェブモード', coin: 'ランクゲーム', mahjong: '懐かしのゲーム' }
-  return { arcade: '街机模式', famicom: '小霸王模式', gba: 'GBA模式', web: '网页模式', coin: '段位游戏', mahjong: '一些经典的老游戏' }
+  if (lang === 'zh-TW') return { arcade: '街機模式', famicom: '小霸王模式', gba: 'GBA模式', web: '網頁模式', coin: '專屬遊戲', mahjong: '一些經典的老遊戲' }
+  if (lang === 'en') return { arcade: 'Arcade Mode', famicom: 'Famicom Mode', gba: 'GBA Mode', web: 'Web Mode', coin: 'Exclusive Games', mahjong: 'Classic Games' }
+  if (lang === 'ja') return { arcade: 'アーケードモード', famicom: 'FCモード', gba: 'GBAモード', web: 'ウェブモード', coin: 'VIP限定ゲーム', mahjong: '懐かしのゲーム' }
+  return { arcade: '街机模式', famicom: '小霸王模式', gba: 'GBA模式', web: '网页模式', coin: '专属游戏', mahjong: '一些经典的老游戏' }
 }
 
 function modeCopyLabel(lang: HomeTemplateProps['lang']) {

@@ -1,3 +1,4 @@
+import { creditVipReward } from './member-vip-reward.server.ts'
 import { randomInt, timingSafeEqual } from 'node:crypto'
 import { env } from 'cloudflare:workers'
 import { checkAuthRateLimit, createSession, toMemberView, findMemberByUsername, getMemberFromRequest, jsonError, memberDb, sha256, verifyPassword } from './member-auth.server'
@@ -24,10 +25,10 @@ export async function lockEmailBindings(db: Db) {
 }
 
 export async function boundMembers(db: Db, email: string) {
-  return (await db.prepare(`SELECT m.id,m.username,m.display_name,m.player_number,m.coin_balance
+  return (await db.prepare(`SELECT m.id,m.username,m.display_name,m.player_number,m.coin_balance,m.is_vip
     FROM member_recovery_emails e JOIN members m ON m.id=e.member_id
     WHERE lower(trim(e.email))=? LIMIT 2`).bind(email).all<{
-      id: string; username: string; display_name: string; player_number: number; coin_balance: number
+      id: string; username: string; display_name: string; player_number: number; coin_balance: number; is_vip: number
     }>()).results
 }
 
@@ -83,6 +84,10 @@ export async function verifyEmailLogin(request: Request, body: Record<string, un
     await tx.prepare('DELETE FROM member_registration_emails WHERE email=?').bind(key).run()
     await tx.prepare('UPDATE members SET last_login_at=CURRENT_TIMESTAMP WHERE id=?').bind(target.id).run()
     const session = await createSession(target.id,request,tx)
+    if (target.is_vip === 1) {
+      const reward = await creditVipReward(tx, target.id)
+      if (reward) target.coin_balance = reward.balance
+    }
     return Response.json({member:toMemberView(target),serverNow:Date.now()},{headers:{'Set-Cookie':session.cookie,'Cache-Control':'private, no-store'}})
   })
 }

@@ -6,7 +6,7 @@ import type { DatabaseLike, DatabaseStatement } from './postgres-d1.server.ts'
 const member={id:'test-member',displayName:'测试账号'}
 function setup(balance=2500){
  const sqlite=new DatabaseSync(':memory:')
- sqlite.exec(`CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER);INSERT INTO members VALUES('test-member',${balance});CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key));`)
+ sqlite.exec(`CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER,is_vip INTEGER DEFAULT 0);INSERT INTO members(id,coin_balance) VALUES('test-member',${balance});CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key));`)
  function prepare(sql:string,args:unknown[]=[]):DatabaseStatement{return {bind:(...values)=>prepare(sql,values),first:async<T>()=>(sqlite.prepare(sql).get(...args as never[]) as T)??null,all:async<T>()=>({results:sqlite.prepare(sql).all(...args as never[]) as T[]}),run:async()=>({success:true,meta:{changes:Number(sqlite.prepare(sql).run(...args as never[]).changes)}})}}
  let tail:Promise<unknown>=Promise.resolve()
  const db:DatabaseLike={prepare,batch:async statements=>Promise.all(statements.map(s=>s.run())),transaction:operation=>{const result=tail.then(async()=>{sqlite.exec('BEGIN');try{const r=await operation(db);sqlite.exec('COMMIT');return r}catch(e){sqlite.exec('ROLLBACK');throw e}});tail=result.catch(()=>{});return result}}

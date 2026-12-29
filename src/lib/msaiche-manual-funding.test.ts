@@ -21,9 +21,9 @@ async function drain() {
 // The only backend is in-memory SQLite running the real receipt handlers.
 function backend(t: TestContext, initialBalance = 5000) {
   const sqlite = new DatabaseSync(':memory:')
-  sqlite.exec(`CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER,updated_at TEXT);
+  sqlite.exec(`CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER,updated_at TEXT,is_vip INTEGER DEFAULT 0);
     CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key));`)
-  sqlite.prepare('INSERT INTO members VALUES(?,?,NULL)').run(member.id, initialBalance)
+  sqlite.prepare('INSERT INTO members(id,coin_balance,updated_at) VALUES(?,?,NULL)').run(member.id, initialBalance)
   t.after(() => sqlite.close())
   function prepare(sql: string, args: unknown[] = []): DatabaseStatement {
     return {

@@ -486,10 +486,10 @@ export function SearchForm({
 }
 
 function getCoinModeCopy(lang: Locale) {
-  if (lang === 'zh-TW') return { mode: '段位遊戲', tooltip: '依累計遊玩時間解鎖段位遊戲' }
-  if (lang === 'en') return { mode: 'Rank Games', tooltip: 'Unlock rank games with lifetime playtime' }
-  if (lang === 'ja') return { mode: 'ランクゲーム', tooltip: '累計プレイ時間でランクゲームを解放' }
-  return { mode: '段位游戏', tooltip: '按累计游玩时长解锁段位游戏' }
+  if (lang === 'zh-TW') return { mode: '專屬遊戲', tooltip: '僅限 VIP 帳號遊玩' }
+  if (lang === 'en') return { mode: 'Exclusive Games', tooltip: 'VIP accounts only' }
+  if (lang === 'ja') return { mode: 'VIP限定ゲーム', tooltip: 'VIPアカウント限定' }
+  return { mode: '专属游戏', tooltip: '仅限 VIP 账号游玩' }
 }
 
 

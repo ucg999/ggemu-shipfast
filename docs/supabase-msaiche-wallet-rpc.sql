@@ -10,6 +10,7 @@ DECLARE
   account_id public.members.id%TYPE;
   nickname text;
   balance bigint;
+  vip smallint;
   amount integer;
   ledger_key text;
   prior public.member_coin_transactions%ROWTYPE;
@@ -20,16 +21,16 @@ BEGIN
     RETURN jsonb_build_object('member', NULL);
   END IF;
   IF p_action = 'balance' THEN
-    SELECT m.id, m.display_name, m.coin_balance INTO account_id, nickname, balance
+    SELECT m.id, m.display_name, m.coin_balance, m.is_vip INTO account_id, nickname, balance, vip
     FROM public.members m JOIN public.member_sessions s ON s.member_id = m.id
     WHERE s.id = p_session AND s.expires_at > CURRENT_TIMESTAMP;
     IF NOT FOUND THEN RETURN jsonb_build_object('member', NULL); END IF;
-    RETURN jsonb_build_object('member', jsonb_build_object('id', account_id, 'displayName', nickname, 'coinBalance', balance));
+    RETURN jsonb_build_object('member', jsonb_build_object('id', account_id, 'displayName', nickname, 'coinBalance', balance, 'isVip', vip = 1));
   END IF;
   IF p_action IS NULL OR p_action NOT IN ('deposit', 'cashout') OR p_request IS NULL OR p_request !~ '^[a-f0-9-]{36}$' THEN
     RAISE SQLSTATE 'PT400' USING MESSAGE = '请求标识无效';
   END IF;
-  SELECT m.id, m.coin_balance INTO account_id, balance
+  SELECT m.id, m.coin_balance, m.is_vip INTO account_id, balance, vip
   FROM public.members m JOIN public.member_sessions s ON s.member_id = m.id
   WHERE s.id = p_session AND s.expires_at > CURRENT_TIMESTAMP FOR UPDATE OF m;
   IF NOT FOUND THEN RAISE SQLSTATE 'PT401' USING MESSAGE = '请先登录账号'; END IF;
@@ -76,7 +77,7 @@ BEGIN
     RAISE SQLSTATE 'PT409' USING MESSAGE = '投币记录不匹配或已退币';
   END IF;
   balance := balance + p_count;
-  IF balance > 999999 THEN
+  IF balance > (CASE WHEN vip = 1 THEN 9999999 ELSE 999999 END) THEN
     RAISE SQLSTATE 'PT409' USING MESSAGE = '账号游戏币空间不足，请先使用游戏币后再重试';
   END IF;
   UPDATE public.members SET coin_balance = balance WHERE id = account_id;

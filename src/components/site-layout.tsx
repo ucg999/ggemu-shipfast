@@ -1212,10 +1212,10 @@ function SiteRandomGameModal({
 }
 
 function getGameModeLabels(locale: Locale) {
-  if (locale === 'zh-TW') return { navigation: '遊戲模式', arcade: '街機模式', famicom: '小霸王模式', gba: 'GBA模式', web: '網頁模式', coin: '段位遊戲', mahjong: '街機麻將' }
-  if (locale === 'en') return { navigation: 'Game modes', arcade: 'Arcade', famicom: 'Famicom', gba: 'GBA', web: 'Web games', coin: 'Rank games', mahjong: 'Arcade Mahjong' }
-  if (locale === 'ja') return { navigation: 'ゲームモード', arcade: 'アーケード', famicom: 'FC', gba: 'GBA', web: 'ウェブゲーム', coin: 'ランクゲーム', mahjong: 'アーケード麻雀' }
-  return { navigation: '游戏模式', arcade: '街机模式', famicom: '小霸王模式', gba: 'GBA模式', web: '网页模式', coin: '段位游戏', mahjong: '街机麻将' }
+  if (locale === 'zh-TW') return { navigation: '遊戲模式', arcade: '街機模式', famicom: '小霸王模式', gba: 'GBA模式', web: '網頁模式', coin: '專屬遊戲', mahjong: '街機麻將' }
+  if (locale === 'en') return { navigation: 'Game modes', arcade: 'Arcade', famicom: 'Famicom', gba: 'GBA', web: 'Web games', coin: 'Exclusive Games', mahjong: 'Arcade Mahjong' }
+  if (locale === 'ja') return { navigation: 'ゲームモード', arcade: 'アーケード', famicom: 'FC', gba: 'GBA', web: 'ウェブゲーム', coin: 'VIP限定ゲーム', mahjong: 'アーケード麻雀' }
+  return { navigation: '游戏模式', arcade: '街机模式', famicom: '小霸王模式', gba: 'GBA模式', web: '网页模式', coin: '专属游戏', mahjong: '街机麻将' }
 }
 
 function getMahjongChargeTip(locale: Locale) {

@@ -7,7 +7,7 @@
   const access = window.UcgMemberAccess
   const panel = by('ranking')
   let ready = false, run = null, busy = false, toastTimer, failed = false
-  const balance = () => Math.max(0,Math.min(999999,Math.floor(Number(localStorage.getItem(balanceKey))||0)))
+  const balance = () => Math.max(0,Math.min(9999999,Math.floor(Number(localStorage.getItem(balanceKey))||0)))
   const lock = (name, fn) => navigator.locks ? navigator.locks.request(name,fn) : Promise.resolve().then(fn)
   function show(text) {
     const el = by('accountTip')
@@ -70,8 +70,9 @@
       const state=JSON.parse(localStorage.getItem(key))
       if(!state||state.paid>=earned)return
       const before=balance()
-      if(before>=999999)throw Error('浏览币已达上限')
-      const next=Math.min(999999,before+earned-state.paid)
+      const limit=access.member?.isVip?9999999:999999
+      if(before>=limit)throw Error('浏览币已达上限')
+      const next=Math.min(limit,before+earned-state.paid)
       localStorage.setItem(balanceKey,String(next))
       if(balance()!==next)throw Error('余额写入失败')
       state.paid=earned

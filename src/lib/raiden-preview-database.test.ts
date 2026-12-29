@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { migratePreviewMemberColumns, previewDatabase } from './raiden-preview-database.server.ts'
 import { settleLocalCoins } from './local-coin-settlement.server.ts'
-function setup(){const sqlite=new DatabaseSync(':memory:');sqlite.exec(`CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER);INSERT INTO members VALUES('a',100);CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key));`);return sqlite}
+function setup(){const sqlite=new DatabaseSync(':memory:');sqlite.exec(`CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER,is_vip INTEGER DEFAULT 0);INSERT INTO members(id,coin_balance) VALUES('a',100);CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key));`);return sqlite}
 test('legacy missing column failure leaves a receipt; migration permits exactly one original retry',async()=>{
  const sqlite=setup(),row={game:'cjddzsp',expectedMember:'a',requestId:crypto.randomUUID(),delta:-7,returned:93},db=previewDatabase(sqlite)
  try{

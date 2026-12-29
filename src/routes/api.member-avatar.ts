@@ -13,13 +13,13 @@ function avatarSilhouette(memberId: string) {
   return `<rect width="64" height="64" fill="hsl(${hue}, 65%, 86%)"/><g fill="hsl(${hue}, 55%, 29%)"><circle cx="32" cy="24" r="10"/><path d="M12 56a20 20 0 0 1 40 0z"/></g>`
 }
 
-function avatarImage(memberId: string, png: string | null, playtimeMs?: number, cacheControl = 'private, no-store', animate = true) {
+function avatarImage(memberId: string, png: string | null, playtimeMs?: number, cacheControl = 'private, no-store', animate = true, isVip = false) {
   if (playtimeMs === undefined && png) return new Response(new Uint8Array(Buffer.from(png, 'base64')), {
     headers: { ...headers, 'Content-Type': 'image/png' },
   })
   let content = png ? `<image href="data:image/png;base64,${png}" width="64" height="64"/>` : avatarSilhouette(memberId)
   if (playtimeMs !== undefined) {
-    content = frameMemberAvatar(content, getMemberLevel(playtimeMs), animate)
+    content = frameMemberAvatar(content, getMemberLevel(playtimeMs), animate, isVip)
   }
   return new Response(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${content}</svg>`, {
     headers: { ...headers, 'Cache-Control': cacheControl, 'Content-Type': 'image/svg+xml' },
@@ -30,16 +30,24 @@ async function avatar(request: Request) {
   try {
     const url = new URL(request.url)
     const animate = url.searchParams.get('motion') !== 'still'
+    if (request.method === 'GET' && url.searchParams.has('badges')) {
+      const players = url.searchParams.get('badges')!.split(',')
+      if (players.length > 50 || players.some(id => !/^[1-9]\d{0,4}$/.test(id))) return new Response(null, { status: 400, headers })
+      const rows = await memberDb().prepare(`SELECT player_number FROM members
+        WHERE is_vip=1 AND player_number IN (${players.map(() => '?').join(',')})`)
+        .bind(...players.map(Number)).all<{ player_number: number }>()
+      return Response.json(rows.results.map((row: { player_number: number }) => Number(row.player_number)), { headers: { 'Cache-Control': 'public, max-age=60' } })
+    }
     if (request.method === 'GET' && url.searchParams.has('player')) {
       const player = url.searchParams.get('player') ?? ''
       if (!/^[1-9]\d{0,9}$/.test(player) || Number(player) > 2147483647) return new Response(null, { status: 400, headers })
       const row = await memberDb().prepare(`
-        SELECT m.id, a.png_base64, p.total_ms FROM members m LEFT JOIN member_avatars a ON a.member_id=m.id
+        SELECT m.id, m.is_vip, a.png_base64, p.total_ms FROM members m LEFT JOIN member_avatars a ON a.member_id=m.id
         LEFT JOIN member_playtime_totals p ON p.member_id=m.id
         WHERE m.player_number=?
-      `).bind(Number(player)).first<{ id: string; png_base64: string | null; total_ms: number | string | null }>()
+      `).bind(Number(player)).first<{ id: string; is_vip: number; png_base64: string | null; total_ms: number | string | null }>()
       if (!row) return new Response(null, { status: 404, headers })
-      return avatarImage(row.id, row.png_base64, Number(row.total_ms ?? 0), 'public, max-age=60', animate)
+      return avatarImage(row.id, row.png_base64, Number(row.total_ms ?? 0), 'public, max-age=60', animate, row.is_vip === 1)
     }
     if (request.method === 'PUT') assertSameOrigin(request)
     const member = await getMemberIdentityFromRequest(request)
@@ -49,9 +57,11 @@ async function avatar(request: Request) {
     const db = preview ? (await import('#/lib/member-avatar-preview.server')).previewAvatarDatabase() : memberDb()
 
     if (request.method === 'GET') {
-      const row = await db.prepare('SELECT png_base64 FROM member_avatars WHERE member_id=?').bind(member.id).first<{png_base64: string}>()
-      const playtime = url.searchParams.has('level') ? await readMemberPlaytime(memberDb(), member.id) : undefined
-      return avatarImage(member.id, row?.png_base64 ?? null, playtime, 'private, no-store', animate)
+      const row = await db.prepare(preview ? 'SELECT png_base64,0 AS is_vip FROM member_avatars WHERE member_id=?'
+        : 'SELECT a.png_base64,m.is_vip FROM members m LEFT JOIN member_avatars a ON a.member_id=m.id WHERE m.id=?')
+        .bind(member.id).first<{png_base64: string | null; is_vip: number}>()
+      const playtime = url.searchParams.has('level') ? preview ? 0 : await readMemberPlaytime(memberDb(), member.id) : undefined
+      return avatarImage(member.id, row?.png_base64 ?? null, playtime, 'private, no-store', animate, row?.is_vip === 1)
     }
     if (request.headers.get('content-type') !== 'application/octet-stream') return new Response(null, { status: 415, headers })
     const png = await readAvatarPng(request)

@@ -5,9 +5,9 @@ import {settleKof97,kof97Order,KOF97_MODE,KOF97_STAKES,KOF97_OROCHI_FIGHTERS} fr
 
 function setup(balance=1000){
  const sqlite=new DatabaseSync(':memory:')
- sqlite.exec('CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER);CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key))')
- sqlite.prepare('INSERT INTO members VALUES (?,?)').run('alice',balance)
- sqlite.prepare('INSERT INTO members VALUES (?,?)').run('bob',1000)
+ sqlite.exec('CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER,is_vip INTEGER DEFAULT 0);CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key))')
+ sqlite.prepare('INSERT INTO members(id,coin_balance) VALUES (?,?)').run('alice',balance)
+ sqlite.prepare('INSERT INTO members(id,coin_balance) VALUES (?,?)').run('bob',1000)
  const db:any={prepare:(sql:string)=>({bind:(...args:any[])=>({first:async()=>sqlite.prepare(sql).get(...args)||null,run:async()=>sqlite.prepare(sql).run(...args)})}),transaction:async(fn:any)=>{sqlite.exec('BEGIN');try{const result=await fn(db);sqlite.exec('COMMIT');return result}catch(error){sqlite.exec('ROLLBACK');throw error}}}
  return {db,sqlite,balance:()=>Number((sqlite.prepare('SELECT coin_balance FROM members WHERE id=?').get('alice') as any).coin_balance),rows:()=>Number((sqlite.prepare('SELECT COUNT(*) AS n FROM member_coin_transactions').get() as any).n)}
 }

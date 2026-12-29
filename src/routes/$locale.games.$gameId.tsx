@@ -1,3 +1,5 @@
+import { ExclusiveAccess } from '#/components/exclusive-access'
+import { exclusiveHeaders, isExclusiveGame } from '#/lib/exclusive-games'
 import { newMu } from '#/lib/online-games'
 import { PriorityGameOverview } from '#/components/priority-game-overview'
 import { GameDownloadGate } from '#/components/library-collection-gate'
@@ -11,7 +13,6 @@ import {
 } from '@tanstack/react-router'
 import QRCode from 'qrcode'
 import { useEffect, useRef, useState } from 'react'
-import type { MouseEvent } from 'react'
 
 import {
   GameCardPreviewVideo,
@@ -40,8 +41,6 @@ import {
   type ChineseGameGuide,
 } from '#/lib/chinese-game-guides'
 import {
-  getCoinModeGameMinimumBalance,
-  getCoinModeGameRequiredRank,
   getGameDetailPageData,
   getRelatedGamePageData,
   type Locale,
@@ -55,8 +54,8 @@ import {
 } from '#/lib/i18n'
 import { getAlternateLinksFromCanonical } from '#/lib/seo'
 import { getPlatformLabel } from '#/lib/platform-label'
-import { consumeRandomGameCoinMultiplier, hasCoinRank, markGamePlayStarted } from '#/lib/coin-wallet'
-import { requestMemberLogin, useMemberSession } from '#/lib/member-client'
+import { consumeRandomGameCoinMultiplier, markGamePlayStarted } from '#/lib/coin-wallet'
+import { requestMemberLogin } from '#/lib/member-client'
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -70,19 +69,7 @@ type InstallPromptWindow = Window & {
 const defaultManifestHref = '/manifest.webmanifest'
 const SHOW_EXTENDED_GAME_DETAILS = false
 
-function getRankGameCopy(locale: Locale, rank: 'bronze' | 'silver' | 'gold' | 'platinum') {
-  const names = rank === 'platinum' ? ['铂金', '鉑金', 'Platinum', 'プラチナ'] : rank === 'gold' ? ['黄金', '黃金', 'Gold', 'ゴールド'] : rank === 'silver' ? ['白银', '白銀', 'Silver', 'シルバー'] : ['青铜', '青銅', 'Bronze', 'ブロンズ']
-  const name = locale === 'zh-TW' ? names[1] : locale === 'en' ? names[2] : locale === 'ja' ? names[3] : names[0]
-  if (locale === 'zh-TW') return { label: `${name}段位`, insufficient: `需要達到${name}段位才可以開始遊戲。` }
-  if (locale === 'en') return { label: `${name} rank`, insufficient: `${name} rank is required to start this game.` }
-  if (locale === 'ja') return { label: `${name}ランク`, insufficient: `このゲームを始めるには${name}ランクが必要です。` }
-  return { label: `${name}段位`, insufficient: `需要达到${name}段位才可以开始游戏。` }
-}
-
 export const Route = createFileRoute('/$locale/games/$gameId')({
-  headers: () => ({
-    'Cache-Control': 'public, max-age=60, s-maxage=1800, stale-while-revalidate=86400',
-  }),
   beforeLoad: ({ location, params }) => {
     if (params.gameId === 'jie-ji-shui-hu-zhuan-html5-1997' || params.gameId === '6b2ae60c57d8feff7dcdcf6d') {
       throw redirect({ href: '/arcade-shuihu/index.html', replace: true })
@@ -131,6 +118,9 @@ export const Route = createFileRoute('/$locale/games/$gameId')({
       }),
     }
   },
+  headers: ({ loaderData }) => isExclusiveGame(loaderData?.game) ? exclusiveHeaders : ({
+    'Cache-Control': 'public, max-age=60, s-maxage=1800, stale-while-revalidate=86400',
+  }),
   head: ({ loaderData, params }) => {
     if (!loaderData) {
       return {}
@@ -190,7 +180,7 @@ export const Route = createFileRoute('/$locale/games/$gameId')({
       ],
     }
   },
-  component: LocalizedGameDetailPage,
+  component: GameDetailAccess,
 })
 
 function getGameRouteId(game: PublicGame) {
@@ -315,13 +305,24 @@ function removeEmptySchemaValues<T extends Record<string, unknown>>(schema: T) {
   )
 }
 
+function GameDetailAccess() {
+  const { game } = Route.useLoaderData()
+  const { gameId, locale } = Route.useParams()
+  const pathname = useRouterState({ select: state => state.location.pathname })
+  if (!isExclusiveGame(gameId) && !isExclusiveGame(game)) return <LocalizedGameDetailPage />
+  return (
+    <ExclusiveAccess key={pathname} lang={normalizeLocale(locale)}>
+      <LocalizedGameDetailPage />
+    </ExclusiveAccess>
+  )
+}
+
 function LocalizedGameDetailPage() {
   const { canonicalUrl, chineseGuide, game, relatedGamesPromise } = Route.useLoaderData()
   const { gameId, locale } = Route.useParams()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const locationHash = useRouterState({ select: (state) => state.location.hash })
   const isProStandalone = locationHash === 'PRO' || locationHash === '#PRO'
-  const member = useMemberSession()
   const isInlinePlaying = pathname.endsWith('/play')
   const lang = normalizeLocale(locale)
   const t = getI18n(lang).detail
@@ -335,8 +336,6 @@ function LocalizedGameDetailPage() {
     name: game.name,
     startUrl: playPath,
   })
-  const requiredCoinRank = getCoinModeGameRequiredRank(game)
-  const minimumCoinBalance = getCoinModeGameMinimumBalance(game)
   const normalizedGameName = game.name?.replaceAll(/\s+/g, '') ?? ''
   const isLuckyFullHouse = normalizedGameName.includes('幸运满贯') || normalizedGameName.includes('幸運滿貫')
   const isSuperGrandSlam2 = normalizedGameName.includes('超级大满贯2') || normalizedGameName.includes('超級大滿貫2')
@@ -370,17 +369,7 @@ function LocalizedGameDetailPage() {
     consumeRandomGameCoinMultiplier(gameId)
   }, [gameId])
 
-  const startGame = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (requiredCoinRank && !member) {
-      event.preventDefault()
-      requestMemberLogin()
-      return
-    }
-    if (requiredCoinRank && member && (!hasCoinRank(requiredCoinRank, member.coinBalance) || member.coinBalance < minimumCoinBalance)) {
-      event.preventDefault()
-      window.alert(minimumCoinBalance > 0 ? `需要达到青铜段位并拥有至少 ${minimumCoinBalance} 个游戏币才可以开始游戏，游戏币不会扣除。` : getRankGameCopy(lang, requiredCoinRank).insufficient)
-      return
-    }
+  const startGame = () => {
     markGamePlayStarted(gameId)
     saveRecentPlayedGame(game, gameId)
   }
@@ -466,9 +455,9 @@ function LocalizedGameDetailPage() {
                   >
                     <i className="ri-play-fill text-xl" />
                     {t.play}
-                    {requiredCoinRank ? (
+                    {isExclusiveGame(game) ? (
                       <span className="ml-1 flex items-center gap-1 rounded-full bg-black/25 px-2 py-1 text-sm font-black">
-                        {getRankGameCopy(lang, requiredCoinRank).label}{minimumCoinBalance > 0 ? ` · ${minimumCoinBalance}币` : ''}
+                        VIP
                       </span>
                     ) : null}
                   </Link>

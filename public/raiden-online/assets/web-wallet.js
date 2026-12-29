@@ -4,7 +4,7 @@
  let rawHeld = false;
  let nextCoinAt = 0;
  let queue = Promise.resolve();
- const read = () => Math.max(0, Math.min(999999, Math.floor(Number(localStorage.getItem(balanceKey)) || 0)));
+ const read = () => Math.max(0, Math.min(9999999, Math.floor(Number(localStorage.getItem(balanceKey)) || 0)));
  function playable() {
   const game = window.__arcadeGame;
   return game && game.loaded && game.coinsReady!==false && !game.paused && !document.hidden && typeof game.pulsePaidCoin === 'function';

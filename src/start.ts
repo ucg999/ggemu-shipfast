@@ -1,3 +1,6 @@
+import { checkVipDeadlines } from '#/lib/member-vip-term.server'
+import { memberDb } from '#/lib/member-auth.server'
+import { exclusiveHeaders, isExclusivePath } from '#/lib/exclusive-games'
 import { runWithMemberDatabase } from '#/lib/coin-game-database.server'
 import { createMiddleware, createStart } from '@tanstack/react-start'
 import { setResponseHeaders } from '@tanstack/react-start/server'
@@ -63,7 +66,13 @@ const responsePolicy = createMiddleware().server(async ({ next, request }) => {
   if (blocked) return blocked
   await recordVisitorActivity(env.LEADERBOARD_DB, request)
   const acceptsHtml = request.headers.get('accept')?.includes('text/html') ?? false
-  const cacheableGamePage = isCacheableGamePage(request)
+  const exclusivePage = isExclusivePath(url.pathname)
+  if (process.env.VPS_ENV === 'production' && process.env.VPS_READ_ONLY !== '1'
+    && (url.pathname === '/api/member' || (request.headers.get('cookie')?.includes('__Host-ucg999_member=')
+      && (exclusivePage || url.pathname.startsWith('/api/') || url.pathname.startsWith('/_serverFn/'))))) {
+    await checkVipDeadlines(memberDb())
+  }
+  const cacheableGamePage = !exclusivePage && isCacheableGamePage(request)
   const edgeCache = (globalThis.caches as EdgeCacheStorage | undefined)?.default
   if (cacheableGamePage && edgeCache) {
     try {
@@ -85,6 +94,7 @@ const responsePolicy = createMiddleware().server(async ({ next, request }) => {
       'Content-Security-Policy': securityHeaders['Content-Security-Policy'].replace("connect-src 'self' https: wss:", "connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:*"),
     } : {}),
     ...(cacheControl ? { 'Cache-Control': cacheControl } : {}),
+    ...(exclusivePage ? exclusiveHeaders : {}),
     ...(url.pathname.startsWith('/api/mu/') ? {
       'Cache-Control': 'private, no-store',
       'Content-Security-Policy': securityHeaders['Content-Security-Policy'].replace("script-src 'self' 'unsafe-inline' https:", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'"),
@@ -99,7 +109,8 @@ const responsePolicy = createMiddleware().server(async ({ next, request }) => {
     })
     return result ? { ...result, response: value } : value
   })
-  if (cacheableGamePage && edgeCache && response instanceof Response && response.ok && !response.headers.has('Set-Cookie')) {
+  if (cacheableGamePage && edgeCache && response instanceof Response && response.ok && !response.headers.has('Set-Cookie')
+    && !/private|no-store/i.test(response.headers.get('Cache-Control') ?? '')) {
     try {
       await edgeCache.put(request, response.clone())
     } catch {

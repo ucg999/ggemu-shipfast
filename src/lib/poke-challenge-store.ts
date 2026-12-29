@@ -1,4 +1,4 @@
-import { MAX_BROWSER_COIN_BALANCE, MAX_MEMBER_COIN_BALANCE } from './member-coin-limits.ts'
+import { VIP_COIN_BALANCE, MEMBER_LIMIT_SQL } from './member-coin-limits.ts'
 import { applyPokeWallet, pokeBalance, readPokeProfile, type PokeStores } from './poke-arena-store.ts'
 import { upgradePokeState } from './poke-arena.ts'
 import { challengeBattle, shuffleChallengeDefender, transferChallengeFunds, validateChallengeSetup, type ChallengeSetup } from './poke-challenge.ts'
@@ -91,9 +91,9 @@ async function fundChallenge(stores:PokeStores,memberId:string,nickname:string,i
   if(!row||!['active','out','parked'].includes(row.status))throw new Error('当前没有可退出的挑战舞台')
   config={...setup(row),...{previousStatus:row.status}}
   const browserCapacity=input.action==='exit'?input.browserCapacity:undefined
-  if(browserCapacity!==undefined&&(!Number.isSafeInteger(browserCapacity)||browserCapacity<0||browserCapacity>MAX_BROWSER_COIN_BALANCE))throw new Error('浏览器游戏币袋容量无效')
-  delta=Math.min(row.bankroll,browserCapacity??Math.max(0,MAX_MEMBER_COIN_BALANCE-await pokeBalance(stores.wallet,memberId)))
-  if(!delta&&row.bankroll>0)throw new Error(browserCapacity===undefined?'会员余额将超过999999，请先使用部分游戏币再取回':'浏览器游戏币袋已满，请先使用部分游戏币再取回')
+  if(browserCapacity!==undefined&&(!Number.isSafeInteger(browserCapacity)||browserCapacity<0||browserCapacity>VIP_COIN_BALANCE))throw new Error('浏览器游戏币袋容量无效')
+  delta=Math.min(row.bankroll,browserCapacity??Math.max(0,Number((await stores.wallet.prepare(`SELECT ${MEMBER_LIMIT_SQL}-coin_balance AS room FROM members WHERE id=?`).bind(memberId).first<{room:number}>())?.room || 0)))
+  if(!delta&&row.bankroll>0)throw new Error(browserCapacity===undefined?'会员余额将超过上限，请先使用部分游戏币再取回':'浏览器游戏币袋已满，请先使用部分游戏币再取回')
  }
  const joining=input.action==='join',status=joining?'funding':'withdrawing'
  await stores.game.batch([

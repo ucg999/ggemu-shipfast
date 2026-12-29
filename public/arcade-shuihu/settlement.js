@@ -4,7 +4,7 @@ import { submitReceipt } from '../shared/coin-exit-receipt.js';
 export const sessionLock = 'ucg-shuihu-session';
 const key = 'ucg-shuihu-wallet-v1';
 const coins = 'game-adventure-coin-balance';
-const limit = 999999;
+const limit = () => (globalThis.UcgMemberAccess?.member?.isVip || globalThis.document?.documentElement?.dataset?.memberVip === "true" ? 9999999 : 999999);
 const valid = n => Number.isSafeInteger(n) && n >= 0;
 export const balance = () => Number(localStorage.getItem(coins) || 0);
 export const canCollect = mode => ['idle', 'win', 'choose', 'revealed'].includes(mode);
@@ -18,7 +18,7 @@ export function saveRecord(record) {
 function finish(record) {
   if (!record.pending) return record;
   const { before, after, next } = record.pending;
-  if (!valid(before) || !valid(after) || after > limit) throw Error('投退币金额异常');
+  if (!valid(before) || !valid(after) || after > 9999999) throw Error('投退币金额异常');
   if (balance() === before) localStorage.setItem(coins, String(after));
   if (balance() !== after) throw Error('上次投退币余额需要核对，请保留记录');
   saveRecord(next);
@@ -47,7 +47,7 @@ export function transfer(count = 0, member = '', initial = null) {
     const record = finish(saved);
     receipt(record);
     const before = balance(), next = structuredClone(record), s = next.snapshot;
-    if (!valid(before) || before > limit || !valid(s?.credit) || !valid(s.score) ||
+    if (!valid(before) || before > 9999999 || !valid(s?.credit) || !valid(s.score) ||
         !valid(next.invested) || !valid(next.returned ?? 0)) throw Error('余额记录异常，请核对');
     let amount = count;
     if (count) {
@@ -62,7 +62,7 @@ export function transfer(count = 0, member = '', initial = null) {
         s.credit += s.score;
         Object.assign(s, { score:0, state:'idle', dice:null, outcome:{win:0, bonus:0, hits:[]}, elapsed:0, remaining:0 });
       }
-      amount = Math.min(s.credit, limit - before);
+      amount = Math.min(s.credit, Math.max(0, limit() - before));
       if (!amount && (s.credit || s.state !== 'idle')) {
         return { record, amount:0, notice:s.credit ? '浏览币已满，余分已保留' : '' };
       }

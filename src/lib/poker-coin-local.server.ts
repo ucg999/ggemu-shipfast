@@ -5,7 +5,10 @@ import { POKER_COIN_SCHEMA, type PokerStore, type PokerSql } from './poker-coin-
 const db = new DatabaseSync(fileURLToPath(new URL('../../tmp/poker-coin-preview.sqlite', import.meta.url)))
 db.exec(`CREATE TABLE IF NOT EXISTS members(id TEXT PRIMARY KEY, display_name TEXT NOT NULL, coin_balance INTEGER NOT NULL, updated_at TEXT);
   CREATE TABLE IF NOT EXISTS member_coin_transactions(member_id TEXT, amount INTEGER, balance_after INTEGER, reason TEXT, idempotency_key TEXT, UNIQUE(member_id,idempotency_key));
-  INSERT OR IGNORE INTO members VALUES ('local-owner-00001','本地测试玩家',1000,NULL);`)
+  INSERT OR IGNORE INTO members(id,display_name,coin_balance,updated_at) VALUES ('local-owner-00001','本地测试玩家',1000,NULL);`)
+if (!db.prepare('PRAGMA table_info(members)').all().some(row => row.name === 'is_vip')) {
+  db.exec('ALTER TABLE members ADD COLUMN is_vip INTEGER NOT NULL DEFAULT 0')
+}
 for (const statement of POKER_COIN_SCHEMA) db.exec(statement)
 const columns = db.prepare('PRAGMA table_info(poker_king_sessions)').all().map(row => row.name)
 if (!columns.includes('credit_coins')) db.exec('ALTER TABLE poker_king_sessions ADD COLUMN credit_coins INTEGER NOT NULL DEFAULT 0')

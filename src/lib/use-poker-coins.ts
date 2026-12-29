@@ -1,6 +1,6 @@
+import { browserCoinCapacity } from './coin-wallet.ts'
 import { queuePokerResult, flushPokerResults } from './poker-results'
 import { allowGuestRound, consumeGuestRound } from './coin-guest-trial'
-import { MAX_BROWSER_COIN_BALANCE } from './member-coin-limits.ts'
 import { flushBrowserReturns, restoreBrowserCoins } from './browser-game-returns'
 import { newLocalPokerSession,loadLocalPoker,localPokerExitPlan,type LocalPokerSession } from './poker-local-wallet'
 import { playPokerOffline, type PokerOfflineSession } from './poker-offline'
@@ -144,7 +144,7 @@ export function usePokerCoins(){
     const legacy=JSON.parse(localStorage.getItem(offlineKey(session.id))||'null') as PokerOfflineSession|null
     let available=session.coinBalance
     if(legacy){
-      const body={operationId:crypto.randomUUID(),expectedMember:session.id,visitId:legacy.visitId,roundId:legacy.state?.id??null,input:{action:'exit' as const,browserCapacity:MAX_BROWSER_COIN_BALANCE-readCoinBalance(),offline:legacy}},key=exitKey(session.id)
+      const body={operationId:crypto.randomUUID(),expectedMember:session.id,visitId:legacy.visitId,roundId:legacy.state?.id??null,input:{action:'exit' as const,browserCapacity:browserCoinCapacity(),offline:legacy}},key=exitKey(session.id)
       localStorage.setItem(key,JSON.stringify(body));const data=await post<PokerFundingResponse>(body);await applyReturn(body,data,session.id);clearPending(key,body.operationId);available=data.accountBalance
     }
     if(!local||(force&&!local.played&&!local.memberFunded&&!local.browserFunded)||(!local.played&&!local.memberFunded&&!local.browserFunded&&(local.expiresAt??0)<=Date.now()))local=saveLocalPoker(session.id,newLocalPokerSession(available,crypto.randomUUID()))
@@ -214,7 +214,7 @@ export function usePokerCoins(){
     if(balance+plan.amount>99999)throw new Error('CREDIT最多可存99,999游戏币')
     input={action:'load',amount:plan.amount,browserAmount:plan.browserAmount};browserCharged=plan.browserAmount
    }else if(request.action==='offline-open')return false
-   else input=request.action==='checkpoint'?request:{...request,browserCapacity:MAX_BROWSER_COIN_BALANCE-readCoinBalance()}
+   else input=request.action==='checkpoint'?request:{...request,browserCapacity:browserCoinCapacity()}
    let response:PokerFundingResponse
    if(!participant){
     let credit=guest.current.credit,state=guest.current.state,credited=0,cost=0
@@ -223,7 +223,7 @@ export function usePokerCoins(){
      credit+=input.amount;cost=input.amount
     }else{
      if(state?.phase==='hold'&&input.action!=='exit')throw new Error('请先完成当前换牌，再退币')
-     credited=Math.min(credit,MAX_BROWSER_COIN_BALANCE-readCoinBalance());if(credited<1&&input.action!=='exit')throw new Error('没有可退游戏币，或游戏币袋已满')
+     credited=Math.min(credit,browserCoinCapacity());if(credited<1&&input.action!=='exit')throw new Error('没有可退游戏币，或游戏币袋已满')
      credit-=credited;if(input.action==='exit')state=null;else if(state)state={...state,pool:Math.min(state.pool,credit)}
      await restoreBrowserCoins(operationId,credited)
     }
@@ -273,7 +273,7 @@ export function usePokerCoins(){
      return
     }
     if(offline.current?.localSettlement){await settleLocalPoker(participant,true,true);return}
-    const operationId=crypto.randomUUID(),body={operationId,expectedMember:participant,visitId:visitId.current,roundId:round.current?.id??null,input:{action:'exit' as const,browserCapacity:MAX_BROWSER_COIN_BALANCE-readCoinBalance(),offline:offline.current??undefined}},key=exitKey(participant)
+    const operationId=crypto.randomUUID(),body={operationId,expectedMember:participant,visitId:visitId.current,roundId:round.current?.id??null,input:{action:'exit' as const,browserCapacity:browserCoinCapacity(),offline:offline.current??undefined}},key=exitKey(participant)
     localStorage.setItem(key,JSON.stringify(body))
     const response=await post<PokerFundingResponse>(body,true)
     await applyReturn(body,response,participant);clearPending(key,operationId)

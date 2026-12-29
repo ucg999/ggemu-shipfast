@@ -1,3 +1,4 @@
+import { browserCoinLimit } from './coin-wallet.ts'
 import { COIN_BALANCE_EVENT, readCoinBalance, withBrowserCoinLock } from './coin-wallet.ts'
 import { syncMemberCoinBalance } from './member-client.ts'
 
@@ -16,7 +17,7 @@ export function flushMsaicheReturn() {
   if(record.source==='browser')await withBrowserCoinLock(()=>{
    if(refund.phase!=='credited'){
     refund.before??=readCoinBalance()
-    if(refund.before+refund.amount>999999)throw Error('浏览游戏币余额空间不足')
+    if(refund.before+refund.amount>browserCoinLimit())throw Error('浏览游戏币余额空间不足')
     localStorage.setItem(KEY,JSON.stringify(record))
     const balance=readCoinBalance()
     if(balance!==refund.before&&balance!==refund.before+refund.amount)throw Error('余额需要核对')

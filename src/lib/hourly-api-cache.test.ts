@@ -85,3 +85,19 @@ test('owner statistics always reach the authenticated handler', async () => {
     assert.equal((await fresh.json()).today, expected)
   }
 })
+
+test('a timed VIP session cannot be served from the hourly cache past its deadline', async () => {
+  const original = Date.now
+  let clock = original()
+  Date.now = () => clock
+  try {
+    const deadline = clock + 500
+    const request = req('member', 'ucg999_member=expiring-vip')
+    const load = () => hourlyApiResponse(request, async () => Response.json({
+      member: clock < deadline ? { isVip: true, vipUntilMs: deadline } : { isVip: false },
+    }))
+    assert.equal((await value(await load())).member.isVip, true)
+    clock = deadline
+    assert.equal((await value(await load())).member.isVip, false)
+  } finally { Date.now = original }
+})

@@ -6,7 +6,7 @@ import type {DatabaseLike,DatabaseStatement} from './postgres-d1.server.ts'
 
 function setup(){
  const sqlite=new DatabaseSync(':memory:')
- sqlite.exec(`CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER);INSERT INTO members VALUES('member',100);
+ sqlite.exec(`CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER,is_vip INTEGER DEFAULT 0);INSERT INTO members(id,coin_balance) VALUES('member',100);
  CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key));
  CREATE TABLE raiden_players(actor_key TEXT PRIMARY KEY,member_id TEXT,display_name TEXT);
  CREATE TABLE raiden_coin_receipts(request_id TEXT PRIMARY KEY,actor_key TEXT,funding TEXT,period_key TEXT,created_ms INTEGER);

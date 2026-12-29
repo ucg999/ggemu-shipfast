@@ -45,10 +45,10 @@ function wingGlints(animate: boolean, left: number, right: number) {
     <g transform="translate(${right - 6} 46) scale(1.25)"><use class="wing-glint right" href="#glint"/></g>`
 }
 
-export function frameMemberAvatar(portrait: string, level: Level, animate = true) {
+export function frameMemberAvatar(portrait: string, level: Level, animate = true, isVip = false) {
   const faceClip = '<clipPath id="face"><circle cx="32" cy="32" r="32"/></clipPath>'
   if (level.id === 'newbie') {
-    return `<title>新手</title><defs>${faceClip}</defs><g transform="translate(12 12) scale(.625)"><g clip-path="url(#face)">${portrait}</g></g>`
+    return `<title>新手</title><defs>${faceClip}</defs><g transform="translate(12 12) scale(.625)"><g clip-path="url(#face)">${portrait}</g></g>${isVip ? vipAvatarRim(32, 20, 1.5, animate) : ''}`
   }
   const frame = frames[level.id]
   const [shade, metal, light] = frame.rim
@@ -79,10 +79,26 @@ export function frameMemberAvatar(portrait: string, level: Level, animate = true
     <circle cx="32" cy="${centerY}" r="${radius + rimWidth}" fill="${shade}"/>
     <circle cx="32" cy="${centerY}" r="${radius + rimWidth / 2}" fill="none" stroke="url(#rim)" stroke-width="${rimWidth * .85}"/>
     <g transform="translate(${32 - radius} ${centerY - radius}) scale(${radius / 32})"><g clip-path="url(#face)">${portrait}</g></g>
+    ${isVip ? vipAvatarRim(centerY, radius, rimWidth, animate) : ''}
     <g transform="translate(32 ${centerY + radius + 1}) scale(${frame.gem ? .26 : .22}) translate(-64 -58)">
       <path d="${clasp}" fill="url(#rim)" stroke="${shade}" stroke-width="5" stroke-linejoin="round"/>
       <g clip-path="url(#clasp)"><use href="#insignia" width="128" height="128"/></g>
     </g>
     ${frame.crownWidth ? `<g transform="translate(32 ${crownTop}) scale(${frame.crownWidth / 37}) translate(-64 -3)"><g clip-path="url(#crown)"><use href="#insignia" width="128" height="128"/></g></g>` : ''}
     ${frame.winged ? `<g transform="translate(${x} ${y}) scale(${scaleX} ${scaleY})">${wingGlints(animate, left, right)}</g>` : ''}`
+}
+
+// Align the light with the portrait rim, including the lower center of crowned frames.
+function vipAvatarRim(centerY: number, radius: number, rimWidth: number, animate: boolean) {
+  const width = Math.min(1.65, rimWidth)
+  const r = radius + width / 2
+  return `<g transform="translate(32 ${centerY})" fill="none">
+    <circle r="${r}" stroke="#ffb526" stroke-width="${width}" />
+    <g class="vip-shine" stroke-linecap="round">
+      ${animate ? '<animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="3.8s" repeatCount="indefinite"/>' : ''}
+      <circle r="${r}" pathLength="100" stroke="#ffe78a" stroke-width="${width}" stroke-dasharray="16 34"/>
+      <circle r="${r}" pathLength="100" stroke="#fffde7" stroke-width="${width + .45}" stroke-dasharray="7 43" stroke-dashoffset="-8"/>
+      <path transform="rotate(54) translate(${r} 0)" d="M-2.6 0Q0-.35 0-3Q.35 0 2.6 0Q0 .35 0 3Q-.35 0-2.6 0" fill="white" stroke="#ffdc65" stroke-width=".35"/>
+    </g>
+  </g>`
 }

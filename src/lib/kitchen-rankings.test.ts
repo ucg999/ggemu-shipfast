@@ -33,9 +33,9 @@ test('weekly kitchen cutover, first finisher tie and single member payout', asyn
  const sql=new DatabaseSync(':memory:')
  t.after(()=>sql.close())
  sql.exec(readFileSync(new URL('../../migrations/0001_create_leaderboards.sql',import.meta.url),'utf8'))
- sql.exec(`CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER,updated_at TEXT);
+ sql.exec(`CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER,updated_at TEXT,is_vip INTEGER DEFAULT 0);
  CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key));
- INSERT INTO members VALUES('a',12,NULL),('b',5,NULL);
+ INSERT INTO members(id,coin_balance,updated_at) VALUES('a',12,NULL),('b',5,NULL);
  INSERT INTO leaderboard_players(player_id,nickname) VALUES('a','先到'),('b','后到');`)
  const db=previewDatabase(sql)
  const monday=Date.parse('2026-12-20T19:00:00Z')

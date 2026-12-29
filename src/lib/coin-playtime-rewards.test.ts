@@ -1,3 +1,4 @@
+import { settleDailyRewards } from './daily-rewards.server.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
@@ -13,8 +14,8 @@ const firstAwardTime = Date.parse('2026-12-04T21:30:00Z')
 
 function setup() {
   const sqlite = new DatabaseSync(':memory:')
-  sqlite.exec(`CREATE TABLE members(id TEXT PRIMARY KEY,display_name TEXT NOT NULL,player_number INTEGER UNIQUE,coin_balance INTEGER NOT NULL DEFAULT 0);
-    INSERT INTO members VALUES ('a','甲',2,100),('b','乙',1,200),('guest','游客',NULL,300);
+  sqlite.exec(`CREATE TABLE members(id TEXT PRIMARY KEY,display_name TEXT NOT NULL,player_number INTEGER UNIQUE,coin_balance INTEGER NOT NULL DEFAULT 0,is_vip INTEGER DEFAULT 0);
+    INSERT INTO members(id,display_name,player_number,coin_balance) VALUES ('a','甲',2,100),('b','乙',1,200),('guest','游客',NULL,300);
     CREATE TABLE coin_game_playtime_daily(member_id TEXT,day_key TEXT,total_ms INTEGER,PRIMARY KEY(member_id,day_key));
     CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key));`)
   COIN_PLAYTIME_REWARD_SCHEMA.forEach(sql => sqlite.exec(sql))
@@ -215,9 +216,24 @@ test('catch-up work is bounded and records each eligible day separately', async 
   assert.equal((await settleCoinPlaytimeDays(db, awardTime + 10000)).checkedDays, 0)
 })
 
-test('release config retains the existing maintenance cron and schedules rewards at Shanghai 05:30', () => {
+test('VPS runs daily rewards and maintenance without a duplicate Worker schedule', () => {
   const config = JSON.parse(readFileSync(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'))
-  assert.ok(config.triggers.crons.includes('0 20 * * *'))
-  assert.ok(config.triggers.crons.includes(COIN_PLAYTIME_REWARD_CRON))
+  const jobs = readFileSync(new URL('../../scripts/vps/jobs.ts', import.meta.url), 'utf8')
+  assert.deepEqual(config.triggers.crons, [])
+  assert.match(jobs, /'daily-rewards'[^}]*await expireVipTerms\(memberDb\(\)\)[^}]*await settleDailyRewards\(memberDb\(\)\)/)
+  assert.match(jobs, /'poke-cleanup'.*runPokeMaintenance/)
   assert.equal(COIN_PLAYTIME_REWARD_CRON, '30 21 * * *')
+})
+
+test('daily job pays both a VIP stipend and a playtime prize exactly once', async () => {
+  const {db, sqlite, played, balance, countReceipts} = setup()
+  sqlite.exec(`ALTER TABLE members ADD COLUMN updated_at TEXT;
+    UPDATE members SET is_vip=1 WHERE id='a';
+    CREATE TABLE member_daily_transfers(member_id TEXT,transfer_date TEXT,browser_to_member INTEGER)`)
+  played('a', 3600000)
+  assert.equal((await settleDailyRewards(db, awardTime)).vip.paid, 1)
+  assert.equal((await settleDailyRewards(db, awardTime)).vip.paid, 0)
+  assert.equal(balance('a'), 2100)
+  assert.equal(countReceipts(), 2)
+  sqlite.close()
 })

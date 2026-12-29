@@ -6,7 +6,7 @@ import type { DatabaseLike, DatabaseStatement } from './postgres-d1.server.ts'
 
 function setup() {
   const sqlite = new DatabaseSync(':memory:')
-  sqlite.exec(`CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER,updated_at TEXT); INSERT INTO members VALUES('a',100,NULL);
+  sqlite.exec(`CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER,updated_at TEXT,is_vip INTEGER DEFAULT 0); INSERT INTO members(id,coin_balance,updated_at) VALUES('a',100,NULL);
     CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key));`)
   function prepare(sql: string, args: unknown[] = []): DatabaseStatement {
     return { bind: (...values) => prepare(sql, values), first: async <T>() => (sqlite.prepare(sql).get(...args as never[]) as T) ?? null,

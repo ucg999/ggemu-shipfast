@@ -3,6 +3,7 @@ import type { DatabaseLike, DatabaseStatement } from './postgres-d1.server.ts'
 
 export function migratePreviewMemberColumns(sqlite:DatabaseSync) {
  const columns=new Set((sqlite.prepare('PRAGMA table_info(members)').all() as {name:string}[]).map(row=>row.name))
+ if(!columns.has('is_vip'))sqlite.exec('ALTER TABLE members ADD COLUMN is_vip INTEGER NOT NULL DEFAULT 0')
  if(!columns.has('coin_balance'))sqlite.exec('ALTER TABLE members ADD COLUMN coin_balance INTEGER NOT NULL DEFAULT 1000')
  if(!columns.has('updated_at')){
   sqlite.exec('BEGIN')

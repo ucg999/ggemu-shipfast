@@ -1,5 +1,5 @@
 import type { DatabaseLike } from './postgres-d1.server.ts'
-import { MAX_MEMBER_COIN_BALANCE } from './member-coin-limits.ts'
+import { MAX_MEMBER_COIN_BALANCE, MEMBER_LIMIT_SQL } from './member-coin-limits.ts'
 
 export const LOCAL_COIN_GAMES = new Set(['cjddzsp', 'mahjongways', 'emojiriches', 'wildbandito', 'supermarketspree', 'poker-king', 'dahuaxy', 'lthyp', 'mgdh', 'jbell', 'xypmd', 'chessc2', 'tswxp', 'klxyj104cn', 'sdmg2p', 'ougonhaib1', 'msaiche', 'tarzanc', 'wlcc'])
 export type LocalCoinSettlement = { game: string; requestId: string; expectedMember: string; delta: number; returned: number }
@@ -10,7 +10,7 @@ export async function settleLocalCoins(db: DatabaseLike, memberId: string, input
   const results = await db.batch([
     db.prepare('UPDATE members SET coin_balance=coin_balance WHERE id=?').bind(memberId),
     db.prepare(`INSERT OR IGNORE INTO member_coin_transactions(member_id,amount,balance_after,reason,idempotency_key)
-      SELECT id,?,coin_balance+?,?,? FROM members WHERE id=? AND coin_balance+? BETWEEN 0 AND ${MAX_MEMBER_COIN_BALANCE}`)
+      SELECT id,?,coin_balance+?,?,? FROM members WHERE id=? AND coin_balance+? BETWEEN 0 AND ${MEMBER_LIMIT_SQL}`)
       .bind(input.delta, input.delta, reason, key, memberId, input.delta),
     db.prepare(`UPDATE members SET coin_balance=(SELECT balance_after FROM member_coin_transactions WHERE member_id=? AND idempotency_key=?),updated_at=CURRENT_TIMESTAMP WHERE id=? AND changes()=1`).bind(memberId, key, memberId),
   ])

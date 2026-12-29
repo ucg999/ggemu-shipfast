@@ -1,4 +1,4 @@
-import { MAX_BROWSER_COIN_BALANCE } from './member-coin-limits.ts'
+import { browserCoinCapacity } from './coin-wallet.ts'
 import { addCoinBalance, readCoinBalance, withBrowserCoinLock } from './coin-wallet'
 import { pokerBrowserReturnPlan } from './poker-credit-policy'
 const RETURN_KEY='ucg999-poker-browser-returns'
@@ -8,7 +8,7 @@ function flushReturns(){
  returningBrowserCoins=true
  try{
   const journal=JSON.parse(localStorage.getItem(RETURN_KEY)||'{}') as Record<string,number>
-  const plan=pokerBrowserReturnPlan(journal,MAX_BROWSER_COIN_BALANCE-readCoinBalance())
+  const plan=pokerBrowserReturnPlan(journal,browserCoinCapacity())
   if(!plan.amount)return
   localStorage.setItem(RETURN_KEY,JSON.stringify(plan.pending))
   const before=readCoinBalance(),after=addCoinBalance(plan.amount),unpaid=plan.amount-(after-before)

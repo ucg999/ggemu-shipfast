@@ -1,5 +1,5 @@
+import { coinLimit } from './member-coin-limits.ts'
 import type { DatabaseLike } from './postgres-d1.server.ts'
-import { MAX_MEMBER_COIN_BALANCE } from './member-coin-limits.ts'
 
 type Member = { id: string; displayName: string }
 const validId = (id: unknown): id is string => typeof id === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)
@@ -31,7 +31,7 @@ export async function returnJzcfCoins(db: DatabaseLike, member: Member, requestI
   if (!Number.isSafeInteger(amount) || amount < 0 || amount > JZCF_MAX_CASHOUT || !Array.isArray(receipts) || receipts.length < 1 || receipts.length > 256 || new Set(receipts).size !== receipts.length || receipts.some(id => !validId(id))) throw Error('退币数据无效')
   if (!db.transaction) throw Error('数据库需要事务支持')
   return db.transaction(async tx => {
-    const locked = await tx.prepare('UPDATE members SET coin_balance=coin_balance WHERE id=? RETURNING coin_balance').bind(member.id).first<{ coin_balance: number }>()
+    const locked = await tx.prepare('UPDATE members SET coin_balance=coin_balance WHERE id=? RETURNING coin_balance,is_vip').bind(member.id).first<{ coin_balance: number; is_vip:number }>()
     if (!locked) throw Error('请先登录会员账号')
     const key = 'jzcf:return:' + requestId
     const old = await tx.prepare('SELECT amount FROM member_coin_transactions WHERE member_id=? AND idempotency_key=?').bind(member.id, key).first<{ amount: number }>()
@@ -43,7 +43,7 @@ export async function returnJzcfCoins(db: DatabaseLike, member: Member, requestI
       throw Object.assign(Error('投币记录不匹配或已退币'), { invalidTickets: receipts.filter(id => !valid.has(depositKey(id))) })
     }
     const balance = Number(locked.coin_balance) + amount
-    if (!Number.isSafeInteger(balance) || balance < 0 || balance > MAX_MEMBER_COIN_BALANCE) throw Error('账号游戏币空间不足，请先使用游戏币后再重试')
+    if (!Number.isSafeInteger(balance) || balance < 0 || balance > coinLimit(locked.is_vip === 1)) throw Error('账号游戏币空间不足，请先使用游戏币后再重试')
     await tx.prepare('UPDATE members SET coin_balance=? WHERE id=?').bind(balance, member.id).run()
     await tx.prepare("INSERT INTO member_coin_transactions(member_id,amount,balance_after,reason,idempotency_key) VALUES (?,?,?,'jzcf_return',?)").bind(member.id, amount, balance, key).run()
     await tx.prepare(`UPDATE member_coin_transactions SET reason='jzcf_deposit_returned' WHERE member_id=? AND idempotency_key IN (${placeholders})`).bind(member.id, ...keys).run()

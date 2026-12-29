@@ -2,7 +2,8 @@ import server from '@tanstack/react-start/server-entry'
 import { POKE_CLEANUP_CRON, runPokeMaintenance } from './lib/poke-arena-maintenance'
 import type { DatabaseLike } from './lib/postgres-d1.server'
 import { memberDb } from './lib/member-auth.server'
-import { COIN_PLAYTIME_REWARD_CRON, settleCoinPlaytimeDays } from './lib/coin-playtime-rewards.server'
+import { settleDailyRewards } from './lib/daily-rewards.server'
+import { COIN_PLAYTIME_REWARD_CRON } from './lib/coin-playtime-rewards.server'
 
 export default {
   fetch(...args: Parameters<typeof server.fetch>) {
@@ -19,8 +20,8 @@ export default {
   },
   async scheduled(controller: { cron: string }, env: { LEADERBOARD_DB?: DatabaseLike }) {
     if (controller.cron === COIN_PLAYTIME_REWARD_CRON) {
-      const result = await settleCoinPlaytimeDays(memberDb())
-      console.info('coin-game-playtime-daily-reward', result)
+      const result = await settleDailyRewards(memberDb())
+      console.info('daily-rewards', result)
       return
     }
     if (controller.cron !== POKE_CLEANUP_CRON) return

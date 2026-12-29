@@ -1,5 +1,5 @@
 import type { DatabaseLike } from './postgres-d1.server.ts'
-import { MAX_MEMBER_COIN_BALANCE } from './member-coin-limits.ts'
+import { MEMBER_LIMIT_SQL } from './member-coin-limits.ts'
 import { COIN_PLAYTIME_REWARD_START_DAY, coinPlaytimeDayKey } from './coin-playtime-rankings.ts'
 
 export const COIN_PLAYTIME_REWARD_CRON = '30 21 * * *'
@@ -74,7 +74,7 @@ async function settleDay(db: DatabaseLike, dayKey: string, now: number) {
     if (prior && Number(prior.amount) !== coins) throw new Error('Coin playtime reward receipt mismatch')
     if (!prior) {
       const member = await tx.prepare(`UPDATE members SET coin_balance=coin_balance+?
-        WHERE id=? AND coin_balance<=? RETURNING coin_balance`).bind(coins, frozen.member_id, MAX_MEMBER_COIN_BALANCE - coins)
+        WHERE id=? AND coin_balance<=${MEMBER_LIMIT_SQL}-? RETURNING coin_balance`).bind(coins, frozen.member_id, coins)
         .first<{ coin_balance: number | string }>()
       // Keep the frozen award intact when the member has insufficient balance space.
       if (!member) return { settled: Boolean(inserted), paid: false, pending: true }
@@ -115,8 +115,8 @@ export async function settleCoinPlaytimeDays(db: DatabaseLike, now = Date.now())
     const pending = await db.prepare(`SELECT s.day_key FROM coin_game_playtime_settlements s
       JOIN members m ON m.id=s.member_id
       WHERE s.paid_ms IS NULL AND s.coins>0 AND s.day_key>=? AND s.day_key<=?
-        AND m.coin_balance<=?
-      ORDER BY s.day_key ASC LIMIT 31`).bind(COIN_PLAYTIME_REWARD_START_DAY, latestDay, MAX_MEMBER_COIN_BALANCE - COIN_PLAYTIME_REWARD_COINS).all<{ day_key: string }>()
+        AND m.coin_balance<=${MEMBER_LIMIT_SQL}-?
+      ORDER BY s.day_key ASC LIMIT 31`).bind(COIN_PLAYTIME_REWARD_START_DAY, latestDay, COIN_PLAYTIME_REWARD_COINS).all<{ day_key: string }>()
     days.push(...pending.results.map(row => row.day_key).filter(day => !days.includes(day)).slice(0, MAX_SETTLEMENTS_PER_RUN - days.length))
   }
   const summary = { checkedDays: days.length, settledDays: frozenEmptyDays.size, paidDays: 0, pendingDays: 0 }

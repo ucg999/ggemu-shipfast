@@ -61,7 +61,7 @@ export function memberNicknameChangeStatements(db: DatabaseLike, memberId: strin
       SELECT id, 0, coin_balance, 'nickname_change', ? FROM members WHERE id = ? AND changes() > 0
     `).bind(crypto.randomUUID(), memberId),
     db.prepare(`
-      SELECT id, username, display_name, coin_balance, player_number,
+      SELECT id, username, display_name, coin_balance, player_number, is_vip,
         ${nicknameTaken} AS nickname_taken, ${nicknameConflict} AS nickname_conflict
       FROM members WHERE id = ?
     `).bind(nickname, memberId, memberId),

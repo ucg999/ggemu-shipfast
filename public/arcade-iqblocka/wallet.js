@@ -7,6 +7,7 @@ import { rate, balance, valid, locked, empty, sessionLock, storeState, commitBal
   const frame = el('game');
   const buttons = document.querySelectorAll('.controls [data-code]');
   const message = text => { el('notice').textContent = text; };
+  const refusedKey = '牌局已更新，本次按键未执行，请重新操作';
   const memberId = () => UcgMemberAccess.member?.id || '';
   let state = empty(), live, source, retired, serial = 0, waiting;
   let ready = false, busy = false, moving = false, stopped = false;
@@ -14,6 +15,9 @@ import { rate, balance, valid, locked, empty, sessionLock, storeState, commitBal
   const stable = s => idle(s) && s.age >= 6;
   const collectable = s => s?.phase === 7 && s.win > 0;
   const usable = () => ready && !busy && !stopped && live && live.score === live.mirror;
+
+  const canPlay = () => usable() && live.age >= 6 && live.phase !== 2 && live.phase !== 5 &&
+    !!(state.score || live.bet || live.win);
 
   // Keep the emulated display fixed while the outer panel resizes or rotates.
   new ResizeObserver(([entry]) => {
@@ -37,7 +41,7 @@ import { rate, balance, valid, locked, empty, sessionLock, storeState, commitBal
     el('paid-coin').disabled = !enabled || !canSettle;
     el('cashout').disabled = !enabled || !(collectable(live) || (canSettle && state.score >= rate));
     buttons.forEach(button => {
-      button.disabled = !enabled || !(state.score || live.bet || live.win);
+      button.disabled = !canPlay();
     });
   }
 
@@ -61,11 +65,11 @@ import { rate, balance, valid, locked, empty, sessionLock, storeState, commitBal
     ready = false;
     retired = frame.contentDocument;
     source = live = null;
-    frame.src = 'player.html?game=iqblocka&autostart=1&v=2';
+    frame.src = 'player.html?game=iqblocka&autostart=1&v=4';
     paint();
   }
 
-  function command(op, target = 0, done = s => s.age >= 6) {
+  function command(op, target, { done = s => s.age >= 6, inputOnly = false } = {}) {
     const id = ++serial;
     return new Promise((resolve, reject) => {
       let timer, previousScore = live.score;
@@ -85,14 +89,16 @@ import { rate, balance, valid, locked, empty, sessionLock, storeState, commitBal
         if (s.ack !== -id && !(s.ack === id && s.score === s.mirror && done(s))) return;
         clearTimeout(timer);
         waiting = null;
-        if (s.ack < 0) reject(Error('游戏状态已改变'));
-        else resolve();
+        // A refused key was never pressed. Don't replay it on a different hand.
+        // Credit and clear still require positive confirmation before settlement.
+        if (s.ack < 0 && !inputOnly) reject(Error('游戏状态已改变'));
+        else resolve(s.ack === id);
       };
       frame.contentWindow.sendIq([id, op, live.score, target].join(' '));
     });
   }
 
-  const credit = target => command('credit', target, s => stable(s) && s.score === target);
+  const credit = target => command('credit', target, { done: s => stable(s) && s.score === target });
 
   async function start() {
     if (live.score || live.mirror || !idle(live)) throw Error('游戏启动分数异常');
@@ -143,7 +149,7 @@ import { rate, balance, valid, locked, empty, sessionLock, storeState, commitBal
     try {
       if (withdraw && collectable(live)) {
         message('正在收分…');
-        await command('ArrowDown', 0, stable);
+        await command('ArrowDown', 0, { done: stable });
       }
       if (!stable(live) || live.score !== state.score) return message('请等本局结束再操作');
       const amount = withdraw ? Math.floor(state.score / rate) : Number(el('coin-amount').value);
@@ -161,9 +167,9 @@ import { rate, balance, valid, locked, empty, sessionLock, storeState, commitBal
         moving = true;
         paint();
         if (withdraw) {
-          if (before + amount > 999999) return message('浏览币余额将超过上限，余分已保留');
+          if (before + amount > (globalThis.UcgMemberAccess?.member?.isVip || globalThis.document?.documentElement?.dataset?.memberVip === "true" ? 9999999 : 999999)) return message('浏览币余额将超过上限，余分已保留');
           const carry = old.score % rate;
-          await command('clear', 0, s => !s.score && s.age >= 6);
+          await command('clear', 0, { done: s => !s.score && s.age >= 6 });
           commit(before, before + amount, empty(carry));
           message('已退 ' + amount + ' 浏览币' + (carry ? '，余 ' + carry + ' 分下次投币时接续' : ''));
           boot();
@@ -180,13 +186,18 @@ import { rate, balance, valid, locked, empty, sessionLock, storeState, commitBal
   }
 
   async function play(code) {
-    if (!usable() || !(state.score || live.bet || live.win)) return;
+    if (!canPlay()) return;
     if ((code === 'KeyM' || code === 'Digit2') && [0, 1, 7].includes(live.phase) && !live.win && !UcgCoinTrial.check(game)) return;
-    if (live.phase === 2 || live.phase === 5) return;
     busy = true;
     paint();
-    try { await command(code); }
-    catch (error) { stop(error); }
+    try {
+      const collecting = code === 'ArrowDown' && collectable(live);
+      const { score, win } = live;
+      if (el('notice').textContent === refusedKey) message('');
+      const accepted = await command(code, live.phase, { inputOnly: true });
+      if (!accepted) message(refusedKey);
+      else if (collecting && stable(live) && state.score === score + win) message('已收 ' + win + ' 分');
+    } catch (error) { stop(error); }
     finally { busy = false; paint(); }
   }
 

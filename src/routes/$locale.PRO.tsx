@@ -1,3 +1,4 @@
+import { isExclusiveGame } from '#/lib/exclusive-games'
 import {useAccountCheckin} from '#/lib/use-account-checkin'
 import { recordGameCardEntry } from '#/components/game-card-entry'
 import { RaidenVisitCount } from '#/components/raiden-visit-count'
@@ -238,7 +239,13 @@ function ThemeMode() {
   const lastPlatformCoinDrop = useRef(0)
   const hasMovedPlatformWheel = useRef(false)
   const platform = platforms[selected]
-  const result = embedded ? (homePool?.platform === platform?.name ? homePool?.result : null) : libraryResult
+  const pool = embedded ? (homePool?.platform === platform?.name ? homePool?.result : null) : libraryResult
+  const vip = memberSession?.isVip
+  const result = useMemo(() => {
+    if (!pool || vip) return pool
+    const games = pool.games.filter(game => !isExclusiveGame(game))
+    return games.length === pool.games.length ? pool : { ...pool, games }
+  }, [pool, vip])
   const allGames = platform?.name === 'all-games'
   const favoritesPlatform = platform?.name === 'theme-favorites'
   const lastPlayedPlatform = platform?.name === 'theme-last-played'
@@ -333,7 +340,7 @@ function ThemeMode() {
   useEffect(() => {
     try {
       const parsed = JSON.parse(window.localStorage.getItem('ggemu-recent-played-games') || '[]') as Array<{ name?: string; platform?: string; playedAt?: number }>
-      const games = Array.isArray(parsed) ? parsed : []
+      const games = Array.isArray(parsed) ? parsed.filter(game => vip || !isExclusiveGame(game)) : []
       const platformNames = platform?.slug === 'theme-merged-md'
         ? ['genesis', 'sega genesis']
         : platform?.slug === 'theme-merged-flash'
@@ -342,7 +349,7 @@ function ThemeMode() {
       const relevant = allGames ? games : games.filter(game => Boolean(game.platform && platformNames.includes(game.platform.toLowerCase())))
       const latest = relevant.reduce<(typeof relevant)[number] | undefined>((current, game) => !current || (game.playedAt || 0) > (current.playedAt || 0) ? game : current, undefined)
       setBrowserStats({
-        favorites: favoriteGames.filter(game => allGames || !game.platform || game.platform.toLowerCase() === platform?.name.toLowerCase()).length,
+        favorites: favoriteGames.filter(game => (vip || !isExclusiveGame(game)) && (allGames || !game.platform || game.platform.toLowerCase() === platform?.name.toLowerCase())).length,
         played: relevant.length,
         frequent: latest?.name || '',
         lastDate: latest?.playedAt ? new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(latest.playedAt) : '',
@@ -350,7 +357,7 @@ function ThemeMode() {
     } catch {
       setBrowserStats({ favorites: 0, played: 0, frequent: '', lastDate: '' })
     }
-  }, [allGames, favoriteGames, lang, platform?.name, platform?.slug])
+  }, [allGames, favoriteGames, lang, platform?.name, platform?.slug, vip])
 
   const playNavigationSound = useCallback(() => {
     try {
@@ -770,10 +777,10 @@ function ThemeMode() {
 }
 
 function getThemeFooterCopy(lang: ReturnType<typeof normalizeLocale>) {
-  if (lang === 'zh-TW') return { coinMode: '段位遊戲', watching: '看別人在玩什麼' }
-  if (lang === 'en') return { coinMode: 'Rank Games', watching: 'See What Others Play' }
-  if (lang === 'ja') return { coinMode: 'ランクゲーム', watching: 'みんなが遊んでいるゲーム' }
-  return { coinMode: '段位游戏', watching: '看别人在玩什么' }
+  if (lang === 'zh-TW') return { coinMode: '專屬遊戲', watching: '看別人在玩什麼' }
+  if (lang === 'en') return { coinMode: 'Exclusive Games', watching: 'See What Others Play' }
+  if (lang === 'ja') return { coinMode: 'VIP限定ゲーム', watching: 'みんなが遊んでいるゲーム' }
+  return { coinMode: '专属游戏', watching: '看别人在玩什么' }
 }
 
 function getLocalDateKey(date: Date) {

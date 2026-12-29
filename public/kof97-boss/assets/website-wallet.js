@@ -68,7 +68,7 @@
      if(pending.outcome==='cashout'&&pending.risk)throw Error('已继续挑战，本场结束前不能领奖');
      if(pending.outcome==='win'&&pending.clears!==6)throw Error('尚未完成六场挑战');
      const award=pending.outcome==='loss'?0:pending.outcome==='cancel'?pending.stake:pending.stake*multiplier(pending.clears);
-     if(read()+award>999999)throw Error('浏览币空间不足，请先使用后重试');
+     if(read()+award>(UcgMemberAccess.member?.isVip?9999999:999999))throw Error('浏览币空间不足，请先使用后重试');
      save({...pending,award,creditBefore:read(),phase:'credit'});
     }
     result=await recoverBrowser();
@@ -85,7 +85,7 @@
   await lock(async()=>{
    const progress=pending.progressRequest;
    if(pending.phase!=='orochi-credit'){
-    if(read()+pending.stake>999999)throw Error('浏览币空间不足，请先使用后重试领奖');
+    if(read()+pending.stake>(UcgMemberAccess.member?.isVip?9999999:999999))throw Error('浏览币空间不足，请先使用后重试领奖');
     save({...pending,phase:'orochi-credit',creditBefore:read(),award:pending.stake});
    }
    const after=pending.creditBefore+pending.award,value=read();

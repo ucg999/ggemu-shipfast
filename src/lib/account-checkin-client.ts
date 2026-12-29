@@ -1,8 +1,8 @@
+import { browserCoinCapacity, browserCoinLimit } from './coin-wallet.ts'
 import { getCurrentMemberSession, memberServerTime } from './member-client.ts'
 import {
   COIN_BALANCE_STORAGE_KEY,
   COIN_BALANCE_EVENT,
-  MAX_COIN_BALANCE,
   readCoinBalance,
   withBrowserCoinLock,
 } from './coin-wallet.ts'
@@ -138,7 +138,7 @@ async function claimAccountCheckinRewardOnce() {
       localStorage.setItem(key, JSON.stringify(journal))
     }
     if (!journal.result) {
-      const capacity = MAX_COIN_BALANCE - readCoinBalance()
+      const capacity = browserCoinCapacity()
       if (capacity <= 0) throw Error('浏览币已满，请先使用或转存部分浏览币')
       const r = await fetch('/api/member-checkin', {
           method: 'POST',
@@ -169,7 +169,7 @@ async function claimAccountCheckinRewardOnce() {
     if (amount && !journal.paid) {
       if (!journal.transfer) {
         const before = readCoinBalance()
-        if (before + amount > MAX_COIN_BALANCE)
+        if (before + amount > browserCoinLimit())
           throw Error('浏览币空间不足，请先使用部分浏览币后重试')
         journal.transfer = { before, after: before + amount }
         localStorage.setItem(key, JSON.stringify(journal))

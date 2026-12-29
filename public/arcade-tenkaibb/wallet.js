@@ -220,7 +220,7 @@
       if(!round.pending){
         if(!Number.isSafeInteger(amount)||amount<0||(!usingCard&&amount>0&&amount<500))throw Error('达到500分才可退币');
         if(round.source==='member')await account(true);
-        if((round.source==='browser'?browserCoins():member.coinBalance)+amount>999999)throw Error('游戏币余额空间不足');
+        if((round.source==='browser'?browserCoins():member.coinBalance)+amount>(member?.isVip ? 9999999 : 999999))throw Error('游戏币余额空间不足');
         round.pending={kind:'refund',id:crypto.randomUUID(),phase:'clearing',amount,cardRefund:usingCard};await persist();
       }
       const pending=round.pending;

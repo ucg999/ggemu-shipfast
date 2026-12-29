@@ -1,14 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 
-import { PlayerAvatar } from '#/components/player-avatar'
+import { PlayerAvatar, VipBadge } from '#/components/player-avatar'
 import { SiteLayout } from '#/components/site-layout'
 import { formatPlaytime, getMemberLevel } from '#/lib/member-level'
 import { normalizeLocale } from '#/lib/i18n'
 import { getLocalizedSeoLinks } from '#/lib/seo'
 import { SITE_ORIGIN } from '#/lib/site-url'
 
-type RankingPlayer = { rank: number; displayName: string; playerNumber: number }
+type RankingPlayer = { isVip?: boolean; rank: number; displayName: string; playerNumber: number }
 type RankingEntry = RankingPlayer & ({ coins: number } | { playtimeMs: number })
 type RankingData = { date: string; total: Array<RankingEntry>; daily: Array<RankingEntry>; levels: Array<RankingEntry> }
 
@@ -88,7 +88,7 @@ function RankingPanel({ entries, loading, english, subtitle, title }: { entries:
         <div className="flex min-w-0 items-center gap-2">
           <PlayerAvatar playerNumber={entry.playerNumber} size="3rem" />
           <div className="min-w-0">
-            <strong className="block truncate" title={entry.displayName}>{entry.displayName}</strong>
+            <strong className="flex items-center" title={entry.displayName}><span className="truncate">{entry.displayName}</span>{entry.isVip && <VipBadge />}</strong>
             <span className="font-mono text-xs text-black/45">ID：{String(entry.playerNumber).padStart(5, '0')}</span>
           </div>
         </div>

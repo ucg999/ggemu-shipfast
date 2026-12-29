@@ -5,7 +5,7 @@ const active = 'kitchen-session-v1'
 type Player = { id:string; displayName:string }
 type Run = { id:string; member:string; action:'start'|'pickup'|'finish'; cuts:number; coins:number; bosses:number; ms:number }
 
-import { MAX_MEMBER_COIN_BALANCE } from './member-coin-limits.ts'
+import { coinLimit } from './member-coin-limits.ts'
 const weekMs = 7*86400000
 const offset = 5*3600000 // Monday 03:00 in Shanghai
 export function kitchenWeek(now=Date.now()) {
@@ -41,8 +41,8 @@ export async function kitchenPrize(db:DatabaseLike,wallet:DatabaseLike,member:st
   return wallet.transaction(async tx=>{
     await tx.prepare('UPDATE members SET coin_balance=coin_balance WHERE id=?').bind(member).run()
     if(await paid(tx))return {...info,eligible:true,paid:true}
-    const account=await tx.prepare('SELECT coin_balance FROM members WHERE id=?').bind(member).first<{coin_balance:number}>()
-    if(!account||Number(account.coin_balance)>MAX_MEMBER_COIN_BALANCE-1000)throw new RangeError('会员币余额空间不足，请预留 1000 币后再领取')
+    const account=await tx.prepare('SELECT coin_balance,is_vip FROM members WHERE id=?').bind(member).first<{coin_balance:number;is_vip:number}>()
+    if(!account||Number(account.coin_balance)>coinLimit(account?.is_vip === 1)-1000)throw new RangeError('会员币余额空间不足，请预留 1000 币后再领取')
     await tx.prepare('UPDATE members SET coin_balance=coin_balance+1000,updated_at=CURRENT_TIMESTAMP WHERE id=?').bind(member).run()
     await tx.prepare("INSERT INTO member_coin_transactions(member_id,amount,balance_after,reason,idempotency_key) SELECT id,1000,coin_balance,'kitchen_weekly_reward',? FROM members WHERE id=?").bind(key,member).run()
     return {...info,eligible:true,paid:true,credited:1000}

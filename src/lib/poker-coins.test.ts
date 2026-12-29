@@ -18,7 +18,7 @@ test('lucky draws uniformly from every remaining card, rather than the weighted 
 })
 
 test('manual ranking checkpoints record local awards without cashing out and retry once',async()=>{
- const db=store();await db.query("INSERT INTO members VALUES ('refresh','玩家',100,NULL)")
+ const db=store();await db.query("INSERT INTO members(id,display_name,coin_balance,updated_at) VALUES ('refresh','玩家',100,NULL)")
  await executePokerFunding(db,'refresh','open',{action:'offline-open'},'visit')
  const offline={balance:20,state:null,handCounts:{'两对':3},wonCoins:12,netCoins:12}
  const action={action:'checkpoint' as const,offline}
@@ -35,7 +35,7 @@ test('manual ranking checkpoints record local awards without cashing out and ret
 
 test('offline rounds use local CREDIT and commit awards once on exit, including retry', async()=>{
   const db=store()
-  await db.query("INSERT INTO members VALUES ('offline','本地玩家',100,NULL)")
+  await db.query("INSERT INTO members(id,display_name,coin_balance,updated_at) VALUES ('offline','本地玩家',100,NULL)")
   await executePokerFunding(db,'offline','fund',{action:'deposit',amount:100})
   const opened=await executePokerFunding(db,'offline','open',{action:'offline-open'},'visit')
   assert.equal(opened.balance,100)
@@ -56,7 +56,7 @@ test('offline rounds use local CREDIT and commit awards once on exit, including 
 })
 
 test('offline top-up checkpoints progress and new awards do not recount earlier hands',async()=>{
-  const db=store();await db.query("INSERT INTO members VALUES ('offline','玩家',100,NULL)")
+  const db=store();await db.query("INSERT INTO members(id,display_name,coin_balance,updated_at) VALUES ('offline','玩家',100,NULL)")
   const opened=await executePokerFunding(db,'offline','open',{action:'offline-open'},'visit')
   const snapshot:PokerOfflineSession={visitId:'visit',balance:15,state:null,handCounts:{'两对':2},wonCoins:20,netCoins:20}
   const topup=await executePokerFunding(db,'offline','topup',{action:'load',amount:10,browserAmount:0,offline:snapshot},'visit')
@@ -68,7 +68,7 @@ test('offline top-up checkpoints progress and new awards do not recount earlier 
 })
 
 test('only profitable visits add to lifetime and weekly rankings',async()=>{
-  const db=store(); await db.query("INSERT INTO members VALUES ('net','净赢玩家',100,NULL)")
+  const db=store(); await db.query("INSERT INTO members(id,display_name,coin_balance,updated_at) VALUES ('net','净赢玩家',100,NULL)")
   await executePokerFunding(db,'net','open1',{action:'offline-open'},'visit1')
   await executePokerFunding(db,'net','exit1',{action:'exit',offline:{balance:10,state:null,handCounts:{},wonCoins:30,netCoins:30}},'visit1')
   await executePokerFunding(db,'net','open2',{action:'offline-open'},'visit2')
@@ -80,7 +80,7 @@ test('only profitable visits add to lifetime and weekly rankings',async()=>{
 
 test('weekly net champion can claim 1000 coins once after the Beijing Monday boundary',async()=>{
   const db=store()
-  await db.query("INSERT INTO members VALUES ('a','甲',100,NULL),('b','乙',200,NULL)")
+  await db.query("INSERT INTO members(id,display_name,coin_balance,updated_at) VALUES ('a','甲',100,NULL),('b','乙',200,NULL)")
   await db.query('INSERT INTO poker_king_weekly_net_v2(period_key,member_id,net_coins) VALUES ($1,$2,$3)',['2026-10-19','a',30])
   await db.query('INSERT INTO poker_king_weekly_net_v2(period_key,member_id,net_coins) VALUES ($1,$2,$3)',['2026-10-19','b',20])
   assert.equal(pokerWeekKey(new Date('2026-10-25T15:59:59Z')),'2026-10-19')
@@ -101,7 +101,7 @@ test('weekly net champion can claim 1000 coins once after the Beijing Monday bou
 })
 
 test('offline ownership prevents another visit from spending or settling reserved CREDIT',async()=>{
-  const db=store();await db.query("INSERT INTO members VALUES ('offline','玩家',100,NULL)")
+  const db=store();await db.query("INSERT INTO members(id,display_name,coin_balance,updated_at) VALUES ('offline','玩家',100,NULL)")
   await executePokerFunding(db,'offline','open',{action:'offline-open'},'visit')
   await assert.rejects(executePokerFunding(db,'offline','other',{action:'offline-open'},'other'),/另一处/)
   await assert.rejects(executePokerCoin(db,'offline','deal',null,{action:'deal',bet:1}),/本地游玩/)
@@ -118,7 +118,7 @@ function fixture(): PokerCoinState {
 }
 function store() {
   const db=new DatabaseSync(':memory:')
-  db.exec(`CREATE TABLE members(id TEXT PRIMARY KEY,display_name TEXT,coin_balance INTEGER,updated_at TEXT);
+  db.exec(`CREATE TABLE members(id TEXT PRIMARY KEY,display_name TEXT,coin_balance INTEGER,updated_at TEXT,is_vip INTEGER DEFAULT 0);
     CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key));`)
   POKER_COIN_SCHEMA.forEach(sql=>db.exec(sql))
   const sql:PokerSql={query:async(query,values=[])=>{const statement=db.prepare(query.replace(/ FOR UPDATE\b/g,''));const args=Object.fromEntries(values.map((value,i)=>[String(i+1),value]));return{rows:statement.columns().length?statement.all(args as any):(statement.run(args as any),[])}}}
@@ -152,7 +152,7 @@ test('lucky uses the same stake once; guesses do not count as new poker hands or
 
 test('transactions replay fixed receipts once, reject stale rounds and roll back insufficient funds',async()=>{
   const db=store()
-  await db.query("INSERT INTO members VALUES ('a','甲',100,NULL)")
+  await db.query("INSERT INTO members(id,display_name,coin_balance,updated_at) VALUES ('a','甲',100,NULL)")
   await executePokerFunding(db,'a','fund',{action:'deposit',amount:100})
   const deal=await executePokerCoin(db,'a','deal',null,{action:'deal',bet:10},()=>.5)
   assert.equal(deal.balance,90);assert.ok(!('deck' in deal.state))
@@ -171,7 +171,7 @@ test('transactions replay fixed receipts once, reject stale rounds and roll back
 test('each hand has one cumulative champion; new net rankings show ten players and ignore legacy winnings',async()=>{
   const db=store()
   for(let i=0;i<11;i++){
-    await db.query('INSERT INTO members VALUES ($1,$2,100,NULL)',[String(i),'玩家'+i])
+    await db.query('INSERT INTO members(id,display_name,coin_balance,updated_at) VALUES ($1,$2,100,NULL)',[String(i),'玩家'+i])
     await db.query('INSERT INTO poker_king_hand_counts VALUES ($1,$2,$3,$4)',[String(i),'两对',i+1,'2026-10-27'])
     await db.query('INSERT INTO poker_king_coin_totals VALUES ($1,$2,$3)',[String(i),(i+1)*100,'2026-10-27'])
     await db.query('INSERT INTO poker_king_visit_totals_v2 VALUES ($1,$2,$3)',[String(i),(i+1)*100,'2026-10-27'])
@@ -189,7 +189,7 @@ test('each hand has one cumulative champion; new net rankings show ten players a
 
 test('deposit and cashout move coins once; ordinary rounds never read or update the account wallet',async()=>{
   const db=store()
-  await db.query("INSERT INTO members VALUES ('fund','玩家',500,NULL)")
+  await db.query("INSERT INTO members(id,display_name,coin_balance,updated_at) VALUES ('fund','玩家',500,NULL)")
   const added=await executePokerFunding(db,'fund','deposit',{action:'deposit',amount:100})
   assert.equal(added.balance,100);assert.equal(added.accountBalance,400)
   const replay=await executePokerFunding(db,'fund','deposit',{action:'deposit',amount:100})
@@ -210,7 +210,7 @@ test('deposit and cashout move coins once; ordinary rounds never read or update 
 
 test('funding rejects overspend and invalid amounts, protects pending hands, and preserves credits above the wallet capacity',async()=>{
   const db=store()
-  await db.query("INSERT INTO members VALUES ('cap','玩家',100,NULL)")
+  await db.query("INSERT INTO members(id,display_name,coin_balance,updated_at) VALUES ('cap','玩家',100,NULL)")
   for(const amount of [0,-1,1.5,101,NaN])await assert.rejects(()=>executePokerFunding(db,'cap','bad'+String(amount),{action:'deposit',amount}))
   await executePokerFunding(db,'cap','fund',{action:'deposit',amount:50})
   await executePokerCoin(db,'cap','bet',null,{action:'deal',bet:10},()=>.5)
@@ -224,7 +224,7 @@ test('funding rejects overspend and invalid amounts, protects pending hands, and
 
 test('switching a legacy in-progress round refunds its original account stake exactly once',async()=>{
   const db=store()
-  await db.query("INSERT INTO members VALUES ('old','玩家',90,NULL)")
+  await db.query("INSERT INTO members(id,display_name,coin_balance,updated_at) VALUES ('old','玩家',90,NULL)")
   await db.query('INSERT INTO poker_king_sessions(member_id,state_json) VALUES ($1,$2)',['old',JSON.stringify(fixture())])
   const funded=await executePokerFunding(db,'old','fund',{action:'deposit',amount:50})
   assert.equal(funded.accountBalance,50);assert.equal(funded.balance,50);assert.equal(funded.state,null)
@@ -236,7 +236,7 @@ test('switching a legacy in-progress round refunds its original account stake ex
 
 test('WIN and visit net use actually credited prizes at the CREDIT limit',async()=>{
   const db=store()
-  await db.query("INSERT INTO members VALUES ('limit','玩家',0,NULL)")
+  await db.query("INSERT INTO members(id,display_name,coin_balance,updated_at) VALUES ('limit','玩家',0,NULL)")
   await db.query('INSERT INTO poker_king_sessions(member_id,state_json,credit_coins,credit_enabled) VALUES ($1,$2,99990,1)',['limit',JSON.stringify(fixture())])
   const draw=await executePokerCoin(db,'limit','draw','round',{action:'draw',changing:Array(5).fill(false)})
   assert.equal(draw.credited,9);assert.equal(draw.state.pool,9)
@@ -259,7 +259,7 @@ test('manual deposits use only browser coins',()=>{
 })
 
 test('mixed CREDIT returns to the browser bag, not the member wallet, without duplicate settlement',async()=>{
-  const db=store();await db.query("INSERT INTO members VALUES ('mixed','玩家',500,NULL)")
+  const db=store();await db.query("INSERT INTO members(id,display_name,coin_balance,updated_at) VALUES ('mixed','玩家',500,NULL)")
   const loaded=await executePokerFunding(db,'mixed','load',{action:'load',amount:100,browserAmount:60},'visit')
   assert.equal(loaded.balance,100);assert.equal(loaded.accountBalance,460)
   const exits=await Promise.all([executePokerFunding(db,'mixed','exit',{action:'exit',browserCapacity:999999},'visit'),executePokerFunding(db,'mixed','exit',{action:'exit',browserCapacity:999999},'visit')])
@@ -274,7 +274,7 @@ test('mixed CREDIT returns to the browser bag, not the member wallet, without du
 })
 
 test('exit closes an unfinished deal and preserves any refund above browser capacity',async()=>{
-  const db=store();await db.query("INSERT INTO members VALUES ('exit','玩家',0,NULL)")
+  const db=store();await db.query("INSERT INTO members(id,display_name,coin_balance,updated_at) VALUES ('exit','玩家',0,NULL)")
   await executePokerFunding(db,'exit','load',{action:'load',amount:100,browserAmount:100},'visit')
   await executePokerCoin(db,'exit','deal',null,{action:'deal',bet:10},()=>.5,'visit')
   const exited=await executePokerFunding(db,'exit','exit',{action:'exit',browserCapacity:20},'visit')
@@ -285,7 +285,7 @@ test('exit closes an unfinished deal and preserves any refund above browser capa
 
 test('local browser-funded settlement counts hits and profit only once per visit without wallet writes', async()=>{
   const db=store()
-  await db.query("INSERT INTO members VALUES ('player','玩家',100,NULL)")
+  await db.query("INSERT INTO members(id,display_name,coin_balance,updated_at) VALUES ('player','玩家',100,NULL)")
   const report={balance:120,funded:100,netCoins:20,wonCoins:30,handCounts:{'两对':2}}
   const submit=()=>recordLocalPokerResult(db,'player','visit-1',report)
   assert.deepEqual(await Promise.all([submit(),submit()]),[true,true])
@@ -311,7 +311,7 @@ test('browser-only poker wins survive a failed upload and retry under the origin
   }})
   t.after(()=>{if(previous)Object.defineProperty(globalThis,'localStorage',previous);else Reflect.deleteProperty(globalThis,'localStorage')})
   const db=store()
-  await db.query("INSERT INTO members VALUES ('player','玩家',100,NULL)")
+  await db.query("INSERT INTO members(id,display_name,coin_balance,updated_at) VALUES ('player','玩家',100,NULL)")
   let attempts=0
   t.mock.method(globalThis,'fetch',async (_url:string,init:RequestInit)=>{
     const row=JSON.parse(String(init.body))

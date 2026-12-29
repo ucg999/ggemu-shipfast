@@ -1,4 +1,4 @@
-import { MAX_MEMBER_COIN_BALANCE } from './member-coin-limits.ts'
+import { MEMBER_LIMIT_SQL } from './member-coin-limits.ts'
 import type { DatabaseLike } from './postgres-d1.server'
 import { compareLossContribution, JACKPOT_MIN_ROUND_MS, type JackpotView } from './coin-jackpot-rules.ts'
 import type { OfflineJackpotEvent } from './coin-jackpot-rules.ts'
@@ -131,10 +131,11 @@ export async function finishJackpotRound(db: DatabaseLike, roundId: string, part
         AND (SELECT amount FROM coin_challenge_jackpot WHERE id = 1) > 100
       THEN CASE
         WHEN member_id IS NULL THEN (SELECT amount FROM coin_challenge_jackpot WHERE id = 1)
-        WHEN (SELECT coin_balance FROM members WHERE id = member_id) >= ${MAX_MEMBER_COIN_BALANCE} THEN 0
-        WHEN (SELECT amount FROM coin_challenge_jackpot WHERE id = 1) < ${MAX_MEMBER_COIN_BALANCE} - COALESCE((SELECT coin_balance FROM members WHERE id = member_id), ${MAX_MEMBER_COIN_BALANCE})
-        THEN (SELECT amount FROM coin_challenge_jackpot WHERE id = 1)
-        ELSE ${MAX_MEMBER_COIN_BALANCE} - COALESCE((SELECT coin_balance FROM members WHERE id = member_id), ${MAX_MEMBER_COIN_BALANCE})
+        ELSE COALESCE((SELECT CASE
+          WHEN coin_balance >= ${MEMBER_LIMIT_SQL} THEN 0
+          WHEN (SELECT amount FROM coin_challenge_jackpot WHERE id=1) < ${MEMBER_LIMIT_SQL} - coin_balance
+          THEN (SELECT amount FROM coin_challenge_jackpot WHERE id=1)
+          ELSE ${MEMBER_LIMIT_SQL} - coin_balance END FROM members WHERE id=member_id),0)
       END ELSE 0 END
       WHERE round_id = ? AND participant_key = ? AND status = 'settling'`).bind(deducted, roundId, participant),
     db.prepare(`UPDATE members SET coin_balance = coin_balance + (

@@ -6,6 +6,6 @@ window.GAMES = {
       { tag: ':DSW1', mask: 4, defvalue: 4, value: 0 },
       { tag: ':DSW2', mask: 32, defvalue: 0, value: 32 }
     ],
-    lua: 'wallet.lua?v=2'
+    lua: 'wallet.lua?v=4'
   }
 };

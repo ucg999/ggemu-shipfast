@@ -12,7 +12,7 @@ export const Route = createFileRoute('/api/msaiche')({ server: { handlers: {
     const member = await getMemberFromRequest(request)
     if (!member) return Response.json({ member: null }, { headers: { 'Cache-Control': 'no-store' } })
     const previewBalance = import.meta.env.DEV ? await (await database()).prepare('SELECT coin_balance FROM members WHERE id=?').bind(member.id).first<{ coin_balance: number }>() : null
-    return Response.json({ member: { id: member.id, displayName: member.displayName, coinBalance: Number(previewBalance?.coin_balance ?? member.coinBalance) } }, { headers: { 'Cache-Control': 'no-store' } })
+    return Response.json({ member: { id: member.id, displayName: member.displayName, isVip: member.isVip, coinBalance: Number(previewBalance?.coin_balance ?? member.coinBalance) } }, { headers: { 'Cache-Control': 'no-store' } })
   },
   POST: async ({ request }) => {
     assertSameOrigin(request)

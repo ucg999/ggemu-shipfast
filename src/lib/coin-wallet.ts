@@ -1,10 +1,16 @@
-import { MAX_BROWSER_COIN_BALANCE } from './member-coin-limits.ts'
+import { MAX_BROWSER_COIN_BALANCE, VIP_COIN_BALANCE } from './member-coin-limits.ts'
 import { getCurrentMemberSession, memberServerTime, spendMemberCoinsOptimistic } from './member-client.ts'
 import { getMemberLevel, MEMBER_LEVELS } from './member-level.ts'
 
 export const COIN_BALANCE_STORAGE_KEY = 'game-adventure-coin-balance'
 export const COIN_BALANCE_EVENT = 'game-adventure-coin-balance-change'
 export const MAX_COIN_BALANCE = MAX_BROWSER_COIN_BALANCE
+export function browserCoinLimit() {
+  return getCurrentMemberSession()?.isVip ? VIP_COIN_BALANCE : MAX_BROWSER_COIN_BALANCE
+}
+export function browserCoinCapacity() {
+  return Math.max(0, browserCoinLimit() - readCoinBalance())
+}
 
 export async function withBrowserCoinLock<T>(operation: () => T | Promise<T>): Promise<T> {
   const locks = globalThis.navigator?.locks
@@ -30,7 +36,7 @@ export const COIN_RANKS: ReadonlyArray<CoinRank> = [
   { id: 'diamond', name: '钻石', icon: '/images/ranks/钻石.png', min: 2_000, max: 4_999, multiplier: 5 },
   { id: 'master', name: '大师', icon: '/images/ranks/大师.png', min: 5_000, max: 9_999, multiplier: 6 },
   { id: 'king', name: '王者', icon: '/images/ranks/王者.png', min: 10_000, max: 49_999, multiplier: 8 },
-  { id: 'legend', name: '传奇', icon: '/images/ranks/传奇.png', min: 50_000, max: MAX_COIN_BALANCE, multiplier: 10 },
+  { id: 'legend', name: '传奇', icon: '/images/ranks/传奇.png', min: 50_000, max: VIP_COIN_BALANCE, multiplier: 10 },
 ]
 
 const DAILY_GAME_MULTIPLIER_STORAGE_KEY = 'game-adventure-daily-game-multipliers'
@@ -46,7 +52,7 @@ type DailyGameMultipliers = {
 export function readCoinBalance() {
   try {
     return Math.min(
-      MAX_COIN_BALANCE,
+      VIP_COIN_BALANCE,
       Math.max(0, Math.floor(Number(window.localStorage.getItem(COIN_BALANCE_STORAGE_KEY)) || 0)),
     )
   } catch {
@@ -69,7 +75,7 @@ export function spendMemberCoinBalance(amount: number) {
 export function addCoinBalance(amount: number) {
   if (!Number.isFinite(amount) || amount <= 0) return readCoinBalance()
   const current = readCoinBalance()
-  const next = Math.min(MAX_COIN_BALANCE, current + Math.floor(amount))
+  const next = current + Math.min(Math.max(0, browserCoinLimit() - current), Math.floor(amount))
 
   try {
     window.localStorage.setItem(COIN_BALANCE_STORAGE_KEY, String(next))
@@ -82,7 +88,7 @@ export function addCoinBalance(amount: number) {
 }
 
 export function setCoinBalance(amount: number) {
-  const next = Math.min(MAX_COIN_BALANCE, Math.max(0, Math.floor(Number(amount) || 0)))
+  const next = Math.min(Math.max(readCoinBalance(), browserCoinLimit()), Math.max(0, Math.floor(Number(amount) || 0)))
   try {
     window.localStorage.setItem(COIN_BALANCE_STORAGE_KEY, String(next))
     window.dispatchEvent(new CustomEvent(COIN_BALANCE_EVENT, { detail: next }))
@@ -93,7 +99,7 @@ export function setCoinBalance(amount: number) {
 }
 
 export function getCoinRank(balance = readCoinBalance()) {
-  const safeBalance = Math.min(MAX_COIN_BALANCE, Math.max(0, Math.floor(balance)))
+  const safeBalance = Math.min(VIP_COIN_BALANCE, Math.max(0, Math.floor(balance)))
   return [...COIN_RANKS].reverse().find(rank => safeBalance >= rank.min) ?? COIN_RANKS[0]
 }
 

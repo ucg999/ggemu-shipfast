@@ -1,3 +1,4 @@
+import { coinLimit } from './member-coin-limits.ts'
 import type { DatabaseLike } from './postgres-d1.server'
 import { sha256 } from './member-auth.server'
 
@@ -114,7 +115,7 @@ export async function muAction(db:DatabaseLike,coins:DatabaseLike,user:MuMember,
  const op=buy?buyPrefix+requestId:dayKey(day)
  if(!coins.transaction)throw Error('transaction unavailable')
  return coins.transaction(async tx=>{
-  const member=await tx.prepare('UPDATE members SET coin_balance=coin_balance WHERE id=? RETURNING coin_balance').bind(id).first<{coin_balance:number}>()
+  const member=await tx.prepare('UPDATE members SET coin_balance=coin_balance WHERE id=? RETURNING coin_balance,is_vip').bind(id).first<{coin_balance:number; is_vip:number}>()
   if(!member)throw new VipError('请重新登录')
   const old=await tx.prepare('SELECT amount,reason FROM member_coin_transactions WHERE member_id=? AND idempotency_key=?').bind(id,op).first<{amount:number;reason:string}>()
   if(old){
@@ -129,7 +130,7 @@ export async function muAction(db:DatabaseLike,coins:DatabaseLike,user:MuMember,
   if(!buy&&day!==muDay(now))throw new VipError('日期已变化，请重新兑换')
   const amount=buy?-1000:action==='creation'?10000:1000
   const balance=Number(member.coin_balance)+amount
-  if(balance>999999)throw new VipError('会员币空间不足')
+  if(amount>0&&balance>coinLimit(member.is_vip===1))throw new VipError('会员币空间不足')
   if(balance<0)throw new VipError('会员币不足')
   const reason=buy?(Math.max(now,await vip1(tx,id))+month)+'|MU VIP1 30天':(action==='life'?'MU生命|':'MU创造|')+requestId
   await tx.prepare('UPDATE members SET coin_balance=? WHERE id=?').bind(balance,id).run()

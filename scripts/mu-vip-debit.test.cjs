@@ -2,7 +2,7 @@ const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript')
 const source=fs.readFileSync('src/lib/mu-vip.server.ts','utf8')
-const sandbox={exports:{},require:()=>({}),crypto:globalThis.crypto,TextEncoder,TextDecoder,Uint8Array,DataView,atob,btoa}
+const sandbox={exports:{},require:id=>id==='./member-coin-limits.ts'?require('../src/lib/member-coin-limits.ts'):{},crypto:globalThis.crypto,TextEncoder,TextDecoder,Uint8Array,DataView,atob,btoa}
 vm.runInNewContext(ts.transpileModule(source+'\nexport {checkDebit}',{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,sandbox)
 const check=sandbox.exports.checkDebit
 async function seal(files){
@@ -27,7 +27,7 @@ test('rejects damaged encrypted save',async()=>{const body=await fixture(1472);b
 
 test('VIP2 life and VIP3 creation amounts, shared daily cap and retries',async()=>{
  const {DatabaseSync}=require('node:sqlite'),sql=new DatabaseSync(':memory:')
- sql.exec("CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER);CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key));INSERT INTO members VALUES('a',0),('b',0)")
+ sql.exec("CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER,is_vip INTEGER DEFAULT 0);CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key));INSERT INTO members(id,coin_balance) VALUES('a',0),('b',0)")
  const db={prepare(q){const st=sql.prepare(q);let a=[];return{bind(...v){a=v;return this},async first(){return st.get(...a)},async run(){return{meta:{changes:st.run(...a).changes}}}}}},coins={...db,async transaction(fn){sql.exec('BEGIN');try{let r=await fn(db);sql.exec('COMMIT');return r}catch(e){sql.exec('ROLLBACK');throw e}}}
  // Initialize this database using a fresh module instance.
  const box={...sandbox,exports:{}}

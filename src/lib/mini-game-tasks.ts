@@ -1,6 +1,7 @@
+import { browserCoinCapacity, browserCoinLimit } from './coin-wallet.ts'
 import {claimAccountCheckinReward,readAccountCheckinSnapshot} from './account-checkin-client.ts'
 import { getCurrentMemberSession } from './member-client.ts'
-import { COIN_BALANCE_STORAGE_KEY, COIN_BALANCE_EVENT, MAX_COIN_BALANCE, readCoinBalance, withBrowserCoinLock } from './coin-wallet.ts'
+import { COIN_BALANCE_STORAGE_KEY, COIN_BALANCE_EVENT, readCoinBalance, withBrowserCoinLock } from './coin-wallet.ts'
 
 export const MINI_TASK_EVENT = 'ucg-mini-tasks-changed'
 export const MINI_TASK_KEY = 'ucg-mini-game-tasks-v1'
@@ -38,7 +39,7 @@ function recover(): MiniTaskState {
   const journal = readJournal()
   if (journal.pending) {
     const { before, after } = journal.pending
-    if (!Number.isSafeInteger(before) || !Number.isSafeInteger(after) || after <= before || after > MAX_COIN_BALANCE) throw Error('奖励记录异常，请反馈问题。')
+    if (!Number.isSafeInteger(before) || !Number.isSafeInteger(after) || after <= before || after > browserCoinLimit()) throw Error('奖励记录异常，请反馈问题。')
     const balance = readCoinBalance()
     if (balance !== before && balance !== after) throw Error('上次任务奖励需要核对，请保留浏览器数据并反馈问题。')
     if (balance === before) {
@@ -71,7 +72,7 @@ export async function claimMiniReward(key: MiniReward) {
     const eligible = miniTaskEligible(state)
     if (!eligible[key]) throw Error(key === 'login' ? '请先登录网站。' : '请先完成任务。')
     const rewards = { login: 5, start: 10, three: 20, favorite: 10, random: 100 }
-    const before = readCoinBalance(), amount = Math.min(rewards[key], 2000 - state.earned, MAX_COIN_BALANCE - before)
+    const before = readCoinBalance(), amount = Math.min(rewards[key], 2000 - state.earned, browserCoinCapacity())
     if (amount <= 0) throw Error('今日奖励或浏览器游戏币已达上限。')
     const next: MiniTaskState = { ...state, claims: { ...state.claims, [key]: true }, earned: state.earned + amount }
     if (key === 'random') { next.randomClaims = (state.randomClaims ?? 0) + 1; next.claims.random = next.randomClaims >= 5 }

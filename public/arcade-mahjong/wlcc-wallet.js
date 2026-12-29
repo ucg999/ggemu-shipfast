@@ -18,7 +18,7 @@
  var member=null,accountReady=false,accountPromise=null,syncBusy=false,prepareBusy=false,nextDelivery=0,nextRetry=0,stockOwner=null,fundsEmpty=false;
  function uuid(key){var value=localStorage.getItem(key);if(!value){value=crypto.randomUUID();localStorage.setItem(key,value);}return value;}
  var guest=uuid('raiden-web-guest'),device=uuid('raiden-web-device');
- function read(){return Math.max(0,Math.min(999999,Math.floor(Number(localStorage.getItem(BALANCE))||0)));}
+ function read(){return Math.max(0,Math.min(9999999,Math.floor(Number(localStorage.getItem(BALANCE))||0)));}
  function write(value){localStorage.setItem(BALANCE,String(value));window.dispatchEvent(new CustomEvent('game-adventure-coin-balance-change',{detail:value}));}
  function notice(text){var status=document.getElementById('status');if(!status)return;status.textContent=text;status.style.display='block';setTimeout(function(){status.style.display='none';},3500);}
  var localTail=Promise.resolve();
@@ -88,7 +88,7 @@
   if(receipt.memberId!==(member?member.id:null))throw Error('请恢复原账号后继续领奖');
   var result=await post({action:'claim-week',period:period,requestId:receipt.requestId,expectedMember:receipt.memberId});
   if(result.destination==='browser'){
-   if(receipt.state==='pending'){receipt.before=read();receipt.after=receipt.before+Number(result.amount);if(receipt.after>999999)throw Error('浏览币空间不足，请先使用游戏币再领奖');receipt.state='prepared';localStorage.setItem(key,JSON.stringify(receipt));}
+   if(receipt.state==='pending'){receipt.before=read();receipt.after=receipt.before+Number(result.amount);if(receipt.after>(member?.isVip ? 9999999 : 999999))throw Error('浏览币空间不足，请先使用游戏币再领奖');receipt.state='prepared';localStorage.setItem(key,JSON.stringify(receipt));}
    var balance=read();if(balance!==receipt.before&&balance!==receipt.after)throw Error('领奖中断后余额已变化，请联系站长核对');if(balance===receipt.before)write(receipt.after);
   }
   receipt.state='done';localStorage.setItem(key,JSON.stringify(receipt));return result.destination==='browser'?'1000币已存入浏览器':'1000币已存入会员账号';

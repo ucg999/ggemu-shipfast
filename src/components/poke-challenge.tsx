@@ -4,7 +4,7 @@ import { BASES,POKEMON,TYPES,catalogNumber,catalogRegion,DEX_REGIONS,ballSprite,
 import { challengeEnrollmentIssue } from '#/lib/poke-challenge'
 import type { ChallengeInput,ChallengeView } from '#/lib/poke-challenge-store'
 import { getMemberSession,requestMemberLogin } from '#/lib/member-client'
-import { COIN_BALANCE_EVENT, MAX_COIN_BALANCE, readCoinBalance } from '#/lib/coin-wallet'
+import { COIN_BALANCE_EVENT, browserCoinCapacity } from '#/lib/coin-wallet'
 import { flushBrowserReturns, restoreBrowserCoins } from '#/lib/browser-game-returns'
 import './poke-challenge.css'
 import { PokeTeamDragCard } from './poke-team-drag-card'
@@ -85,7 +85,7 @@ export function PokeChallenge({owned,initialTeam,memberId,onClose,onBalance,loca
   working.current=true;setBusy(true);setError('');setConfirmJoin(false)
   try{
    if(input.action==='exit'&&input.browserCapacity===undefined){
-    const browserCapacity=MAX_COIN_BALANCE-readCoinBalance()
+    const browserCapacity=browserCoinCapacity()
     if(browserCapacity===0&&(view?.own?.bankroll??0)>0)throw new Error('浏览器游戏币袋已满，请先使用部分游戏币再取回')
     input={action:'exit',browserCapacity}
    }

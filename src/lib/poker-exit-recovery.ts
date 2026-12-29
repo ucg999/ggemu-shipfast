@@ -1,7 +1,6 @@
+import { browserCoinCapacity } from './coin-wallet.ts'
 import { flushPokerResults } from './poker-results.ts'
 import { restoreBrowserCoins } from './browser-game-returns.ts'
-import { MAX_BROWSER_COIN_BALANCE } from './member-coin-limits.ts'
-import { readCoinBalance } from './coin-wallet.ts'
 
 let pending: Promise<void> | null = null
 
@@ -43,7 +42,7 @@ export function flushPokerExitReturns() {
         if (!body && snapshot?.visitId) {
           body = { operationId: crypto.randomUUID(), expectedMember: owner, visitId: snapshot.visitId,
             roundId: snapshot.state?.id ?? null, input: { action: 'exit',
-              browserCapacity: MAX_BROWSER_COIN_BALANCE - readCoinBalance(), offline: snapshot } }
+              browserCapacity: browserCoinCapacity(), offline: snapshot } }
           localStorage.setItem(exitKey, JSON.stringify(body))
         }
         if (!body) return
