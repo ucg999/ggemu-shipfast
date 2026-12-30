@@ -85,8 +85,12 @@ export async function serveMu(request: Request, path: string) {
       if (request.headers.get('x-mu-account') !== user.scope) return fail(403)
       if (!request.headers.get('content-type')?.startsWith('application/json')) return fail(415)
       const size = Number(request.headers.get('content-length'))
-      if (!size || size > 4096) return fail(413)
-      return Response.json(await recordHero(leaderboardDb(), user.scope, await request.json()), { headers })
+      // Current character saves are 4860 bytes (6480 Base64 characters).
+      // Keep a bounded envelope for names and appearance, including actual body size.
+      if (!size || size > 8192) return Response.json({error:'转生存档过大，请刷新游戏后重试'}, {headers,status:413})
+      const body = await request.text()
+      if (new TextEncoder().encode(body).length > 8192) return Response.json({error:'转生存档过大，请刷新游戏后重试'}, {headers,status:413})
+      return Response.json(await recordHero(leaderboardDb(), user.scope, JSON.parse(body)), { headers })
     } catch (e) {
       if (e instanceof VipError) return Response.json({error:e.message}, {headers,status:409})
       return fail(503)

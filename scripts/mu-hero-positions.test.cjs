@@ -102,6 +102,20 @@ const empty=await api.defeatWild(db,{seat:fights[0].seat,revision:0,receipt:cryp
 assert.deepEqual(empty,{slot:-1,retired:0,revive:0})
 assert.equal((await api.wildHeroes(db,-1))[0].deaths,1)
 assert.deepEqual(await api.recordHero(db,'test',{...req,mode:'verify',...repair}),{verified:true})
+// Modern saves include the shared bags and permanent golden summon unlock mask.
+for(const length of [1652,4856,4860]){
+ const expanded=Buffer.alloc(length);save.copy(expanded);
+ const retry={...req,save:expanded.toString('base64')};
+ assert.deepEqual(await api.recordHero(db,'test',retry),repair);
+ const id='Bag'+length;expanded.fill(0,19,30);expanded.write(id,19);
+ expanded.fill(255,88,208);expanded.writeUInt32LE(length-1,1308);expanded.writeUInt32LE(length,1336);
+ expanded.writeUInt32LE(1,1460);expanded.writeUInt32LE(0x48554e55,1468);
+ const submit={id,title:id,next:'New'+length,look:'60'+'00'.repeat(18),livePreview:true,save:expanded.toString('base64')};
+ const record=await api.recordHero(db,'bag-test',submit);
+ assert.deepEqual(await api.recordHero(db,'bag-test',submit),record);
+ assert.equal((await api.heroBoard(db)).filter(h=>h.title===id).length,1);
+}
+await assert.rejects(api.recordHero(db,'test',{...req,save:Buffer.alloc(4861).toString('base64')}),/数据不完整/);
 }finally{sql.close()}});
 
 

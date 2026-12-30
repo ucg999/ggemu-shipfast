@@ -140,7 +140,7 @@ export async function recordHero(db: DatabaseLike, owner: string, input: unknown
   if (typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,10}$/.test(id)||
       typeof title!=='string'||!/^[一-鿿a-zA-Z0-9_-]{1,10}$/.test(title)||
       typeof look!=='string'||!/^[0-9a-f]{22}(0[0-9a-f]){8}$/.test(look)||
-      typeof save!=='string'||save.length>2176) throw bad()
+      typeof save!=='string'||save.length>6480) throw bad() // 4860-byte save with extra bags and golden summons
   if (typeof next!=='string'||!/^[一-鿿a-zA-Z0-9]{1,10}$/.test(next)||
       !/^.{4,10}$/.test(next.replace(/[一-鿿]/g,'xx'))||/^Z[QT][A-Z0-9]{8}$/i.test(next)||
       next.toLowerCase()===title.toLowerCase()) throw new VipError('请使用不同的新名字，长度 4～10 格，汉字占两格')
