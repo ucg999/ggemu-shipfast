@@ -384,7 +384,19 @@ export function MemberAccountButton({ locale }: { locale: Locale }) {
                   {member.isVip && (
                     <div className="mt-2 text-xs leading-5 text-amber-900">
                       <p className="font-semibold">{english ? 'VIP · ' + dailyGift + ' member coins automatically credited daily' : 'VIP · 每天自动赠送 ' + dailyGift + ' 会员币'}</p>
-                      <p>{english ? 'Playtime counts twice toward your account total and level' : '游玩 1 分钟，账号累计时长和升级进度计 2 分钟'}</p>
+                      <p className="tabular-nums">
+                        {member.vipUntilMs == null ? (english ? 'VIP · No expiration' : 'VIP 长期有效') : (
+                          <>
+                            {english ? 'VIP expires ' : 'VIP 到期时间：'}
+                            <time dateTime={new Date(member.vipUntilMs).toISOString()}>
+                              {new Date(member.vipUntilMs).toLocaleString(locale, {
+                                timeZone: 'Asia/Shanghai', dateStyle: 'medium', timeStyle: 'medium', hourCycle: 'h23',
+                              })}
+                            </time>
+                            {english ? ' (Beijing time)' : '（北京时间）'}
+                          </>
+                        )}
+                      </p>
                       <p>{english ? 'Each wallet holds up to 9,999,999 coins' : '浏览币和会员币上限各为 9,999,999'}</p>
                     </div>
                   )}
