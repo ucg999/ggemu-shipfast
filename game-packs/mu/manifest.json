@@ -18,7 +18,7 @@
       "hash": "71c236e1631935f9eaae9234c8423b08997a39fa5046f814ab497b43c21e0888"
     },
     "personal.js": {
-      "hash": "3c766030161023bb676a1cd3c3c327eab64832d72b92ba72ac67d78bee3973ff"
+      "hash": "c3b1108b5c1a1e2ac2dee0f926d941eb484c52311eb38b88edf99a1ed7e66cde"
     },
     "game.html": {
       "hash": "81d322d66cc9360f1760006b58658f05cccb397640693668fff4b9ff9b79bba6"
@@ -81,10 +81,10 @@
       "hash": "e5dffa93d0b478964bf6e0f0af3636a57508d3f6927f608824260477484b498a"
     },
     "gear/muserver.js": {
-      "hash": "2e1f7bff38fb465a5a30e5b04f4b10632ed1c14f64f188302ffd94e2ccb2259c"
+      "hash": "412eb16590e0db419881659697a85cd47c2f03007f40738d1c38e79f6ca923f4"
     },
     "gear/muserver.wasm": {
-      "hash": "2fecadc39080db1992f55eb97c87d06c100cf309f4952edfb0362c80a6148718"
+      "hash": "e3ef58c9c265650ec0728d11991e1578be1cae13bf17c978d1ab4d32bbffb073"
     },
     "favicon.ico": {
       "hash": "2ccde69d4327a7d8861d192276a16617cd47c13a142a7805cb080cd7a60f56c9"
