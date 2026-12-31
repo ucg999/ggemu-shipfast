@@ -5,6 +5,7 @@ import { COIN_ENTERTAINMENT_GAMES } from './coin-entertainment-games.ts'
 
 // New library entries must add an audited integration here before release.
 const custom: Record<string,string> = {
+ 'coin-xfkddz':'public/arcade-xfkddz/wallet.js',
  'coin-iqblocka':'public/arcade-iqblocka/wallet.js',
  'coin-shuihu':'public/arcade-shuihu/wallet.js',
  'coin-kitchen':'public/kitchen/account.js',

@@ -1,0 +1,28 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;background:#101215;color:#f4f2ed;font:14px system-ui,sans-serif}
+body{margin:0;overscroll-behavior:none}
+main{margin:auto;min-height:100dvh;width:min(100%,850px);display:flex;flex-direction:column;justify-content:center;gap:10px;padding:max(env(safe-area-inset-top),10px) 10px max(env(safe-area-inset-bottom),10px)}
+.screen{position:relative;align-self:center;width:min(100%,max(270px,calc((100dvh - 306px)*1.33333)));aspect-ratio:4/3;background:#000;box-shadow:0 0 0 1px #393e45;border-radius:8px;overflow:hidden}
+canvas{display:block;width:100%!important;height:100%!important;image-rendering:pixelated}
+#loading:not([hidden]){position:absolute;inset:0;display:grid;place-content:center;background:#12151b;color:#f7ce80}
+.panel{width:min(100%,650px);margin:0 auto}
+header,.row{display:grid;align-items:center;gap:8px;background:#252a31;border:1px solid #3e444e;border-radius:12px;padding:8px;margin-bottom:8px}
+header{grid-template-columns:1fr 1fr auto auto;font-size:13px;color:#d1d4d9;padding:0 2px;background:none;border:none}
+b{color:#ffd486;font-variant-numeric:tabular-nums}
+.row{grid-template-columns:repeat(3,minmax(0,1fr))}
+.money{grid-template-columns:repeat(4,minmax(0,1fr))}
+.actions{grid-template-columns:1fr .8fr 1.2fr;font-size:clamp(12px,3.7vw,16px)}.actions button{font-size:inherit;white-space:nowrap}
+button,select{cursor:pointer;touch-action:manipulation;user-select:none;min-height:45px;padding:4px;border:1px solid #fff9;border-radius:9px;color:#292724;background:linear-gradient(#fffef5,#dbd8cb);box-shadow:inset 0 -3px #0002,0 3px #68665e;font:700 16px system-ui}
+button:disabled,select:disabled{opacity:.57;cursor:default}
+button:active:enabled,.pressed{transform:translateY(2px);filter:brightness(.88)}
+.money button,.money select,header button,dialog button{font-size:14px;color:white;background:linear-gradient(#967446,#604a30);border-color:#c39d66;box-shadow:inset 0 -3px #0002,0 3px #392817}
+.money select{min-width:0;text-align:center;font-variant-numeric:tabular-nums;padding-inline:1px}
+.money option{background:#252a31;color:#fff}
+header button{min-height:32px;font-size:12px;padding:4px 9px}
+button[data-key=select],button[data-key=bet]{background:linear-gradient(#ffef99,#f7aa12);box-shadow:inset 0 -3px #0002,0 3px #804415;color:#492b05}
+button.start{background:linear-gradient(#e86f53,#a33828);color:white;box-shadow:inset 0 -3px #0002,0 3px #67271c;border-color:#ff9c7f}
+#notice{text-align:center;min-height:18px;font-size:12px;color:#ffd58e;margin:0}
+dialog{color:#fff;border:1px solid #565c63;background:#252a31;border-radius:14px;max-width:min(90vw,390px)}
+dialog::backdrop{background:#000a}dialog button{padding:6px 12px;margin-right:8px}
+@media(max-width:370px){header{font-size:11px;gap:4px}header button{padding:3px 6px}.money button,.money select{font-size:12px}.row{gap:6px;padding:6px}}
+@media(orientation:landscape) and (max-height:540px){main{width:100%;flex-direction:row;align-items:center}.screen{width:min(49%,calc((100dvh - 26px)*1.33333));flex:none}.panel{min-width:0}.row{padding:5px;gap:5px}header{font-size:11px;gap:4px}button,select{min-height:38px;font-size:14px}header button{padding:2px 5px}}

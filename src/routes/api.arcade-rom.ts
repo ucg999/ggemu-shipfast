@@ -37,7 +37,12 @@ let dahuaxyRom:Uint8Array|undefined
 let rom:Uint8Array|undefined
 const load=()=>rom??=(Uint8Array.from(atob(encoded.trim()),c=>c.charCodeAt(0)))
 const configuration=()=>import.meta.env.DEV?{...env,ROM_ACCESS_SECRET:env.ROM_ACCESS_SECRET||process.env.ROM_ACCESS_SECRET}:env
-const activeHandle=({request}:{request:Request})=>new URL(request.url).searchParams.get('game')==='qiandd'?protectedRom(request,configuration() as unknown as RomEnvironment,loadQianddRom,Date.now(),'qiandd'):
+import xfkddzEncoded from '#/lib/private/xfkddz.encrypted.base64?raw'
+let xfkddzBytes:Promise<Uint8Array>|undefined
+const loadXfkddzRom=()=>xfkddzBytes??=decryptRom(xfkddzEncoded,import.meta.env.DEV?process.env.XYDN_ROM_KEY:(env as unknown as {XYDN_ROM_KEY?:string}).XYDN_ROM_KEY,'xfkddz').catch(error=>{xfkddzBytes=undefined;throw error})
+const activeHandle=({request}:{request:Request})=>new URL(request.url).searchParams.get('game')==='xfkddz'
+ ? protectedRom(request,configuration() as unknown as RomEnvironment,loadXfkddzRom,Date.now(),'xfkddz')
+ : new URL(request.url).searchParams.get('game')==='qiandd'?protectedRom(request,configuration() as unknown as RomEnvironment,loadQianddRom,Date.now(),'qiandd'):
 new URL(request.url).searchParams.get('game')==='meirenxj'?protectedRom(request,configuration() as unknown as RomEnvironment,loadMeirenxjRom,Date.now(),'meirenxj'):
 new URL(request.url).searchParams.get('game')==='baowang'?protectedRom(request,configuration() as unknown as RomEnvironment,loadBaowangRom,Date.now(),'baowang'):
  new URL(request.url).searchParams.get('game')==='cjbq'?protectedRom(request,configuration() as unknown as RomEnvironment,loadCjbqRom,Date.now(),'cjbq'):new URL(request.url).searchParams.get('game')==='xydn'?protectedRom(request,configuration() as unknown as RomEnvironment,loadXydnRom,Date.now(),'xydn'):new URL(request.url).searchParams.get('game')==='sdmg2641c' ? protectedRom(request, configuration() as unknown as RomEnvironment, ()=>sdmg2641cBytes??=Uint8Array.from(atob(sdmg2641cEncoded),c=>c.charCodeAt(0)),Date.now(),'sdmg2641c') : new URL(request.url).searchParams.get('game')==='ougonhaib1' ? protectedRom(request, configuration() as unknown as RomEnvironment, ()=>ougonhaib1Bytes??=Uint8Array.from(atob(ougonhaib1Encoded),c=>c.charCodeAt(0)),Date.now(),'ougonhaib1') : new URL(request.url).searchParams.get('game')==='tenkaibb'

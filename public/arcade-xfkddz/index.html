@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>新疯狂斗地主（两副牌）</title>
+<link rel="stylesheet" href="/shared/arcade-interface-lock.css?v=settings3">
+<link rel="stylesheet" href="style.css?v=down2">
+<link rel="preload" href="core.js?v=6992f426" as="script">
+<link rel="modulepreload" href="/shared/jzcf-wallet-journal.js">
+<link rel="modulepreload" href="/shared/machine-return.js?v=xfkddz1">
+<script src="/shared/hourly-data.js?v=6"></script>
+<script defer src="/shared/arcade-interface-lock.js?v=settings3"></script>
+<script defer src="/shared/member-access.js?v=hourly-exit-1"></script>
+<script defer src="/shared/member-game-gate.js?v=guest5-audit2"></script>
+<script defer src="/shared/coin-net-rank.js?v=single-1" data-game="coin-xfkddz"></script>
+<script src="/shared/arcade-core-cache.js?v=repair1"></script>
+<script src="/shared/mahjong-pair-rom-cache.js?v=protected-1"></script>
+<script src="/shared/arcade-low-power.js?v=save-fee10-20261206" data-frameskip="0"></script>
+</head>
+<body>
+<main>
+<section class="screen"><canvas id="canvas" width="512" height="384" aria-label="新疯狂斗地主两副牌"></canvas>
+<div id="loading" role="status">游戏正在启动…</div></section>
+<section class="panel">
+<header><span>浏览币 <b id="balance">—</b></span><span>游戏分 <b id="credit">—</b></span>
+<button id="coin-net-open">排行榜</button><button id="exit">退出游戏</button></header>
+<div class="row money">
+<select id="coin-amount" aria-label="投币数量">
+<option value="1">1 币</option><option value="10">10 币</option>
+<option value="100">100 币</option><option value="1000">1000 币</option>
+</select>
+<button id="deposit" disabled>投币</button>
+<button id="refund" disabled>退币</button><button data-key="bet" disabled>押分</button>
+</div>
+<div class="row">
+<button data-key="left" disabled>◀ 左移</button><button data-key="select" disabled>选牌</button>
+<button data-key="right" disabled>右移 ▶</button>
+</div>
+<div class="row actions">
+<button data-key="pass" disabled>不出 / 加倍</button><button data-key="down" aria-label="方向下，比倍" disabled>↓ 比倍</button><button class="start" data-key="start" disabled>开始 / 出牌</button>
+</div>
+<p id="notice" role="status"></p>
+</section>
+</main>
+<dialog id="leave"><h2>退出游戏？</h2><p>牌局尚未结束。现在退出会放弃本局全部游戏分。</p>
+<form method="dialog"><button>继续玩</button><button value="leave">放弃并退出</button></form></dialog>
+<script type="application/x-member-game" data-member-type="module" data-member-src="wallet.js?v=down2"></script>
+<script type="application/x-member-game" data-member-src="player.js?v=bet50"></script>
+<script type="application/x-member-game" data-member-type="module" data-member-src="playtime.js"></script>
+</body>
+</html>
