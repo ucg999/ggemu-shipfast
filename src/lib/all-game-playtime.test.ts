@@ -12,7 +12,7 @@ const standalone=(p:string)=>read(p).replace(/^import .*;\r?\n/gm,'').replace(/^
 test('every coin-library entry has independent and member time coverage, never wanted time',()=>{
  for(const game of COIN_ENTERTAINMENT_GAMES){
   if('route' in game){assert.equal(isMemberGameRoute('/zh-CN/'+game.route),true,game.id);assert.equal(getWantedGameSurface('/zh-CN/'+game.route,''),null,game.id);continue}
-  const entry=game.id==='coin-kof97boss'?'kof97-boss/assets/playtime.js':game.id==='coin-fruit'?'arcade-msaiche/account-clock.js':'shared/wanted-static-game.js'
+  const entry=game.id==='coin-xfkddz'?'arcade-xfkddz/playtime.js':game.id==='coin-kof97boss'?'kof97-boss/assets/playtime.js':game.id==='coin-fruit'?'arcade-msaiche/account-clock.js':'shared/wanted-static-game.js'
   const html=read(game.path.slice(1))
   assert.equal(getCoinPlaytimeGameId(game.path),game.id)
   const inline=html.match(/<script type="module">import \{startMemberGameplayClock\} from ['"]\/shared\/member-static-playtime\.js\?v=[^'"]+['"];([^<]+)<\/script>/)
