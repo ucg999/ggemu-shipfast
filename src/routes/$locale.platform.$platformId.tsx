@@ -157,6 +157,7 @@ export const Route = createFileRoute('/$locale/platform/$platformId')({
         { title: copy.seoTitle },
         { name: 'description', content: copy.description },
         ...(loaderData?.modeId === 'mahjong' ? [{ name: 'keywords', content: getMahjongKeywords(locale) }] : []),
+        ...(classic && locale === 'zh-CN' ? [{ name: 'keywords', content: '经典老游戏, GTA系列, 侠盗猎车手, GTA5网页版, GTA3自由城, 罪恶都市, 圣安地列斯, 仙剑奇侠传, 大富翁' }] : []),
         { property: 'og:title', content: copy.seoTitle },
         { property: 'og:description', content: copy.description },
         { property: 'og:type', content: 'website' },

@@ -150,7 +150,11 @@ function truncateText(value: string, maxLength: number) {
 
 export function buildGameDetailSeo(game: PublicGame, locale: Locale) {
   const priority = getPriorityGameSeo(game, locale)
-  if (priority) return { title: priority.title, description: priority.description, keywords: game.keywords || '' }
+  if (priority) return {
+    title: priority.title,
+    description: priority.description,
+    keywords: [priority.keywords, game.keywords].filter(Boolean).join(', '),
+  }
   const name = game.name?.trim() || 'Retro Game'
   const platform = game.platform?.trim()
   const year = game.released_year?.trim()

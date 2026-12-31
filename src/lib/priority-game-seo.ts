@@ -1,6 +1,26 @@
 import type { PublicGame } from './ggemu'
 export const PRIORITY_GAME_SEO_UPDATED_AT = '2026-11-26'
-export const PRIORITY_GAME_SEO:Record<string,{updatedAt?:string;title:string;description:string;intro:string;faqs:{question:string;answer:string}[]}>={
+type GameSeoProfile = {
+ updatedAt?: string
+ title: string
+ description: string
+ keywords?: string
+ intro: string
+ faqs: { question: string; answer: string }[]
+}
+export const PRIORITY_GAME_SEO: Record<string, GameSeoProfile> = {
+ 'grand-theft-auto-v-html5-2013': {
+  updatedAt: '2026-12-31',
+  title: 'GTA 5 网页版在线玩｜侠盗猎车手 5（GTA V）操作指南',
+  description: '在浏览器中打开 GTA 5 网页版（Grand Theft Auto V）。查看《侠盗猎车手 5》的 HTML5 游戏入口，了解如何开始游戏、确认驾驶按键，以及怎样区分网页版和 Switch 移植版。',
+  keywords: 'GTA 5, GTA5网页版, GTA V, 侠盗猎车手5在线玩, 侠盗飞车5, Grand Theft Auto V',
+  intro: '想在浏览器里玩《侠盗猎车手 5》？本页是标有 HTML5 的 GTA 5 网页版入口。点击「开始游戏」，等资源加载完成后，先在操作说明里找到上下车和刹车键，再开车去探索洛圣都。',
+  faqs: [
+   { question: 'GTA 5、GTA V 和侠盗猎车手 5 是同一款游戏吗？', answer: '是的。GTA 是 Grand Theft Auto 的缩写，罗马数字 V 代表 5。本站收录了不同平台的版本，选择时请看游戏名称旁的平台标记。' },
+   { question: '怎么区分 GTA 5 网页版和 Switch 移植版？', answer: '想直接在浏览器中启动游戏，选择标有 HTML5 的本页。想查看 Switch 移植版资料，可以在经典老游戏专题的 GTA 系列中选择标有 Switch 的条目。' },
+   { question: 'GTA 5 网页版加载后按键没反应怎么办？', answer: '先等加载画面结束，再点击游戏画面，让键盘输入回到游戏中。步行和驾驶的按键可能不同，请打开当前版本的操作说明，分别确认移动、上下车和刹车键。' },
+  ],
+ },
  'kartrider-html5-2026': {
   updatedAt: '2026-12-27',
   title: '跑跑卡丁车网页版在线玩｜免下载 HTML5 赛车与漂移技巧',
@@ -68,7 +88,7 @@ export const PRIORITY_GAME_SEO:Record<string,{updatedAt?:string;title:string;des
   intro:'这里是拳皇97大蛇版（KOF97 Plus）的独立入口，与街机原版分开提供。改版中的可选角色与游戏规则请以实际选人界面为准；想体验原版规则，可以通过下方链接切换到拳皇97街机原版。',
   faqs:[{question:'拳皇97大蛇版是原版吗？',answer:'不是同一个版本。本站把KOF97 Plus大蛇版与拳皇97街机原版分别提供，方便按自己的偏好选择。'},{question:'大蛇版怎样选择隐藏角色？',answer:'先完成投币并进入选人界面，查看当前改版实际提供的角色。不同改版的角色和选择方法可能不同，不保证所有版本使用相同秘技。'},{question:'拳皇97大蛇版和原版使用同一份存档吗？',answer:'不同版本可能使用不同ROM或核心状态，请分别保存，不要直接混用即时存档。'}]}
 }
-const kartEnglish = {
+const kartEnglish: GameSeoProfile = {
  updatedAt: '2026-12-23',
  title: 'Play KartRider Online | Browser Racing & Drifting Guide',
  description: 'Play KartRider in your browser with no client download. Learn when to drift, how to avoid the outside wall and how to carry speed onto the straight.',

@@ -28,6 +28,11 @@ export function PriorityGameOverview({game,locale}:{game:PublicGame;locale:Local
  return <section className="max-w-5xl rounded-box border border-base-300 bg-base-100 p-5 sm:p-7">
   <h2 className="text-lg font-semibold">在线游玩与版本说明</h2>
   <p className="mt-3 text-sm leading-7 text-base-content/80">{profile.intro}</p>
-  <nav aria-label="相关经典游戏" className="mt-4 flex flex-wrap gap-3 text-sm">{Object.entries(PRIORITY_GAME_SEO).filter(([id])=>id!==game.url_slug).map(([id,entry])=><a className="text-primary underline underline-offset-4" key={id} href={`/${locale}/games/${id}`}>{entry.title.split('｜')[0]}</a>)}</nav>
+  <nav aria-label="相关经典游戏" className="mt-4 flex flex-wrap gap-3 text-sm">
+   {locale === 'zh-CN' && /^(grand-theft-auto-|vice-city-|san-andreas-)/.test(game.url_slug ?? '') && (
+    <a className="text-primary underline underline-offset-4" href="/zh-CN/platform/classic#guide-gta">GTA 系列游戏与版本对照</a>
+   )}
+   {Object.entries(PRIORITY_GAME_SEO).filter(([id])=>id!==game.url_slug).map(([id,entry])=><a className="text-primary underline underline-offset-4" key={id} href={`/${locale}/games/${id}`}>{entry.title.split('｜')[0]}</a>)}
+  </nav>
  </section>
 }
