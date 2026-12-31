@@ -42,6 +42,10 @@ export function ExclusiveAccess({ lang, children }: { lang: Locale; children: Re
     const clear = () => { ++revision; setAllowed(null) }
     const sessionChanged = (event: Event) => {
       if (!(event as CustomEvent<MemberSession | null>).detail?.isVip) {
+        if (import.meta.env.DEV && import.meta.env.MODE === 'local-preview') {
+          void verify()
+          return
+        }
         ++revision
         setAllowed(false)
       }

@@ -4,8 +4,18 @@ const exclusiveGames = [
   ['excelsior', '6a8fd92d407b36a9717cbf4c', 'excelsior-arcade-1995', '美女打钻', '美女打鑽', '美女打砖', '美女打磚'],
 ] as const
 
+export const exclusiveArcadeRoutes = exclusiveGames.map(([, id, slug]) => ({ id, slug }))
 export const exclusiveQueries = exclusiveGames.map(([query]) => query)
-const identifiers = new Set<string>(exclusiveGames.flat())
+// A local disc has no upstream catalog entry. Never search the external API for it.
+export const yakyukenId = 'yakyuken-special-ps1'
+export const yakyukenPath = '/api/yakyuken/'
+export const yakyukenGame = {
+  _id: yakyukenId, url_slug: yakyukenId, name: '野球拳 SPECIAL', original_name: 'Yakyuken Special',
+  platform: 'PlayStation 1', keywords: '野球拳,石头剪刀布,猜拳,PS1,PSX,じゃんけん',
+  game_cover: yakyukenPath + 'cover.png',
+}
+const identifiers = new Set<string>([...exclusiveGames.flat(), yakyukenId,
+  yakyukenGame.name.toLowerCase(), yakyukenGame.original_name.toLowerCase(), '野球拳'])
 type GameIdentity = { id?: string; _id?: string; url_slug?: string; name?: string; original_name?: string }
 
 function matches(value?: string) {
@@ -23,6 +33,7 @@ export function isExclusiveGame(game?: string | GameIdentity) {
 }
 
 export function isExclusivePath(path: string) {
+  if (path.startsWith(yakyukenPath)) return true
   const parts = path.split('/').filter(Boolean)
   return (parts[1] === 'platform' && parts[2] === 'coin') || (parts[1] === 'games' && matches(parts[2]))
 }

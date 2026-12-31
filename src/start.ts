@@ -95,6 +95,9 @@ const responsePolicy = createMiddleware().server(async ({ next, request }) => {
     } : {}),
     ...(cacheControl ? { 'Cache-Control': cacheControl } : {}),
     ...(exclusivePage ? exclusiveHeaders : {}),
+    ...(url.pathname.startsWith('/api/yakyuken/') ? {
+      'Content-Security-Policy': "default-src 'self'; connect-src 'self' blob:; script-src 'self' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+    } : {}),
     ...(url.pathname.startsWith('/api/mu/') ? {
       'Cache-Control': 'private, no-store',
       'Content-Security-Policy': securityHeaders['Content-Security-Policy'].replace("script-src 'self' 'unsafe-inline' https:", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'"),

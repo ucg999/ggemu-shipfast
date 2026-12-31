@@ -8,6 +8,7 @@ import { libraryUpdatesPlugin } from './scripts/library-updates.mjs'
 import { nativeGameLoadingPlugin } from './scripts/native-game-loading.mjs'
 import { loadLocalPreviewRomSecret } from './scripts/local-preview-rom-env.mjs'
 import { aiVoicePreviewPlugin } from './scripts/ai-voice-preview.mjs'
+import { yakyukenPreviewPlugin } from './scripts/yakyuken-preview.mjs'
 
 function cloudflareWorkersClientShim(localPreview = false): Plugin {
   const moduleId = '\0cloudflare-workers-client-shim'
@@ -44,6 +45,7 @@ const config = defineConfig(({ mode }) => {
     exclude: ['@tanstack/router-core', 'seroval', 'seroval-plugins'],
   },
   plugins: [
+    mode === 'local-preview' && yakyukenPreviewPlugin(),
     aiVoicePreviewPlugin(),
     nativeGameLoadingPlugin(),
     libraryUpdatesPlugin(),

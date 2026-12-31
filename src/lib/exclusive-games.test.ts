@@ -1,7 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isExclusiveGame, isExclusivePath } from './exclusive-games.ts'
+import { exclusiveQueries, isExclusiveGame, isExclusivePath, yakyukenGame, yakyukenPath } from './exclusive-games.ts'
 import { hourlyApiResponse } from './hourly-api-cache.server.ts'
+
+test('local PS1 disc stays exclusive without adding an upstream query', () => {
+  assert.ok(isExclusiveGame(yakyukenGame))
+  assert.ok(isExclusiveGame(yakyukenGame.name))
+  assert.ok(isExclusivePath(yakyukenPath + 'EBOOT.PBP'))
+  assert.ok(isExclusivePath('/zh-CN/games/' + yakyukenGame.url_slug))
+  assert.ok(!exclusiveQueries.some(query => query.includes('yakyuken')))
+})
 
 test('VIP games match localized names, canonical IDs, and direct play URLs', () => {
   for (const [id, slug, alias] of [

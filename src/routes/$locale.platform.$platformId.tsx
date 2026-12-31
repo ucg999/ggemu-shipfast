@@ -1,5 +1,5 @@
 import { ExclusiveAccess, ExclusiveDenied } from '#/components/exclusive-access'
-import { exclusiveHeaders } from '#/lib/exclusive-games'
+import { exclusiveHeaders, yakyukenGame } from '#/lib/exclusive-games'
 import { classicGameCopy } from '#/lib/classic-game-copy'
 import { loadMahjongGames, loadCuratedGames } from '#/lib/ggemu'
 import { createFileRoute, redirect } from '@tanstack/react-router'
@@ -208,6 +208,7 @@ function PlatformModePage() {
   const { denied, games, modeId } = Route.useLoaderData()
   const { locale } = Route.useParams()
   const lang = normalizeLocale(locale)
+  const showYakyuken = modeId === 'coin' && (import.meta.env.PROD || import.meta.env.LOCAL_YAKYUKEN === true)
   if (denied) return <ExclusiveDenied lang={lang} />
   const copy = getModeCopy(lang, modeId)
 
@@ -225,7 +226,7 @@ function PlatformModePage() {
       showViews={modeId === 'mahjong'}
       body={copy.subtitle}
       description={copy.description}
-      games={games}
+      games={showYakyuken ? [yakyukenGame, ...games] : games}
       lang={lang}
       layout={modeId === 'coin' ? 'cards' : (modeId === 'mahjong' || modeId === 'classic') ? 'library-cards' : 'list'}
       showCoinChallenge={false}

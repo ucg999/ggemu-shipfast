@@ -2,6 +2,9 @@ import { classicGameCopy } from '#/lib/classic-game-copy'
 import { ClassicGuide, ClassicGuideNav } from '#/components/classic-guide'
 import { classicLibraryHref } from '#/lib/arcade-mahjong-games'
 import { getGameAlphabetIndex } from '#/lib/game-alphabet-index'
+import { exclusiveArcadeRoutes, yakyukenId, yakyukenPath } from '#/lib/exclusive-games'
+import { gameCardLinkEvents } from '#/components/game-card-entry'
+import { PspLikeButton } from '#/components/psp-like-button'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
 import type { MouseEvent } from 'react'
@@ -472,24 +475,36 @@ function CoinModeGameCard({ game, lang }: { game: PublicGame; lang: Locale }) {
   const gameId = game.url_slug?.trim() || game._id?.trim() || ''
   const t = getI18n(lang).arcade
 
+  const localDisc = gameId === yakyukenId
+  const heartId = exclusiveArcadeRoutes.find(route => route.id === gameId)?.slug ?? gameId
+  const entry = gameCardLinkEvents(heartId, 'psp')
+
   return (
-    <Link className="group min-w-0" {...gameCardPreviewHandlers} params={{ gameId, locale: lang }} search={{}} to="/$locale/games/$gameId">
-      <article className="overflow-hidden rounded-lg border border-base-300 bg-base-100 transition hover:-translate-y-0.5 hover:border-amber-400">
-        <figure className="relative aspect-[4/3] overflow-hidden bg-base-200">
-          {game.game_cover ? (
-            <img alt={game.name ?? t.title} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" loading="lazy" src={game.game_cover} />
-          ) : null}
-          <GameCardPreviewVideo src={game.game_video} />
-          <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-black/75 px-2 py-1 text-xs font-black text-yellow-300">
-            VIP
-          </span>
-        </figure>
-        <div className="p-2.5">
-          <h2 className="truncate text-sm font-bold sm:text-base">{game.name}</h2>
-          <p className="mt-1 truncate text-xs text-base-content/55">{game.platform ? getPlatformLabel(game.platform, lang) : t.gameInfo}</p>
+    <article {...gameCardPreviewHandlers} className="group relative min-w-0 self-start overflow-hidden rounded-lg border border-base-300 bg-base-100 transition hover:-translate-y-0.5 hover:border-amber-400">
+      <figure className={localDisc ? 'relative aspect-[3/4] bg-neutral-950' : 'relative aspect-[4/3] overflow-hidden bg-base-200'}>
+        {game.game_cover ? (
+          <img alt={game.name ?? t.title} className={localDisc ? 'h-full w-full object-contain' : 'h-full w-full object-cover transition duration-300 group-hover:scale-105'} loading={localDisc ? 'eager' : 'lazy'} src={game.game_cover} />
+        ) : null}
+        <GameCardPreviewVideo src={game.game_video} />
+        {!localDisc && <span className="absolute bottom-2 right-2 rounded-full bg-black/75 px-2 py-1 text-xs font-black text-yellow-300">VIP</span>}
+      </figure>
+      <div className="flex items-center gap-2 p-2.5">
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-sm font-bold sm:text-base">
+            {localDisc ? (
+              <a {...entry} className="after:absolute after:inset-0" href={yakyukenPath + 'index.html'}>{game.name}</a>
+            ) : (
+              <Link {...entry} className="after:absolute after:inset-0" params={{ gameId, locale: lang }} search={{}} to="/$locale/games/$gameId">{game.name}</Link>
+            )}
+          </h2>
+          <p className="mt-1 flex items-center gap-2 text-xs text-base-content/55">
+            <span className="truncate">{game.platform ? getPlatformLabel(game.platform, lang) : t.gameInfo}</span>
+            {localDisc && <span className="rounded-full bg-neutral-900 px-2 py-0.5 text-[10px] font-black text-yellow-300">VIP</span>}
+          </p>
         </div>
-      </article>
-    </Link>
+        <PspLikeButton className="psp-library-like" gameId={heartId} locale={lang} />
+      </div>
+    </article>
   )
 }
 

@@ -121,6 +121,9 @@ test('live owner statistics bypass browser snapshots', async () => {
 })
 test('each real game reload enqueues exactly once, ordinary loads and library refreshes do not', () => {
   for (const [path, kind, id] of [
+    ['/zh-CN/games/wiggie-waggie-arcade-1994','psp','wiggie-waggie-arcade-1994'],
+    ['/zh-TW/games/6a8fd99f407b36a9717cbf69/play','psp','wow-new-fantasia-arcade-2002'],
+    ['/en/games/excelsior-arcade-1995/play/','psp','excelsior-arcade-1995'],
     ['/en/platform/pc/pc-demo','psp','pc-demo'], ['/zh-CN/platform/switch2/switch2-1','psp','switch2-1'],
     ['/fc?cartridge=demo','psp','fc-demo'], ['/gb?cartridge=demo','psp','gb-demo'], ['/gba?cartridge=demo','arcade','demo'],
     ['/arcade-xydn/index.html','psp','coin-xydn'], ['/arcade-online/dino/','arcade','dino'], ['/zh-CN/poker-king','arcade','coin-poker-king']

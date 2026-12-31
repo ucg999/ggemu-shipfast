@@ -15,7 +15,12 @@ function message(text){
  $('notice').textContent=text;$('notice').hidden=false
  clearTimeout(timeout);timeout=setTimeout(()=>{timeout=null;balance()},3000)
 }
-function balance(){if(!timeout)$('notice').textContent='浏览币 '+readBrowser()+' · 单击投 1，双击投 1000';$('coin').title='浏览币 '+readBrowser()+' · 单击投 1，双击投 1000'}
+function balance(){
+ const coins=readBrowser()
+ const hint='浏览币 '+coins+' · 单击投 1，双击投 '+Math.min(coins,1000)
+ if(!timeout)$('notice').textContent=hint
+ $('coin').title=hint
+}
 window.addEventListener(BALANCE_EVENT,balance)
 window.addEventListener('storage',balance)
 function idle(){
@@ -59,12 +64,13 @@ function refund(){
  localStorage.removeItem(storage);row=null
  return p.amount
 }
-async function deposit(amount){
+async function deposit(requested){
  if(!idle())throw Error('请先完成本局并收分')
  await browserLock(async()=>{
   if(leaving)return
   const cash=Module.msaicheCredit,before=readBrowser()
-  if(before<amount)throw Error('浏览币不足 · 当前 '+before)
+  const amount=Math.min(requested,before)
+  if(amount<1)throw Error('浏览币不足 · 当前 '+before)
   if(cash+amount>9999)throw Error('机台余额上限 9999')
   if(cash!==(row?.cash??0))throw Error('机台余额有变化，请刷新核对')
   row??={id:crypto.randomUUID(),cash:0,invested:0,member:window.UcgMemberAccess.member?.id||null}

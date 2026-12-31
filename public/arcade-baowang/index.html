@@ -42,7 +42,7 @@ dialog h2{margin:0;font-size:20px}
 dialog footer{display:flex;justify-content:space-between}
 #notice{position:absolute;bottom:0;left:0;right:0;color:#fff1cd;pointer-events:none;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:12px/16px system-ui}
 </style>
-<main><nav aria-label="机台功能"><button id=rankBtn>排行榜</button><button id=refund>退币占榜</button><button id=betAll title="八项各押 1 分，共 8 分">全押</button><button id=coin title="单击投 1，双击投 1000" data-k=Coin>投币</button><div id="notice" role="status"></div></nav><section id=face><canvas id=screen1 width=1080 height=1229></canvas><span id=statusText>正在启动豹王</span></section><section id=pad></section></main>
+<main><nav aria-label="机台功能"><button id=rankBtn>排行榜</button><button id=refund>退币占榜</button><button id=betAll title="八项各押 1 分，共 8 分">全押</button><button id=coin title="单击投 1，双击最多投 1000，不足投全部" data-k=Coin>投币</button><div id="notice" role="status"></div></nav><section id=face><canvas id=screen1 width=1080 height=1229></canvas><span id=statusText>正在启动豹王</span></section><section id=pad></section></main>
 <script>
 const ctx=screen1.getContext('2d'),keys=['Payout','Left','Right','Low','High','Start',...Array.from({length:8},(_,i)=>'Bet'+(8-i))],names=['退币','左移','右移','小','大','开始','BAR','七','双星','鼓','铃铛','西瓜','橙子','苹果']
 let online=false,muted=false
@@ -117,4 +117,4 @@ boot()
 <script defer src="/shared/member-access.js"></script>
 <script defer src="/shared/coin-guest-trial.js"></script>
 <script defer src="/shared/coin-net-rank.js" data-game="coin-baowang"></script>
-<canvas id="canvas" width="64" height="64" hidden></canvas><script defer src="/arcade-msaiche/audio-buffer.js"></script><script defer src="/arcade-msaiche/audio.js"></script><script defer src="machine.js?v=bw2"></script><script type="module" src="./wallet.js?v=return1"></script>
+<canvas id="canvas" width="64" height="64" hidden></canvas><script defer src="/arcade-msaiche/audio-buffer.js"></script><script defer src="/arcade-msaiche/audio.js"></script><script defer src="machine.js?v=bw2"></script><script type="module" src="./wallet.js?v=bulk2"></script>

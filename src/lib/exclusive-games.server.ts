@@ -1,4 +1,4 @@
-import { getRequest, setResponseHeader } from '@tanstack/react-start/server'
+import { getRequest, getRequestIP, setResponseHeader } from '@tanstack/react-start/server'
 import { memberDb, memberSessionTokenHash } from './member-auth.server'
 import { exclusiveHeaders } from './exclusive-games'
 
@@ -20,5 +20,12 @@ export async function hasExclusiveAccess(request: Request) {
 
 export function verifyExclusiveRequest() {
   for (const [key, value] of Object.entries(exclusiveHeaders)) setResponseHeader(key, value)
-  return hasExclusiveAccess(getRequest())
+  const request = getRequest()
+  // Only local browsing and play are open. Downloads still call hasExclusiveAccess directly.
+  if (import.meta.env.DEV && import.meta.env.MODE === 'local-preview'
+    && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(request.url).hostname)
+    && ['::1', '127.0.0.1', '::ffff:127.0.0.1'].includes(getRequestIP({ xForwardedFor: false }) ?? '')
+    && !request.headers.has('forwarded') && !request.headers.has('x-forwarded-for')
+    && !request.headers.has('x-forwarded-host')) return Promise.resolve(true)
+  return hasExclusiveAccess(request)
 }

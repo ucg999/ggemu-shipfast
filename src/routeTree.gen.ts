@@ -101,6 +101,7 @@ import { Route as LocaleRankingsCoinsRouteImport } from './routes/$locale.rankin
 import { Route as UsernameArticleStatusidRouteImport } from './routes/$username/article/$statusid'
 import { Route as UsernameStatusStatusidRouteImport } from './routes/$username/status/$statusid'
 import { Route as ApiMuSplatRouteImport } from './routes/api.mu.$'
+import { Route as ApiYakyukenSplatRouteImport } from './routes/api.yakyuken.$'
 import { Route as GamesGameIdPlayRouteImport } from './routes/games/$gameId/play'
 import { Route as LocaleDealsSteamSteamAppIdRouteImport } from './routes/$locale.deals_.steam.$steamAppId'
 import { Route as LocaleGamesGameIdPlayRouteImport } from './routes/$locale.games.$gameId.play'
@@ -573,6 +574,11 @@ const ApiMuSplatRoute = ApiMuSplatRouteImport.update({
   path: '/api/mu/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiYakyukenSplatRoute = ApiYakyukenSplatRouteImport.update({
+  id: '/api/yakyuken/$',
+  path: '/api/yakyuken/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GamesGameIdPlayRoute = GamesGameIdPlayRouteImport.update({
   id: '/play',
   path: '/play',
@@ -705,6 +711,7 @@ export interface FileRoutesByFullPath {
   '/$username/article/$statusid': typeof UsernameArticleStatusidRoute
   '/$username/status/$statusid': typeof UsernameStatusStatusidRoute
   '/api/mu/$': typeof ApiMuSplatRoute
+  '/api/yakyuken/$': typeof ApiYakyukenSplatRoute
   '/games/$gameId/play': typeof GamesGameIdPlayRoute
   '/$locale/deals/steam/$steamAppId': typeof LocaleDealsSteamSteamAppIdRoute
   '/$locale/games/$gameId/play': typeof LocaleGamesGameIdPlayRoute
@@ -805,6 +812,7 @@ export interface FileRoutesByTo {
   '/$username/article/$statusid': typeof UsernameArticleStatusidRoute
   '/$username/status/$statusid': typeof UsernameStatusStatusidRoute
   '/api/mu/$': typeof ApiMuSplatRoute
+  '/api/yakyuken/$': typeof ApiYakyukenSplatRoute
   '/games/$gameId/play': typeof GamesGameIdPlayRoute
   '/$locale/deals/steam/$steamAppId': typeof LocaleDealsSteamSteamAppIdRoute
   '/$locale/games/$gameId/play': typeof LocaleGamesGameIdPlayRoute
@@ -907,6 +915,7 @@ export interface FileRoutesById {
   '/$username/article/$statusid': typeof UsernameArticleStatusidRoute
   '/$username/status/$statusid': typeof UsernameStatusStatusidRoute
   '/api/mu/$': typeof ApiMuSplatRoute
+  '/api/yakyuken/$': typeof ApiYakyukenSplatRoute
   '/games/$gameId/play': typeof GamesGameIdPlayRoute
   '/$locale/deals_/steam/$steamAppId': typeof LocaleDealsSteamSteamAppIdRoute
   '/$locale/games/$gameId/play': typeof LocaleGamesGameIdPlayRoute
@@ -1010,6 +1019,7 @@ export interface FileRouteTypes {
     | '/$username/article/$statusid'
     | '/$username/status/$statusid'
     | '/api/mu/$'
+    | '/api/yakyuken/$'
     | '/games/$gameId/play'
     | '/$locale/deals/steam/$steamAppId'
     | '/$locale/games/$gameId/play'
@@ -1110,6 +1120,7 @@ export interface FileRouteTypes {
     | '/$username/article/$statusid'
     | '/$username/status/$statusid'
     | '/api/mu/$'
+    | '/api/yakyuken/$'
     | '/games/$gameId/play'
     | '/$locale/deals/steam/$steamAppId'
     | '/$locale/games/$gameId/play'
@@ -1211,6 +1222,7 @@ export interface FileRouteTypes {
     | '/$username/article/$statusid'
     | '/$username/status/$statusid'
     | '/api/mu/$'
+    | '/api/yakyuken/$'
     | '/games/$gameId/play'
     | '/$locale/deals_/steam/$steamAppId'
     | '/$locale/games/$gameId/play'
@@ -1278,6 +1290,7 @@ export interface RootRouteChildren {
   UsernameArticleStatusidRoute: typeof UsernameArticleStatusidRoute
   UsernameStatusStatusidRoute: typeof UsernameStatusStatusidRoute
   ApiMuSplatRoute: typeof ApiMuSplatRoute
+  ApiYakyukenSplatRoute: typeof ApiYakyukenSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1926,6 +1939,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMuSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/yakyuken/$': {
+      id: '/api/yakyuken/$'
+      path: '/api/yakyuken/$'
+      fullPath: '/api/yakyuken/$'
+      preLoaderRoute: typeof ApiYakyukenSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/games/$gameId/play': {
       id: '/games/$gameId/play'
       path: '/play'
@@ -2158,6 +2178,7 @@ const rootRouteChildren: RootRouteChildren = {
   UsernameArticleStatusidRoute: UsernameArticleStatusidRoute,
   UsernameStatusStatusidRoute: UsernameStatusStatusidRoute,
   ApiMuSplatRoute: ApiMuSplatRoute,
+  ApiYakyukenSplatRoute: ApiYakyukenSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

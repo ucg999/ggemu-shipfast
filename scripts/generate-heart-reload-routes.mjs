@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { exclusiveArcadeRoutes } from '../src/lib/exclusive-games.ts'
 import { arcadeLibrary } from '../src/lib/arcade-library.ts'
 import { mdMinitoolGames } from '../src/lib/md-minitool-games.ts'
 import { COIN_ENTERTAINMENT_GAMES } from '../src/lib/coin-entertainment-games.ts'
@@ -17,6 +18,12 @@ for (const g of [...arcadeLibrary,...mdMinitoolGames,...COIN_ENTERTAINMENT_GAMES
       if (updated===html) throw new Error('Cannot install heart counter in '+file)
       fs.writeFileSync(file,updated)
     }
+  }
+}
+// Both the catalog ID and the slug open the same VIP game.
+for (const { id, slug } of exclusiveArcadeRoutes) {
+  for (const key of [id, slug]) {
+    routes['/games/' + key] = routes['/games/' + key + '/play'] = ['psp', slug]
   }
 }
 const file='public/shared/hourly-data.js', source=fs.readFileSync(file,'utf8')
