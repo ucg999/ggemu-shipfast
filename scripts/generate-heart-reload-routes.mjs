@@ -8,9 +8,10 @@ for (const g of [...arcadeLibrary,...mdMinitoolGames,...COIN_ENTERTAINMENT_GAMES
   const href=g.href || g.path || '/'+g.route
   routes[href]=[g.id==='coin-xydn'?'psp':'arcade',g.id]
   if (href.endsWith('.html')) {
-    const file='public'+href
+    const file=g.id==='coin-dcity' ? 'private/dcity/index.html' : 'public'+href
     const html=fs.readFileSync(file,'utf8')
     if (!/<script\b[^>]*\bsrc\s*=\s*["']\/shared\/hourly-data\.js(?:\?[^"']*)?["']/i.test(html)) {
+      if (g.id==='coin-dcity') throw new Error('Missing heart counter in precompressed private cabinet')
       const script='<script defer src="/shared/hourly-data.js"></script>'
       // Compact game pages can omit both head tags and the body tag.
       const anchor=/<\/head\s*>|<body\b|<script\b|<\/html\s*>/i
