@@ -1,6 +1,6 @@
 // Only the issuing browser holds the wallet receipt. Each cabinet sees a
 // fresh lease and a starting balance, and reports counts for that game only.
-type Plan={seat:number,power:number,limit:number,minutes:number,target:number,weapon?:number}
+type Plan={seat:number,power:number,limit:number,minutes:number,target:number,weapon?:number,speed?:number}
 type Score={lease:string,spent:number,won:number,cash:number,done:boolean,elapsedMs?:number}
 export type Order=Plan & {id:string,owner:string,name:string,phase:string,created:number,until:number,
   host:string,lease:string,spent:number,won:number,started:number,assigned?:number,assignedWeapon?:number,room?:string,
@@ -13,7 +13,7 @@ const int=(n:number,low:number,high:number)=>Number.isSafeInteger(n)&&n>=low&&n<
 const seat=(n:number)=>int(n,0,3)
 const uuid=(id:string)=>typeof id==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)
 const open=(r:Order)=>['waiting','playing','paused'].includes(r.phase)
-const plan=(r:Plan)=>({seat:r.seat,power:r.power,weapon:r.weapon??0,limit:r.limit,minutes:r.minutes,target:r.target})
+const plan=(r:Plan)=>({seat:r.seat,power:r.power,weapon:r.weapon??0,speed:r.speed??0,limit:r.limit,minutes:r.minutes,target:r.target})
 const balance=(r:Order)=>r.limit+r.won-r.spent
 const remaining=(r:Order)=>Math.max(0,r.minutes*60000-(r.usedMs||0)-(r.roundMs||0))
 const stop=(r:Order)=>balance(r)===0||(r.target>0&&balance(r)>=r.target)||(r.minutes>0&&!remaining(r))
@@ -44,26 +44,16 @@ function settleRound(r:Order,now:number){
  r.phase=stop(r)?'finished':'waiting'
  r.until=now+86400000
 }
+export const isSoloCommand=(op:string)=>['soloStart','soloPing','soloEnd'].includes(op)
 export function dispatch(orders:Order[],owner:string,c:Command,now=Date.now(),rehearsal=false,rooms:Room[]=[],name='玩家',solos:Solo[]=[]){
  if(!owner||!c)throw Error('需要登录')
- for(let i=solos.length-1;i>=0;i--)if(solos[i].until<=now)solos.splice(i,1)
- for(const r of orders){
-   if(r.phase==='paused'&&!solos.some(s=>s.owner===r.owner)){
-     r.phase='waiting';r.until=now+86400000
-   }
-   if(r.phase==='playing'&&now>=r.until)settleRound(r,r.until)
-   if(r.phase==='waiting'&&now>=r.until)r.phase='expired'
- }
- const solo=solos.find(s=>s.owner===owner)
- if(['soloStart','soloPing','soloEnd'].includes(c.op)){
+ // A manual session owns only the manual device lock, never an offline seat.
+ if(isSoloCommand(c.op)){
+   for(let i=solos.length-1;i>=0;i--)if(solos[i].until<=now)solos.splice(i,1)
+   const solo=solos.find(s=>s.owner===owner)
    if(!uuid(c.token))throw Error('单机编号无效')
    if(c.op==='soloEnd'){
-     if(solo?.token===c.token){
-       solos.splice(solos.indexOf(solo),1)
-       for(const r of orders)if(r.owner===owner&&r.phase==='paused'){
-         r.phase='waiting';r.until=now+86400000
-       }
-     }
+     if(solo?.token===c.token)solos.splice(solos.indexOf(solo),1)
      return {active:false}
    }
    if(c.op==='soloPing'){
@@ -72,16 +62,15 @@ export function dispatch(orders:Order[],owner:string,c:Command,now=Date.now(),re
      return {active:true}
    }
    if(solo&&solo.token!==c.token)throw Error('另一个设备正在单机游戏')
-   const r=orders.find(o=>o.owner===owner&&open(o))
-   if(r&&r.id!==c.id)throw Error('请在离线报名的原浏览器进入单机')
-   if(r?.phase==='playing'){
-     // Settle once using the last accepted meters, and revoke the host lease.
-     settleRound(r,now)
-     if(!stop(r))r.phase='manual'
-   }else if(r?.phase==='waiting')r.phase='paused'
    if(!solo)solos.push({owner,token:c.token,until:now+90000})
    else solo.until=now+90000
    return {active:true}
+ }
+ for(const r of orders){
+   // Resume pre-upgrade reservations in place, even if their owner is online.
+   if(r.phase==='paused'){r.phase='waiting';r.until=now+86400000}
+   if(r.phase==='playing'&&now>=r.until)settleRound(r,r.until)
+   if(r.phase==='waiting'&&now>=r.until)r.phase='expired'
  }
  if(c.op==='take'||c.op==='leave'||c.op==='close'){
    if(!uuid(c.room))throw Error('场次无效')
@@ -134,9 +123,9 @@ export function dispatch(orders:Order[],owner:string,c:Command,now=Date.now(),re
  if(r&&r.owner!==owner)throw Error('请使用报名账号')
  if(!r&&c.op==='enroll'){
    if(!int(c.limit,1,500000))throw Error('每次带入最多五十万币')
-   if(!int(c.seat,-1,3)||!int(c.weapon??0,-1,1)||!int(c.power,1,Math.min(1000,c.limit))||
+   if(!int(c.seat,-1,3)||!int(c.weapon??0,-1,1)||!int(c.speed??0,0,3)||!int(c.power,1,Math.min(1000,c.limit))||
      !int(c.minutes,0,180)||!(c.target===0||int(c.target,c.limit+1,Number.MAX_SAFE_INTEGER)))throw Error('请核对报名条件')
-   const conflict=!!solo||orders.some(o=>o.owner===owner&&open(o))
+   const conflict=orders.some(o=>o.owner===owner&&open(o))
    r={...plan(c),id:c.id,owner,name:Array.from(name.trim()).slice(0,24).join('')||'玩家',created:now,phase:conflict?'conflict':'waiting',
      host:'',lease:'',until:now+86400000,spent:0,won:0,started:0}
    orders.push(r)

@@ -59,12 +59,20 @@ for (const production of [false,true]) test((production?'VPS':'preview')+' authe
  const [guest]=(await (await send('host3',room)).json()).seats
  const current={op:'report',lease:guest.lease,spent:5,won:15,cash:again.limit+10,elapsedMs:13000}
  await send('host3',current)
- const start={op:'soloStart',token:crypto.randomUUID(),id:again.id}
+ const start={op:'soloStart',token:crypto.randomUUID()}
  for(let i=0;i<2;i++)assert.equal((await send('x',start)).status,200)
  assert.equal((await send('x',{...start,token:crypto.randomUUID()})).status,409)
- assert.equal((await (await send('host3',current)).json()).active,false)
- assert.equal((await (await send('x',{op:'status',id:again.id})).json()).phase,'manual')
- assert.deepEqual(await scores(),[['x','测试昵称',180]])
+ assert.equal((await (await send('host3',current)).json()).active,true)
+ assert.equal((await (await send('x',{op:'status',id:again.id})).json()).phase,'playing')
+ assert.deepEqual(await scores(),[['x','测试昵称',170]])
  await send('x',{op:'soloEnd',token:start.token})
+ assert.equal((await (await send('host3',current)).json()).active,true)
+ assert.deepEqual(await scores(),[['x','测试昵称',170]])
+ const close={op:'close',room:room.room,results:[current]}
+ for(let i=0;i<2;i++)assert.equal((await send('host3',close)).status,200)
+ assert.deepEqual(await scores(),[['x','测试昵称',180]])
+ const waiting=await (await send('x',{op:'status',id:again.id})).json()
+ assert.equal(waiting.phase,'waiting')
+ assert.equal(waiting.rounds,1)
  db.close()
 })

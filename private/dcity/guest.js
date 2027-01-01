@@ -52,6 +52,16 @@ window.demonState=()=>{
   const meters=[0,1,2,3].map(n=>({deposited:v.getUint32(17028+256*n,true),spent:v.getUint32(17072+256*n,true),won:v.getUint32(17080+256*n,true)}))
   return {meters,deposited:v.getUint32(17028,true),spent:v.getUint32(17072,true),won:v.getUint32(17080,true),seats,hud,loading,frames,observed,mem:HEAPU8.length}
 }
+// With the canvas inert, the host owns all real input. BoxedWine's OSS
+// device opens on its first mouse event. Forward one pair in the unused
+// top border after the cabinet starts, without focusing the iframe.
+let wakeAt=-Infinity
+window.demonEnableAudio=()=>{
+ if(!hud||typeof Module==='undefined'||!Module._boxedwineEmscriptenMouseButton)return
+ if(Module.boxedwineAudio||Module.SDL2?.audio?.scriptProcessorNode||performance.now()-wakeAt<2500)return
+ wakeAt=performance.now()
+ for(const down of [1,0])Module._boxedwineEmscriptenMouseButton(down,0,4,4,0)
+}
 window.demonInput=(k,down)=>{
   if(!['A','D','K','L','O','S','W'].includes(k))throw Error('不支持的按键')
   Module._boxedwineEmscriptenKey(k.charCodeAt(0)-61,k.toLowerCase().charCodeAt(0),down?1:0)
@@ -175,8 +185,50 @@ window.demonResume=async()=>{
 })()
 
 
+// The previous rapid-fire control produced about one press per 360 ms.
+// Schedule edges on actual game frames. Unobserved key-up / key-down pairs
+// would be lost, and delayed frames must not replay a backlog of shots.
+function makeTriggers(){
+ const seats=new Map()
+ function set(n,mode,write,now){
+   const old=seats.get(n)
+   if(old?.mode===mode)return
+   if(old?.down)old.write(false)
+   seats.delete(n)
+   if(!mode)return
+   const period=mode===3?360/10:mode===2?360/3:0
+   const delay=old?.down?1:0
+   const t={mode,write,period,down:!delay,since:now,next:now+(delay?0:period)}
+   seats.set(n,t)
+   if(t.down)write(true)
+ }
+ function frame(now){
+   for(const t of seats.values()){
+     if(t.down){
+       // Briefly release a native long press before it latches permanently.
+       if(!t.period&&now-t.since<1400)continue
+       t.down=false;t.write(false)
+     }else if(now>=t.next){
+       t.next=t.period?Math.max(t.next+t.period,now+t.period*.5):now
+       t.since=now;t.down=true;t.write(true)
+     }
+   }
+ }
+ return {set,frame}
+}
+
 // Cabinet sends textured quads, never accepts game state from the remote seat.
-function capture(w){
+function capture(w,aimOnly=false){
+ // Solo seats need only sprite bounds, never texture copies or a pixel readback.
+ const triggers=makeTriggers()
+ if(aimOnly)w.demonTrigger=(n,mode,write)=>triggers.set(n,mode,write,performance.now())
+ let sight=null,arena=null,shadow=null,watchUntil=0,scanAt=0
+ if(aimOnly)w.demonArena=()=>{
+   const now=performance.now()
+   watchUntil=now+500
+   return sight&&now-sight.at<260?sight:null
+ }
+
  const textures=new WeakMap(),uniforms=new WeakMap()
  let current=null,model=null,projection=null,vertices=null,src=770,dst=771,blend=true,serial=0
  let out=new ArrayBuffer(65536),words=new Uint16Array(out),pos=2,assets=new Map()
@@ -196,6 +248,7 @@ function capture(w){
  wrap('texSubImage2D',(g,a)=>{
    const [,level,x,y,width,height,format,type,data,start=0]=a
    if(level||!current||x||y||format!==6408||type!==5121||!data?.buffer||width*height>4194304||!width||!height)return
+   if(aimOnly){textures.set(current,{width,height});return}
    const len=width*height*4
    if(len+start>data.byteLength)return
    const bytes=new Uint8ClampedArray(len)
@@ -211,11 +264,47 @@ function capture(w){
  for(const name of ['blendFuncSeparate','blendFunc'])wrap(name,(_,a)=>{src=a[0];dst=a[1]})
  for(const name of ['enable','disable'])wrap(name,(_,a)=>{if(a[0]===3042)blend=name==='enable'})
  let miss=0
- wrap('clear',(_,a)=>{if(a[0]&16384){pos=2;assets.clear();miss=0}})
+ wrap('clear',(_,a)=>{
+   if(!(a[0]&16384))return
+   if(aimOnly){
+     const now=performance.now()
+     shadow=null
+     arena=now<watchUntil&&now>=scanAt?{at:now,targets:[],angles:[null,null,null,null]}:null
+     return
+   }
+   pos=2;assets.clear();miss=0
+ })
  wrap('drawArrays',(g,a)=>{
+   if(aimOnly&&!arena)return
    const tex=textures.get(current)
    if(!model||!vertices||!tex||a[0]!==5||a[2]!==4||pos+26>words.length){miss++;return}
    const m=model,p=projection||[1/960,-1/540,0,0],v=vertices
+   if(aimOnly){
+     const gun=tex.width===220&&tex.height>=145&&tex.height<=165
+     const foot=tex.width===100&&tex.height===64
+     if(!gun&&!foot&&!shadow)return
+     const x0=v.getFloat32(0,true),y0=v.getFloat32(4,true)
+     const x=(x0+v.getFloat32(72,true))/2,y=(y0+v.getFloat32(76,true))/2
+     const cx=((x*m[0]+y*m[2]+m[4])*p[0]+p[2]+1)*640
+     const cy=(1+(x*m[1]+y*m[3]+m[5])*p[1]+p[3])*360
+     if(gun){
+       const dx=v.getFloat32(24,true)-x0,dy=v.getFloat32(28,true)-y0
+       const angle=Math.atan2((dx*m[0]+dy*m[2])*p[0]*640,-(dx*m[1]+dy*m[3])*p[1]*360)
+       // Both weapon sprites rotate around a pivot at the base of the seat.
+       const n=Math.floor(cx/320)
+       if(n>=0&&n<4&&Math.abs(cx-160-320*n-69*Math.sin(angle))<16&&Math.abs(cy-700+69*Math.cos(angle))<18)
+         arena.angles[n]=angle*180/Math.PI
+     }else if(foot){
+       // A foot shadow is followed by its monster. Ignore scenery, HUD, coins and projectiles.
+       shadow={x:cx,y:cy}
+       return
+     }else if(shadow&&Math.abs(cx-shadow.x)<50&&cy<shadow.y&&cy>shadow.y-210&&
+       cx>12&&cx<1268&&cy>45&&cy<590&&tex.height>=90){
+       arena.targets.push({x:cx,y:cy,score:1,size:tex.height})
+     }
+     shadow=null
+     return
+   }
    words[pos++]=tex.id
    words[pos++]=!blend?0:dst===1?(src===1?3:2):src===1?4:1
    assets.set(tex.id,tex)
@@ -231,6 +320,11 @@ function capture(w){
  })
  wrap('blitFramebuffer',(_,a)=>{
    if(a[2]!==1280||a[3]!==720||a[5]!==800)return
+   if(aimOnly){
+     triggers.frame(performance.now())
+     if(arena){sight=arena;scanAt=arena.at+50;arena=null}
+     return
+   }
    scene.missing=miss;scene.count=(pos-2)/26
    if(!scene.frame||pos===2)return
    words[0]=++scene.tick;words[1]=scene.count
@@ -242,3 +336,4 @@ function capture(w){
 
 
 if(location.search.includes('&scene=1'))window.cabinetScene=capture(window)
+else if(window.WebGL2RenderingContext)capture(window,true)

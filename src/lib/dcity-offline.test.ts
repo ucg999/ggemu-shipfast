@@ -11,24 +11,40 @@ function game(){
    send:(owner:string,cmd:any):any=>dispatch(orders,owner,cmd,now,false,rooms,owner+'玩家',solos)}
 }
 const host=()=>({room:crypto.randomUUID(),op:'take',seat:0,free:[1,2,3],idle:0})
-test('solo pauses the original ticket, blocks a second account session and resumes on expiry',()=>{
- const {send,advance}=game(),id=crypto.randomUUID(),token=crypto.randomUUID()
- send('a',{op:'enroll',id,...plan})
- const start={op:'soloStart',token,id}
+test('manual lock is exclusive but does not prevent matching, requeue or enrollment',()=>{
+ const {send,advance,orders}=game(),id=crypto.randomUUID(),token=crypto.randomUUID()
+ const start={op:'soloStart',token}
  send('a',start);send('a',start)
- assert.equal(send('a',{op:'status',id}).phase,'paused')
+ assert.equal(send('a',{op:'enroll',id,...plan}).phase,'waiting')
  assert.throws(()=>send('a',{...start,token:crypto.randomUUID()}))
  send('a',{op:'soloEnd',token:crypto.randomUUID()})
- assert.equal(send('b',host()).seats.length,0)
+ assert.equal(send('a',host()).seats.length,0)
  advance(70000)
  assert.ok(send('a',{op:'soloPing',token}).active)
- advance(60000)
- assert.equal(send('b',host()).seats.length,0)
- advance(31000)
- assert.equal(send('b',host()).seats[0].limit,plan.limit)
+ const h=host(),[r]=send('b',h).seats
+ assert.equal(r.limit,plan.limit)
+ send('b',{op:'close',room:h.room,results:[{lease:r.lease,spent:10,won:0,cash:49990,elapsedMs:4000}]})
+ advance(80000)
+ const [next]=send('c',host()).seats
+ assert.equal(next.limit,49990)
+ assert.equal(next.remainingMs,596000)
+ advance(11000)
  assert.equal(send('a',{op:'soloPing',token}).active,false)
+ assert.equal(send('c',{op:'report',lease:next.lease,cash:49980,spent:10,won:0}).active,true)
+ assert.equal(orders.length,1)
 })
-test('solo entry cashes out once, rejects old reports and only restarts the original plan with sufficient funds',async()=>{
+test('legacy paused ticket resumes once in the same order while owner plays',()=>{
+ const {send,orders}=game(),id=crypto.randomUUID()
+ send('a',{op:'enroll',id,...plan})
+ orders[0].phase='paused'
+ send('a',{op:'soloStart',token:crypto.randomUUID(),id})
+ assert.equal(send('a',{op:'status',id}).phase,'waiting')
+ assert.equal(send('b',host()).seats.length,1)
+ assert.equal(send('c',host()).seats.length,0)
+ assert.equal(orders.length,1)
+ assert.equal(orders[0].id,id)
+})
+test('manual start and end never spend a reservation or interrupt a live seat',async()=>{
  const {send,orders}=game(),db=new Map()
  let coins=51000
  const scope:any={crypto,readBrowser:()=>coins,writeBrowser:(n:number)=>coins=n,
@@ -40,25 +56,32 @@ test('solo entry cashes out once, rejects old reports and only restarts the orig
  const [r]=send('b',host()).seats
  const report={op:'report',lease:r.lease,cash:50250,spent:100,won:350,elapsedMs:8000}
  send('b',report)
- const s=await wallet.startSolo()
- assert.equal(s.returned,50250)
- assert.equal(scope.readBrowser(),51250)
- assert.equal(send('b',{...report,done:true}).active,false)
- assert.equal(orders[0].rankGain,250)
- assert.equal(send('c',host()).seats.length,0)
- coins=49999
+ const first=await wallet.startSolo()
+ assert.equal(scope.readBrowser(),1000)
+ assert.equal(orders[0].lease,r.lease)
+ assert.equal(orders[0].rounds,undefined)
+ assert.ok(send('a',{op:'soloPing',token:first.token}).active)
+ coins-=500 // manual play spends only unreserved funds
+ assert.equal(send('b',{...report,elapsedMs:16000}).active,true)
  await wallet.endSolo();await wallet.endSolo()
- assert.equal(scope.readBrowser(),49999)
- assert.equal(wallet.load().restore,true)
- coins=50000
- await wallet.transact('resume',null,p.id)
- assert.equal(scope.readBrowser(),0)
+ assert.equal(scope.readBrowser(),500)
+ assert.equal(wallet.load().id,p.id)
+ assert.equal(orders.length,1)
+ assert.equal(orders[0].lease,r.lease)
+ assert.equal((await wallet.transact('status')).state.remainingMs,584000)
+ const second=await wallet.startSolo()
+ assert.equal(send('b',{...report,elapsedMs:600000}).active,false)
+ assert.equal(orders[0].rankGain,250)
+ assert.ok(send('a',{op:'soloPing',token:second.token}).active)
+ await wallet.transact('status');await wallet.transact('status')
+ assert.equal(scope.readBrowser(),50750)
+ const newTicket=await wallet.transact('enroll',plan)
+ assert.equal(newTicket.state.phase,'waiting')
+ assert.equal(scope.readBrowser(),750)
+ await wallet.endSolo()
+ assert.equal(scope.readBrowser(),750)
  assert.equal(orders.length,2)
- const [next]=send('d',host()).seats
- assert.equal(next.weapon,1)
- assert.equal(next.seat,2)
- assert.equal(next.limit,50000)
- assert.equal(next.remainingMs,600000)
+ assert.equal(send('c',host()).seats[0].limit,50000)
 })
 test('newest active compatible room takes a random seat once, no replacement players',()=>{
  const {send,advance,orders}=game(),a=host(),b=host()
@@ -282,4 +305,15 @@ test('lost pagehide request is replayed before the next match',async()=>{
  const {seats}=await retry(host())
  assert.equal(seats[0].limit,49910)
  assert.equal(db.size,0)
+})
+
+test('ordinary, high, ultra and mixed fire modes survive requeue and default legacy orders to ordinary',()=>{
+ for(const speed of [undefined,0,1,2,3]){
+   const {send}=game(),id=crypto.randomUUID(),room=host()
+   assert.equal(send('offline',{...plan,id,speed,op:'enroll'}).speed,speed??0)
+   assert.equal(send('first',room).seats[0].speed,speed??0)
+   send('first',{op:'close',room:room.room,results:[]})
+   assert.equal(send('next',host()).seats[0].speed,speed??0)
+ }
+ for(const speed of [-1,4,0.1,'1'])assert.throws(()=>game().send('a',{...plan,id:crypto.randomUUID(),speed,op:'enroll'}))
 })

@@ -6,24 +6,54 @@ export function enableTouch({down,up,stop,steer}){
  const small=matchMedia('(max-width: 900px), (max-height: 600px), (pointer:coarse)')
  const tall=matchMedia('(orientation:portrait)')
  const fullscreen=()=>document.fullscreenElement||document.webkitFullscreenElement
- let turning=false,entered=false,pointer=null,guard=0,previous=''
+ let turning=false,portrait=false,pointer=null,guard=0,previous=''
  // Keep the canvas mounted. Only the grid changes when the toolbar folds.
  const main=$('main'),menu=document.createElement('button')
  menu.type='button';menu.id='wideMenu'
  $('footer').append(menu)
- let expanded=false,pendingCoin=false,previousCredit=0
+ const immersive=!!$('#autoFire')
+ let expanded=false,pendingCoin=false,previousCredit=0,ownsWideScreen=false
+ function fitCabinet(){
+   const root=$('#app iframe')?.contentDocument?.documentElement
+   root?.classList.toggle('dcity-wide',immersive&&expanded)
+ }
+ $('#app').addEventListener('load',fitCabinet,true)
+ // Keep two taps as two game inputs. Only the playfield traps drags
+ // outside expanded mode, so the lobby and forms can still scroll.
+ const block=e=>{
+   if(!body.classList.contains('phone')||!e.cancelable)return
+   if(expanded||stage.contains(e.target)||e.target.closest?.('.joystick,#autoFire,#wideMenu'))e.preventDefault()
+ }
+ for(const name of ['touchmove','gesturestart','gesturechange','dblclick']){
+   main.addEventListener(name,block,{passive:false})
+ }
+ async function fullOnGesture(){
+   if(!body.classList.contains('playwide')||fullscreen()||window!==parent||!document.fullscreenEnabled)return
+   try{
+     await document.documentElement.requestFullscreen({navigationUI:'hide'})
+     ownsWideScreen=true
+     if(!body.classList.contains('playwide'))exitWideScreen()
+   }catch{/* Keep the visual-viewport layout when fullscreen is unavailable. */}
+ }
  function showLarge(on){
    if(expanded!==on){reset();expanded=on}
    main.classList.toggle('large-view',on)
-   menu.textContent=on?'菜单':'放大'
+   fitCabinet()
+   menu.textContent=on?(immersive?'还原':'菜单'):'放大'
+   menu.setAttribute('aria-label',on?(immersive?'还原到竖屏':'还原操作面板'):'全屏游戏')
+   menu.setAttribute('aria-controls','stage')
    menu.setAttribute('aria-expanded',String(!on))
  }
- menu.onclick=()=>showLarge(!expanded)
- $('#deposit').addEventListener('click',()=>{pendingCoin=true})
+ menu.onclick=()=>{
+   if(!expanded){showLarge(true);void fullOnGesture();return}
+   if(immersive){restorePortrait();return}
+   showLarge(false)
+ }
+ $('#deposit').addEventListener('click',()=>{pendingCoin=true;if(immersive)void fullOnGesture()})
  function updateCredit(){
    const credit=Number($('#credit').textContent)||0
    if(credit>previousCredit&&(pendingCoin||previousCredit===0)&&$('#result').hidden){
-     if(body.classList.contains('playwide'))showLarge(true)
+     if(body.classList.contains('playwide')&&credit>=Number($('#power').value))showLarge(true)
      pendingCoin=false
    }
    if(!credit&&previousCredit>0)showLarge(false)
@@ -45,53 +75,76 @@ export function enableTouch({down,up,stop,steer}){
    guard=performance.now()+220
  }
  function layout(){
+   // A manual override lasts only until the viewport catches up. Changes in
+   // browser toolbar height must not undo the player's choice.
+   if(immersive){
+     if(tall.matches)portrait=false
+     else turning=false
+   }
    const phone=small.matches||turning
-   const wide=phone&&(turning||!tall.matches)
+   const wide=phone&&!portrait&&(turning||!tall.matches)
    const fallback=turning&&tall.matches
-   const key=[phone,wide,fallback].join(':')
+   const sideways=phone&&portrait&&!tall.matches
+   const angle=screen.orientation?.angle??window.orientation??90
+   const reverse=sideways&&(angle===270||angle===-90)
+   const key=[phone,wide,fallback,sideways,reverse].join(':')
    if(key!==previous){if(previous)reset();previous=key}
    body.classList.toggle('phone',phone)
    const entering=wide&&!body.classList.contains('playwide')
    body.classList.toggle('playwide',wide)
-   if(!wide||entering)showLarge(wide&&Number($('#credit').textContent)>0&&$('#result').hidden)
+   body.classList.toggle('portrait-view',sideways)
+   body.classList.toggle('portrait-reverse',reverse)
    body.classList.toggle('turned',fallback)
-   rotate.textContent=turning?'还原':tall.matches?'横屏':'全屏'
+   if(!wide||entering)showLarge(wide&&Number($('#credit').textContent)>=Number($('#power').value)&&$('#result').hidden)
+   if(!wide&&ownsWideScreen)exitWideScreen()
+   rotate.textContent=immersive?(wide?'竖屏':'横屏'):turning?'还原':tall.matches?'横屏':'全屏'
    rotate.setAttribute('aria-label',rotate.textContent)
-   rotate.setAttribute('aria-pressed',String(turning))
-   rotate.hidden=!phone||(!turning&&!tall.matches&&(!document.fullscreenEnabled||window!==parent))
+   rotate.setAttribute('aria-pressed',String(immersive?wide:turning))
+   rotate.hidden=!phone||(!immersive&&!turning&&!tall.matches&&(!document.fullscreenEnabled||window!==parent))
  }
- async function leave(){
+ function exitWideScreen(){
+   ownsWideScreen=false
+   if(fullscreen())void document.exitFullscreen?.().catch(()=>{})
+ }
+ function restorePortrait(){
    turning=false
-   if(entered){try{screen.orientation?.unlock?.()}catch{}}
-   if(entered&&fullscreen()){try{await document.exitFullscreen()}catch{}}
-   entered=false;layout()
+   portrait=!tall.matches
+   layout()
  }
- rotate.onclick=async()=>{
-   reset()
-   if(turning){await leave();return}
-   turning=true;layout()
-   if(document.fullscreenEnabled&&!fullscreen()&&window===parent){
-     try{
-       await document.documentElement.requestFullscreen({navigationUI:'hide'})
-       entered=true
-       if(!turning){await leave();return}
-       if(screen.orientation?.lock)await screen.orientation.lock('landscape')
-     }catch{/* The rotated layout stays available without orientation lock. */}
+ rotate.onclick=()=>{
+   if(immersive&&body.classList.contains('playwide')){restorePortrait();return}
+   if(!immersive&&turning){
+     turning=false
+     if(ownsWideScreen)exitWideScreen()
+     layout();return
+   }
+   portrait=false
+   turning=tall.matches
+   layout()
+   void fullOnGesture()
+ }
+ function fullscreenChanged(){
+   if(!fullscreen()&&ownsWideScreen){
+     ownsWideScreen=false
+     turning=false
+     showLarge(false)
    }
    layout()
  }
- document.addEventListener('fullscreenchange',()=>{
-   if(!fullscreen()&&entered){entered=turning=false;reset()}
-   layout()
- })
+ document.addEventListener('fullscreenchange',fullscreenChanged)
+ document.addEventListener('webkitfullscreenchange',fullscreenChanged)
  window.addEventListener('resize',layout)
  tall.addEventListener('change',layout)
  small.addEventListener('change',layout)
- window.addEventListener('orientationchange',reset)
+ screen.orientation?.addEventListener?.('change',layout)
+ window.addEventListener('orientationchange',()=>{reset();requestAnimationFrame(layout)})
  window.addEventListener('blur',()=>release(true))
  document.addEventListener('visibilitychange',()=>{if(document.hidden)release(true)})
  stage.addEventListener('pointerdown',e=>{
    if(e.button!==0||(!small.matches&&!turning&&e.pointerType!=='touch')||pointer!==null||performance.now()<guard)return
+   if(immersive&&expanded&&e.target===stage&&fire.disabled&&$('#splash').hidden&&$('#result').hidden&&!$('#deposit').disabled){
+     showLarge(false);return
+   }
    if(e.target!==stage||document.hidden||fire.disabled||!$('#splash').hidden||!$('#result').hidden)return
    e.preventDefault()
    pointer=e.pointerId
@@ -108,6 +161,7 @@ export function enableTouch({down,up,stop,steer}){
    stage.classList.toggle('armed',armed)
    if(!armed)release(true)
    if(expanded&&!$('#result').hidden)showLarge(false)
+   if(expanded&&immersive&&fire.disabled&&!$('#refund').disabled&&Number($('#credit').textContent)<Number($('#power').value))showLarge(false)
  }
  const observe=new MutationObserver(sync)
  for(const node of [fire,$('#splash'),$('#result')])observe.observe(node,{attributes:true,attributeFilter:['hidden','disabled']})
@@ -169,7 +223,9 @@ function bindStick(steer){
    if(e.pointerId!==pointer)return
    const r=pad.getBoundingClientRect()
    let x=2*(e.clientX-r.left)/r.width-1,y=2*(e.clientY-r.top)/r.height-1
-   if(document.body.classList.contains('turned'))[x,y]=[y,-x]
+   const view=document.body.classList
+   if(view.contains('turned')||view.contains('portrait-reverse'))[x,y]=[y,-x]
+   else if(view.contains('portrait-view'))[x,y]=[-y,x]
    const radius=Math.hypot(x,y)
    if(radius<(current ? .16 : .24)){point('');return}
    // Keep the chosen axis steady when the thumb wobbles near a diagonal.

@@ -10,14 +10,14 @@ function transport(owner){
  }
 }
 
-const phases={waiting:'等待空位',paused:'单机中，已暂停匹配',manual:'单机前已结算',playing:'参战中',finished:'已离场',expired:'等待超时',interrupted:'场次中断',cancelled:'已撤回',conflict:'已有其他报名'}
+const phases={waiting:'等待空位',paused:'等待匹配',manual:'旧版报名已结算',playing:'参战中',finished:'已离场',expired:'等待超时',interrupted:'场次中断',cancelled:'已撤回',conflict:'已有其他报名'}
 function weaponLabel(p){
  const label=n=>n===1?'武器Ⅱ':'武器Ⅰ'
  if(p.weapon!==-1)return label(p.weapon)
  return '随机武器'+(p.state?.assignedWeapon!=null?' → '+label(p.state.assignedWeapon):'')
 }
 const describe=p=>(p.seat===-1?'随机'+(p.state?.assigned!=null?' → '+(p.state.assigned+1)+'P':''):(p.seat+1)+'P')+' · 带入 '+p.limit+' 币 · 炮值 '+p.power+
-  ' · '+weaponLabel(p)+(p.minutes?' · '+p.minutes+' 分钟':' · 时长不限')+(p.target?' · 达 '+p.target+' 币退出':'')
+  ' · '+weaponLabel(p)+' · '+['普通','高速 3×','混射','超高速 10×'][p.speed??0]+(p.minutes?' · '+p.minutes+' 分钟':' · 时长不限')+(p.target?' · 达 '+p.target+' 币退出':'')
 export function ledger(owner,send){
  const key='dcity-offline-v1:'+owner
  const session=key+':solo'
@@ -41,11 +41,10 @@ export function ledger(owner,send){
      if(expected&&expected!==p?.id)throw Error('报名已变化，请重新打开设置')
      if(op==='resume'){
        if(!p?.paid||p.state?.phase!=='manual'||!p.restore)return p
-       const {seat,limit,power,weapon,minutes,target,nickname}=p
-       plan={seat,limit,power,weapon:weapon??0,minutes,target,nickname}
+       const {seat,limit,power,weapon,speed,minutes,target,nickname}=p
+       plan={seat,limit,power,weapon:weapon??0,speed:speed??0,minutes,target,nickname}
      }
      if(op==='enroll'||op==='resume'){
-       if(op==='enroll'&&localStorage.getItem(session))throw Error('单机结束后再报名')
        if(p&&!p.paid)throw Error('请先查询上次报名')
        if(plan.limit>500000){
          if(op==='resume')return p
@@ -63,7 +62,7 @@ export function ledger(owner,send){
      // Repeat a lost enrollment acknowledgement with the same ticket.
      let state=await send(p.state?{id:p.id,op:op==='cancel'?'cancel':'status'}:{...p,op:'enroll'})
      if(op==='cancel'&&!p.state&&state.phase==='waiting')state=await send({op,id:p.id})
-     if(state.limit!==p.limit||state.seat!==p.seat||state.power!==p.power||(state.weapon??0)!==(p.weapon??0)||!Object.hasOwn(phases,state.phase))throw Error('请核对报名记录')
+     if(state.limit!==p.limit||state.seat!==p.seat||state.power!==p.power||(state.weapon??0)!==(p.weapon??0)||(state.speed??0)!==(p.speed??0)||!Object.hasOwn(phases,state.phase))throw Error('请核对报名记录')
      p.state=state
      if(state.phase==='manual')p.restore=true
      save(p)
@@ -81,28 +80,21 @@ export function ledger(owner,send){
      return p
    })
  }
- // Only the tab holding the machine lock may begin or restore a solo session.
+ // Offline reservations and refunds have their own journal. Manual sessions
+ // must never cancel a lease, re-enroll or move the reserved coins.
  async function endSolo(){
    const token=localStorage.getItem(session)
    if(!token)return
    await send({op:'soloEnd',token})
-   let p=await transact('status')
-   if(p?.restore&&p.paid)p=await transact('resume',null,p.id)
    if(localStorage.getItem(session)===token)localStorage.removeItem(session)
-   if(p?.restore)return '离线设置已保留，请回选座页核对带入金额和余额。'
-   if(p?.state?.phase==='waiting')return '离线匹配已恢复，预留 '+(p.limit+p.state.won-p.state.spent)+' 币。'
-   if(p?.state?.phase==='playing')return '已恢复离线参战。'
  }
  async function startSolo(){
    if(localStorage.getItem(session))await endSolo()
-   const p=await transact('status')
    const token=crypto.randomUUID()
    localStorage.setItem(session,token)
    try{
-     await send({op:'soloStart',token,id:p?.id})
-     const updated=await transact('status')
-     if(updated?.state?.phase==='manual'&&!updated.paid)throw Error('钱包空间不足，请先领取离线余币')
-     return {token,phase:updated?.state?.phase,returned:updated?.returned}
+     await send({op:'soloStart',token})
+     return {token}
    }catch(e){
      try{await endSolo()}catch{}
      throw e
@@ -124,7 +116,7 @@ export function roomTransport(owner,request){
  }
  return async data=>{
    if(data.op==='close')return close(data)
-   if(['take','status','cancel','enroll','soloStart'].includes(data.op)){
+   if(['take','status','cancel','enroll'].includes(data.op)){
      const raw=localStorage.getItem(key)
      if(raw){
        const previous=JSON.parse(raw)
@@ -146,19 +138,20 @@ export function setupOffline(owner){
  <label>指定座位<select name="seat"><option value="-1">随机</option><option value="0">1P</option><option value="1">2P</option><option value="2">3P</option><option value="3">4P</option></select></label>
  <label>带入币（最多 50 万）<input required name="limit" inputmode="numeric" type="number" min="1" max="500000" value="1000"></label>
  <label>每炮消耗<input required name="power" inputmode="numeric" type="number" min="1" max="1000" value="10"></label>
- <label>武器<select name="weapon"><option value="0">武器Ⅰ</option><option value="1">武器Ⅱ</option><option value="-1">随机</option></select></label>
+ <label>武器<select name="weapon"><option value="-1">随机</option><option value="0">武器Ⅰ</option><option value="1">武器Ⅱ</option></select></label>
+ <label>射速<select name="speed"><option value="2">混射（随机）</option><option value="0">普通（长按）</option><option value="1">高速 3×</option><option value="3">超高速 10×</option></select></label>
  <div><label for="ofMinutes">时长（分钟）</label>
  <div class="ofTime"><input id="ofMinutes" name="minutes" inputmode="numeric" type="number" min="1" max="180" placeholder="—">
  <button id="ofUnlimited" type="button" aria-pressed="false" aria-label="时长不限">不限</button></div></div>
  <label>目标余额（币）<input name="target" inputmode="numeric" type="number" min="1" placeholder="不限"></label>
  <div id="ofBalance"></div>
  </div>
- <p>入场一次投入全部带入币，余额不足一炮时用余币发射。达到目标、用完币或到时即退出。手动单机时暂停匹配，已参战则先结算退币，退出单机后按原设置恢复。</p>
+ <p>入场一次投入全部带入币，余额不足一炮时用余币发射。达到目标、用完币或到时即退出。在线和离线可同时玩，分开计时、结算。离线用预留币，在线用钱包余币。</p>
  <button id="ofSubmit">预留并报名</button>
  </form>
  <div class="ofActions"><button id="ofRefresh">刷新战况</button><button id="ofCancel">撤回报名</button></div>
  <button id="ofRetry" hidden>按原设置恢复报名</button>
- <p class="ofFine">随机座位只选空位，随机武器每场抽一次。24 小时未匹配自动取消。用原账号在本浏览器重进选座页领回余分和奖励。请保留浏览器数据。</p>`
+ <p class="ofFine">随机座位只选空位，随机武器每场抽一次。混射每 2～5 秒从普通、高速、超高速中随机选一档。倍数为按键频率，实际射速由机台决定。24 小时未匹配自动取消。用原账号在本浏览器重进选座页领回余分和奖励。请保留浏览器数据。</p>`
  document.body.append(box)
  const $=s=>box.querySelector(s),form=$('form'),info=$('.ofInfo')
  const minutes=$('#ofMinutes'),unlimited=$('#ofUnlimited')
@@ -177,10 +170,10 @@ export function setupOffline(owner){
  let busy=false,shown='',timer
  function paint(p){
    const current=p&&!p.paid,phase=p?.state?.phase
-   const retry=!!(p?.paid&&p.restore&&!wallet.hasSession())
+   const retry=!!(p?.paid&&p.restore)
    $('#ofRetry').hidden=!retry||p.limit>500000
    if(retry){
-     for(const k of ['seat','limit','power','weapon','minutes','target']){
+     for(const k of ['seat','limit','power','weapon','speed','minutes','target']){
        form.elements.namedItem(k).value=String((k==='minutes'||k==='target')&&!p[k]?'':p[k]??0)
      }
      updateTime()
@@ -206,8 +199,8 @@ export function setupOffline(owner){
      (last?'\n第 '+state.rounds+' 场已结算 · '+(last.seat+1)+'P · 净收益 '+(last.won-last.spent)+' · 余 '+last.cash+' 币\n本次报名累计上榜 '+state.rankGain+' 币':'')+
      (current&&p.minutes&&state?'\n剩余参战时间 '+Math.floor(seconds/60)+' 分 '+seconds%60+' 秒':'')+
      (current&&p.returned!=null?'\n已退 '+p.returned+' 币，钱包腾出空间后再领剩余部分。':'')+
-     (phase==='waiting'&&!last?'\n已报名，可以离开。进入单机将暂停匹配。':'')+
-     (phase==='paused'?'\n保留预留币，退出单机后继续匹配。':'')+
+     (phase==='waiting'&&!last?'\n已报名，可以离开或同时在线玩。':'')+
+     (phase==='paused'?'\n保留预留币，正在同步匹配状态。':'')+
      (retry?(p.limit>500000?'\n请把带入金额改为 50 万以内再报名。':'\n原报名需 '+p.limit+' 币。余额足够时可恢复，也可修改设置后重新报名。'):'')
  }
  async function sync(op='status',plan){

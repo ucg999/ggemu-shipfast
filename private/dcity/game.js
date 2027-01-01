@@ -12,6 +12,7 @@ import {browserLock,readBrowser,writeBrowser,BALANCE_KEY} from '/shared/jzcf-wal
 import {returnMachine} from '/shared/machine-return.js?v=dcity1'
 const $=q=>document.querySelector(q),id='dcity',journal=id+'-wasm-wallet-v1'
 let selected=1000,power=10,weapon=0,preparing=false
+let autoMode=0
 const held=new Map(),start=performance.now()
 const sleep=t=>new Promise(r=>setTimeout(r,t))
 let owned=false,stopped=false,ready=false,busy=false,row=null,frame=null,timer=0,releasing,fireAttempt=false,fireTime=0,changedAt=0
@@ -35,6 +36,16 @@ function render(){
  $('#lower').disabled=blocked||power<=1
  $('#raise').disabled=blocked||power>=1000
  $('#power').disabled=blocked
+ const auto=$('#autoFire')
+ auto.disabled=blocked||!row?.cash||row.cash<power
+ if(auto.dataset.speed!==String(autoMode)){
+   auto.dataset.speed=String(autoMode)
+   auto.textContent=['自动','普通','高速','超高速'][autoMode]
+   auto.setAttribute('aria-pressed',String(autoMode>0))
+   const label=['已关闭，点击普通','普通长按，点击高速','高速 3 倍，点击超高速','超高速 10 倍，点击关闭'][autoMode]
+   auto.setAttribute('aria-label','自动发炮，'+label)
+   auto.title='自动发炮 · '+label+'。倍数是连按目标，实际射速取决于机台和帧率。'
+ }
  $('#weapon').disabled=blocked||!row?.cash||weapon>1
  $('#gun').textContent=['Ⅰ','Ⅱ'][weapon]||'特殊'
  $('#refund').disabled=blocked||!row
@@ -81,7 +92,16 @@ function sample(){
  ;[seats[0],seats[chosen]]=[seats[chosen],seats[0]]
  return {...s,...s.meters[chosen],seats}
 }
-function input(k,down){if(team)return team.input(k,down);frame?.contentWindow?.demonInput?.(k,down)}
+function input(k,down){
+ const w=frame?.contentWindow
+ const write=on=>{
+   if(team)team.input(k,on)
+   else w?.demonInput?.(k,on)
+   if(k==='L'&&on)window.cabinet?.effect?.('trigger',power,weapon)
+ }
+ if(k==='L'&&w?.demonTrigger)w.demonTrigger(chosen,down?(autoMode||1):0,write)
+ else write(down)
+}
 function valid(s){return s?.seats?.length===4&&s.seats.slice(1).every(x=>x===0||!!team&&Number.isSafeInteger(x)&&x>=0&&x<=0xffffffff)&&Number.isSafeInteger(s.seats[0])&&s.seats[0]>=0&&s.seats[0]<=999999}
 function reconcile(s){
  if(!ready||!row||row.pending||stopped)return
@@ -95,11 +115,11 @@ function reconcile(s){
  const cost=s.spent-row.spent
  const earned=cash-row.cash+cost
  save({...row,cash,spent:s.spent,won:s.won,playing:true})
- if(cost>0)window.cabinet?.effect?.('fire',power)
- if(earned>0)window.cabinet?.effect?.('win')
+ if(cost>0)window.cabinet?.effect?.('fire',power,weapon)
+ if(earned>0)window.cabinet?.effect?.('win',earned)
  changedAt=performance.now()
  if(cash<power){if(cash)release('L',true);else releaseAll();say(cash?'余分不足，请降低炮值或加币。':'机台分数已用完，可加币或结算。')}
- else say('长按发炮可连发。随时选面额加币，退币结束本局。')
+ else if(!autoMode)say('按住发炮连发，点自动切换普通、高速、超高速、关闭。')
  render()
 }
 function syncSettings(v){
@@ -130,7 +150,7 @@ function adjustPower(n){
 }
 async function switchWeapon(){
  if(!ready||busy||stopped||!owned||!row?.cash||document.hidden||weapon>1)return
- busy=true;releaseAll();render()
+ busy=true;suspendControls();render()
  try{
    const v=team?await team.weapon():await frame.contentWindow.demonWeapon()
    if(stopped)return
@@ -186,6 +206,7 @@ function tick(){
     if(v.power!==power||v.weapon!==weapon)syncSettings(v)
   }
   if(!busy)reconcile(s)
+  if(autoMode)autoStep()
   if(team){
     if(!expired&&ready&&!closing&&!busy&&row?.cash&&!document.hidden)team.step(frame.contentWindow.demonState(),performance.now())
     else pauseOffline()
@@ -195,7 +216,7 @@ function tick(){
 async function deposit(){
  if(stopped||!owned||busy||!ready||document.hidden)return
  const amount=selected
- busy=true;releaseAll();render();say('正在核对机台入分…')
+ busy=true;suspendControls();render();say('正在核对机台入分…')
  try{
   await verify()
   await browserLock(async()=>{
@@ -231,7 +252,8 @@ async function deposit(){
  }catch(e){if(row?.pending||expired){busy=false;await settle(e.message)}else say(e.message)}
  finally{busy=false;render()}
 }
-function press(k){
+function press(k,automatic=false){
+ if(k==='L'&&!automatic&&autoMode)return
  if(!owned||stopped||busy||!ready||document.hidden||expired||verifying||!row?.cash||held.has(k))return
  if(k==='L'){
    if(row.cash<power)return
@@ -243,6 +265,7 @@ function press(k){
 
 }
 function release(k,force=false){
+ if(k==='L'&&autoMode&&!force)return
  if(!held.has(k))return
  const delta=performance.now()-held.get(k)
  if(k==='L'&&!force&&delta<140){
@@ -252,7 +275,35 @@ function release(k,force=false){
  held.delete(k);$('[data-k='+k+']').classList.remove('down')
  input(k,false);render()
 }
-function releaseAll(){pauseOffline();for(const k of [...held.keys()])release(k,true)}
+// The cabinet drives the trigger between wallet reconciliation ticks.
+// Only the cabinet meters determine costs and awards.
+function stopAuto(){
+ if(!autoMode)return
+ autoMode=0
+ release('L',true)
+ render()
+}
+function autoStep(){
+ if(!autoMode)return
+ if(expired||stopped||!ready||!owned||closing||leaving||document.hidden||!row?.cash||row.cash<power)return stopAuto()
+ if(busy||document.querySelector('dialog[open]')){release('L',true);return}
+ // Re-arm a stalled cabinet latch only after several unchanged meter samples.
+ if(held.has('L')&&performance.now()-Math.max(fireTime,changedAt)>3000){release('L',true);return}
+ if(!held.has('L'))press('L',true)
+}
+function cycleAuto(){
+ if($('#autoFire').disabled)return
+ const next=(autoMode+1)%4
+ if(autoMode)stopAuto()
+ else release('L',true)
+ autoMode=next
+ if(!next)window.cabinet?.effect?.('auto')
+ autoStep()
+ render()
+ say(['自动发炮已关闭。','原机长按，点「普通」切换高速。','高速连按 3×，再点切换超高速。','超高速连按 10×，实际射速受机台限制。再点关闭。'][autoMode])
+}
+function releaseAll(){stopAuto();suspendControls()}
+function suspendControls(){pauseOffline();for(const k of [...held.keys()])release(k,true)}
 function finish(title,detail){
  $('#splash').hidden=true;$('#result').hidden=false
  $('#heading').textContent=title;$('#detail').textContent=detail
@@ -399,6 +450,7 @@ $('#lower').onclick=()=>adjustPower(power-1)
 $('#raise').onclick=()=>adjustPower(power+1)
 $('#power').onchange=e=>{adjustPower(Number(e.target.value));e.target.blur()}
 $('#weapon').onclick=switchWeapon
+$('#autoFire').onclick=cycleAuto
 window.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.altKey||e.metaKey||!/^Key[KLS]$/.test(e.code))return
  e.preventDefault()
@@ -426,12 +478,12 @@ $('#exit').onclick=()=>{
  else if(!busy)void settle()
 }
 $('#again').onclick=()=>location.reload()
-// The browser session lock covers both wallet handoffs, including load errors.
+// The device lock covers manual play only, including load errors.
 let soloGuard=null
 async function withSoloSession(run){
  const gate=window.cabinet.offline
  if(!gate?.startSolo)return run()
- say('正在核对离线报名…')
+ say('正在进入单机…')
  const info=await gate.startSolo()
  let until=Date.now()+70000,pinging=false
  soloGuard=()=>Date.now()>=until
@@ -446,21 +498,13 @@ async function withSoloSession(run){
  },15000)
  try{
    if(leaving)return
-   if(info.phase==='paused')say('已暂停离线匹配，原预留币保留。')
-   else if(info.phase==='manual')say('离线已结算，退回 '+info.returned+' 币。')
    await run()
  }finally{
    clearInterval(pulse)
    soloGuard=null
    if(!localStorage.getItem(journal)){
-     try{
-       const message=await gate.endSolo()
-       if(message&&!leaving){
-         say(message)
-         $('#detail').textContent+='\n'+message
-         render()
-       }
-     }catch{say('离线恢复待核对，回到选座页后自动重试。')}
+     try{await gate.endSolo()}
+     catch{say('单机退出待核对，回到选座页后自动重试。')}
    }
  }
 }
@@ -483,7 +527,7 @@ async function init(){
   })
  })
 }
-enableTouch({down:()=>press('L'),up:()=>release('L'),stop:releaseAll,steer:(k,on)=>on?press(k):release(k,true)})
+enableTouch({down:()=>press('L'),up:()=>release('L'),stop:suspendControls,steer:(k,on)=>on?press(k):release(k,true)})
 init().catch(e=>{window.cabinet.machine?.cancel();finish('暂时无法启动',e.message);say('请保留浏览器数据后重试。')})
 
 

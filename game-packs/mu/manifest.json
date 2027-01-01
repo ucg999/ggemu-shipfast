@@ -54,13 +54,13 @@
       "hash": "c137db68e26524040f0d62fd784b4947104e2405ebf4a0a59d8d839c131bc437"
     },
     "zh-cn.js": {
-      "hash": "78579e0a3d99f794b643b2c511f2ede743f9e75fcb48a36f85a20cd729938d6f"
+      "hash": "9c0ae69369d13435e849aab72d97365b9b766078809008f34eae9291cb49c114"
     },
     "app.js": {
-      "hash": "6ec6972399d17598806442a65ec5956d084e920dcbeea7abf3a8109ede54c1e1"
+      "hash": "278ef76a27310c4316a3e1783bc98190c7605b2060c47f3718e70a61468e9d5e"
     },
     "mu-load.js": {
-      "hash": "268cd684e2995231f9dc11b856787f73db445a793b51bf0add7e98c3abd805da"
+      "hash": "a0880eedaca10e64d1598f2b2ac21419967d0cc26b1f0f0bf029af045e28d5e8"
     },
     "mu-pack.js": {
       "hash": "bf70e7ea4e3eda658426cf533dcc9181032f9d954ce95c6a458b68fb37d78f9a"
@@ -75,13 +75,13 @@
       "hash": "c85635bb75925330401c37e45da76e6a517d25af4fc0b42f11fc7c049938925a"
     },
     "shell_login.js": {
-      "hash": "fd2176f4aea13d49ec8dbeda42d579939663fadc25f086bc17ff2a79f5772522"
+      "hash": "70d22c36bd7dd41bf8fa4fa31b0c529bf69db00a12af95ec3c924b01a49b26dc"
     },
     "shell_login-touch.wasm": {
-      "hash": "180034d0568b744dde0665bd674789cfd671b9d2129786e743f8d8d51c73fbd8"
+      "hash": "df6a4a9c0147a4299dde49a9c97074a666c1ddb4f871703461743ff8daa39aec"
     },
     "solo-gear.js": {
-      "hash": "4490c852719de109906a4a40c622e32d7c365bfa44139c7f4edb76031b1e0d40"
+      "hash": "d639c3eba2096cff1bd008d6297bc77a75e9881a6dbcc791a6920391b19a54dc"
     },
     "mount.js": {
       "hash": "cf6a58a707eae7d8abd7a9ee1006ddb9da6ca2a983c2beb6eb7c824dcc4f0097"
@@ -90,10 +90,10 @@
       "hash": "e6fcb01853cc9f42a755e7bee7dc9c10080be6eea8d2309f6eec09cbccfc59a9"
     },
     "gear/muserver.js": {
-      "hash": "f58ccc4f073424fd947cf121f09df047881faf3a305c6db47c515e4eed68f2ee"
+      "hash": "b19afec74d98dfe026ca4aec74710c440495db5df06750db683719dca889038b"
     },
     "gear/muserver.wasm": {
-      "hash": "a127c950c07a843c6fe1348c0e9cd1597b654e24fecd8567828a63753e76075e"
+      "hash": "c962f0ba45936aa04d2f3a2e7653c929c0507dfae2b0c902230be687b4fd8b87"
     },
     "favicon.ico": {
       "hash": "2ccde69d4327a7d8861d192276a16617cd47c13a142a7805cb080cd7a60f56c9"
@@ -196,6 +196,9 @@
     },
     "mu-db18be3c67a481247117c94b.data": {
       "hash": "db18be3c67a481247117c94b3626fdfe2b948b9eae9180df1e38669eda84802b"
+    },
+    "mu-c8090dee4ceb32c26cc57966.data": {
+      "hash": "c8090dee4ceb32c26cc57966d5001aad8fd98d83337ef32b09c19b9491e55ba5"
     },
     "mu-5269b4120f6f0ac3263130fe.data": {
       "hash": "5269b4120f6f0ac3263130fe81be0d32338e1813eb37c833a4f1b0795e8d3080"

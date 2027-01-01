@@ -7,7 +7,7 @@ export function lobbyBoot({canStart}){
  function label(text){if(note&&note.textContent!==text)note.textContent=text}
  function source(){
    const wine=sessionStorage.getItem('dcity-compat')==='1'?'nomono':'dcity'
-   return 'engine/boxedwine.html?root=wine-core.zip&app=dcity.zip&p=MadDemonCity_dcity.exe&auto=true&wine-override='+wine+'&rootBase=../data/&appBase=../data/&storage=memory&resolution=1280x800'
+   return 'engine/boxedwine.html?root=wine-core.zip&app=dcity.zip&p=MadDemonCity_dcity.exe&auto=true&audioFreq=22050&wine-override='+wine+'&rootBase=../data/&appBase=../data/&storage=memory&resolution=1280x800'
  }
  function create(){
    const f=document.createElement('iframe')

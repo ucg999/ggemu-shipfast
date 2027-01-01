@@ -357,3 +357,130 @@ body>.lobby{width:min(940px,94vw,calc(var(--visible-w) - var(--edge-l) - var(--e
 #sound.off .waves,#sound:not(.off) .cross,#stage:has(#result:not([hidden])) #sound{display:none}
 #stage #sound.off{color:#f1e6ee}
 .playwide main:not(.large-view) #stage #sound{width:30px;height:30px;top:3px;right:3px}
+/* Automatic fire shares the fire row, without reducing the playfield. */
+#autoFire{
+ min-width:0;padding:0 4px;gap:6px;touch-action:manipulation;white-space:nowrap;
+ color:#c7eaff;background:linear-gradient(#364261,#242b46);border-color:#657da0;
+ font-size:16px;box-shadow:0 3px #14182b;
+}
+#autoFire::before{content:'';width:7px;height:7px;border-radius:50%;background:#8794b0}
+#autoFire[data-speed="1"]{background:linear-gradient(#145e5b,#114447);color:#adffeb;border-color:#4ddac0}
+#autoFire[data-speed="2"]{background:linear-gradient(#85314b,#582337);color:#ffebbc;border-color:#ff947e}
+#autoFire[aria-pressed=true]::before{background:currentColor;box-shadow:0 0 7px currentColor}
+body:not(.playwide) #autoFire{grid-column:1}
+body:not(.playwide) #autoFire+[data-k=L]{grid-column:2}
+.playwide main:not(.large-view) .controls:has(#autoFire){
+ grid-template-columns:var(--size) minmax(112px,1.55fr) minmax(51px,1fr) minmax(50px,1fr) minmax(54px,1.25fr)
+}
+.playwide #autoFire{padding:0;font-size:14px;gap:3px}
+.large-view #autoFire{grid-area:weapon}
+.large-view .controls:has(#autoFire) #weapon{
+ grid-area:4/4/5/6;flex-direction:row;gap:3px;margin-bottom:12px;
+ height:clamp(28px,calc(var(--safe-h) - var(--keys)*2 - 66px),var(--keys))
+}
+@container(max-width:700px){.playwide #autoFire::before{display:none}}
+@container(max-height:225px){.large-view .controls:has(#autoFire) #weapon{margin-bottom:9px}}
+#autoFire[data-speed="3"]{background:linear-gradient(#762ac4,#482273);color:#fff1ad;border-color:#db9cff}
+#autoFire[data-speed="2"]::after{content:'3×'}
+#autoFire[data-speed="3"]::after{content:'10×'}
+#autoFire::after{font:800 .8em/1 Arial}
+.playwide main.large-view #autoFire:is([data-speed="2"],[data-speed="3"]){flex-direction:column;font-size:12px;line-height:1.05;gap:2px}
+.playwide main.large-view #autoFire:is([data-speed="2"],[data-speed="3"])::before{display:none}
+@container (max-width:620px){
+ .playwide #autoFire:is([data-speed="2"],[data-speed="3"]){flex-direction:column;font-size:12px;line-height:1.05;gap:2px}
+}
+
+/* Use the visual viewport, including the CSS-rotated portrait fallback.
+   Only the two thumb controls and restore sit above the live cabinet. */
+.phone main,.phone main button,.phone main a{touch-action:manipulation}
+.phone main #stage,.phone main .joystick,.phone main #autoFire,.phone main #wideMenu{
+ touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+}
+html:has(body.playwide:not(.shared)),body.playwide:not(.shared){
+ overflow:hidden;overscroll-behavior:none;
+}
+.playwide main.large-view:has(#autoFire){
+ --thumb:clamp(78px,calc(var(--h)*.30),136px);
+ --pad-left:max(var(--left),calc(var(--w)*.032));
+ --pad-right:max(var(--right),calc(var(--w)*.032));
+ --lift:max(calc(var(--bottom) + 6px),calc(var(--h)*.145));
+ --trigger:clamp(64px,calc(var(--thumb)*.77),104px);
+ padding:0;display:block;isolation:isolate;touch-action:none;
+ background:#08060e;overflow:hidden;overscroll-behavior:none;
+}
+.playwide main.large-view:has(#autoFire) #stage{
+ position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0;box-shadow:none;z-index:0
+}
+.playwide main.large-view:has(#autoFire) :is(header,.line,.scores,.pair,.stake,.invite,#msg,#sound,.ofSeats,.cannon,#weapon,[data-k="L"]),
+.playwide main.large-view:has(#autoFire) footer>:not(#wideMenu){display:none!important}
+.playwide main.large-view:has(#autoFire) :is(section,aside,.controls,footer){display:contents}
+.playwide main.large-view:has(#autoFire) :is(.joystick,#wideMenu,#autoFire){
+ position:absolute;z-index:4;margin:0;padding:0;min-width:0;min-height:0;border-radius:50%;
+ touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent;
+ transition:opacity .1s,border-color .12s,background-color .12s;
+}
+.playwide main.large-view:has(#autoFire) .joystick{
+ width:var(--thumb);height:var(--thumb);left:var(--pad-left);bottom:var(--lift);
+ border:1.5px solid #ffffffa3;opacity:.66;
+ background:radial-gradient(circle,#110d2440 0 44%,#fffae950 45% 46%,#100a2078 47%);
+ box-shadow:0 2px 6px #0004,inset 0 0 0 3px #100a203d
+}
+.playwide main.large-view:has(#autoFire) .joystick.held{opacity:.93}
+.playwide main.large-view:has(#autoFire) .stick-knob{
+ background:radial-gradient(circle at 34% 23%,#ffeccfdf,#ff9957ba 60%,#e6534799);
+ border:1px solid #fff5d8ef;box-shadow:0 2px 5px #19091699,inset 0 0 0 3px #ffdaad5e
+}
+.playwide main.large-view:has(#autoFire) .joystick button[data-k]{color:white;filter:drop-shadow(0 1px 2px #0009)}
+.playwide main.large-view:has(#autoFire) .joystick button.down{color:#ffc85a}
+.playwide main.large-view #autoFire,.playwide main.large-view:has(#autoFire) #wideMenu{
+ display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;
+ color:white;background:#16102861;border:1.5px solid #ffffffad;
+ box-shadow:0 2px 6px #0003,inset 0 0 0 3px #ffffff1c;
+ text-shadow:0 1px 3px #0a051b;white-space:nowrap;transform:none;
+}
+.playwide main.large-view #autoFire,.playwide main.large-view #autoFire:is([data-speed="2"],[data-speed="3"]){
+ right:var(--pad-right);bottom:calc(var(--lift) + (var(--thumb) - var(--trigger))*.5);
+ width:var(--trigger);height:var(--trigger);font-size:clamp(15px,calc(var(--trigger)*.215),21px);line-height:1.1;
+}
+.playwide main.large-view #autoFire::before{display:none}
+.playwide main.large-view #autoFire[data-speed="1"]{color:#cbfff3;background:#00645585;border-color:#9affde}
+.playwide main.large-view #autoFire[data-speed="2"]{color:#fff6ca;background:#942a3385;border-color:#ffe197}
+.playwide main.large-view #autoFire[data-speed="3"]{color:#fff5ca;background:#54278e91;border-color:#e9bcff}
+.playwide main.large-view #autoFire::after{font-size:.78em}
+.playwide main.large-view:has(#autoFire) #wideMenu{
+ top:max(calc(var(--top) + 4px),3%);right:var(--pad-right);
+ width:clamp(44px,calc(var(--h)*.13),54px);height:clamp(44px,calc(var(--h)*.13),54px);
+ font-size:12px;line-height:1;font-weight:600;opacity:.85;gap:2px;
+}
+.playwide main.large-view:has(#autoFire) #wideMenu::before{
+ content:"";width:15px;height:12px;display:block;
+ background:linear-gradient(white,white) 0 0,linear-gradient(white,white) 100% 0,
+ linear-gradient(white,white) 0 100%,linear-gradient(white,white) 100% 100%,
+ linear-gradient(white,white) 0 0,linear-gradient(white,white) 100% 0,
+ linear-gradient(white,white) 0 100%,linear-gradient(white,white) 100% 100%;
+ background-size:6px 2px,6px 2px,6px 2px,6px 2px,2px 5px,2px 5px,2px 5px,2px 5px;
+ background-repeat:no-repeat;
+}
+.playwide main.large-view:has(#autoFire) :is(#autoFire,#wideMenu):active{background-color:#171327b8;opacity:1}
+
+/* If the phone is still sideways when Restore is pressed, present the
+   portrait controls immediately. No DOM move or orientation lock required. */
+html:has(body.portrait-view),body.portrait-view{overflow:hidden;overscroll-behavior:none}
+body.phone.portrait-view:not(.playwide) main{
+ position:fixed;left:var(--visible-x,0px);top:var(--visible-y,0px);
+ width:var(--visible-h);height:var(--visible-w);margin:0;
+ display:flex;flex-direction:column;justify-content:safe center;
+ transform-origin:0 0;transform:rotate(-90deg) translateX(-100%);
+ padding:var(--edge-l) var(--edge-t) var(--edge-r) var(--edge-b);
+ overflow-y:auto;overscroll-behavior:contain;
+}
+body.phone.portrait-view.portrait-reverse:not(.playwide) main{
+ transform:rotate(90deg) translateY(-100%);
+ padding:var(--edge-r) var(--edge-b) var(--edge-l) var(--edge-t);
+}
+.portrait-view main>*{flex:none;width:min(100%,610px);margin-inline:auto}
+.portrait-view aside,.portrait-view .controls{gap:5px}
+.portrait-view aside{padding:6px}
+.portrait-view .pair button,.portrait-view .controls button{min-height:37px}
+.portrait-view .stake button{min-height:33px}
+.portrait-view .scores>div{padding:5px}

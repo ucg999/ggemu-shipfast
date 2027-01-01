@@ -1,37 +1,43 @@
 import {preparePair} from './seats.js'
 
-// Sample only the arena. The HUD, wallet and player controls are not targets.
-export function motion(previous,pixels,width=80,height=45){
- const bins=new Float32Array(10*5)
- if(!previous)return []
- for(let y=3;y<height-5;y++){
-   for(let x=1;x<width-1;x++){
-     const i=(y*width+x)*4
-     const delta=Math.abs(previous[i]-pixels[i])+Math.abs(previous[i+1]-pixels[i+1])+Math.abs(previous[i+2]-pixels[i+2])
-     if(delta>85)bins[Math.floor(y/9)*10+Math.floor(x/8)]+=Math.min(2,delta/150)
-   }
- }
- return Array.from(bins,(score,i)=>({score,x:(i%10+.5)/10,y:(Math.floor(i/10)+.5)/5})).filter(p=>p.score>6)
-}
-
+// Coordinates are in the cabinet's 1280 x 720 arena, before display scaling.
 export function targetAngle(targets,seat,yaw){
- const origin=(seat+.5)/4
+ const origin=160+seat*320
  let best=-Infinity,angle=null
  for(const point of targets){
-   const dx=(point.x-origin)*16/9,dy=1-point.y
+   const dx=point.x-origin,dy=700-point.y
+   if(dy<110||point.x<12||point.x>1268||point.y<45)continue
    const aim=Math.atan2(dx,dy)*180/Math.PI
-   const score=point.score/(.7+Math.hypot(dx,dy))-.16*Math.abs(aim-yaw)
+   if(!Number.isFinite(aim)||Math.abs(aim)>50)continue
+   const score=1000/(200+Math.hypot(dx,dy))-.027*Math.abs(aim-yaw)
    if(score>best){best=score;angle=aim}
  }
  return angle
 }
 
+// Aim and mixing run at the tracking rate. The cabinet clocks each trigger.
+export function decideShot(b,arena,now){
+ const yaw=arena?.angles[b.n]
+ if(!Number.isFinite(yaw))return [0,false]
+ if(b.speed===2){
+   if(now>=(b.changeAt||0)){
+     b.rate=1+Math.floor(Math.random()*3)
+     b.changeAt=now+2000+Math.random()*3000
+   }
+ }else b.rate=b.speed===3?3:b.speed===1?2:1
+ const aim=targetAngle(arena.targets,b.n,yaw)
+ const diff=(aim??0)-yaw
+ if(Math.abs(yaw)>58||aim===null||Math.abs(diff)>11){
+   const turn=Math.abs(diff)>10?Math.sign(diff):0
+   return [turn,false]
+ }
+ if(b.turn)return [0,false]
+ return [0,true]
+}
+
 export async function teamControls(w,player,progress){
  const api=await preparePair(w,progress)
- const canvas=document.createElement('canvas')
- canvas.width=80;canvas.height=45
- const ctx=canvas.getContext('2d',{willReadFrequently:true})
- let prior=null,last=0,scan=0,targets=[],queue=Promise.resolve()
+ let queue=Promise.resolve()
  // The original coin and weapon keys share one selector. Only one native
  // transaction can own that selector at a time, including a player's top-up.
  function enqueue(task){
@@ -45,24 +51,16 @@ export async function teamControls(w,player,progress){
      if(turn)api.input(b.n,turn<0?'A':'D',true)
      b.turn=turn
    }
-   if(b.fire!==fire){api.input(b.n,'L',fire);b.fire=fire}
+   const mode=fire?b.rate:0
+   if(b.trigger!==mode){
+     const write=on=>api.input(b.n,'L',on)
+     if(w.demonTrigger)w.demonTrigger(b.n,mode,write)
+     else write(fire)
+     b.trigger=mode
+   }
  }
  function pause(){
-   last=0;prior=null;targets=[]
    for(const b of records.values())set(b,0,false)
- }
- function watch(){
-   try{
-     const views=w.document.querySelectorAll('#canvas,#boxedwine-webgl-canvas-0')
-     for(const view of views){
-       if(view.width!==1280||view.height!==800)continue
-       ctx.drawImage(view,0,0,1280,720,0,0,80,45)
-       const pixels=ctx.getImageData(0,0,80,45).data
-       if(!pixels.some((c,i)=>i%4!==3&&c>48))continue
-       targets=motion(prior,pixels);prior=pixels;return
-     }
-   }catch{/* Some WebGL surfaces do not preserve the previous frame. */}
-   targets=[]
  }
  // A seat is funded once. The native cabinet can accept 500000 per credit.
  const nativeCredit=500000
@@ -138,6 +136,7 @@ export async function teamControls(w,player,progress){
      !Number.isSafeInteger(m.spent)||!Number.isSafeInteger(m.won)||m.spent<b.spent||m.won<b.won||
      cash!==b.loaded+m.won-m.spent)return false
    if(m.spent>b.spent)window.cabinet.effect?.('bot')
+   if(m.won>b.won)window.cabinet.effect?.('botwin')
    b.cash=cash+(b.limit-b.loaded)
    b.spent=m.spent;b.won=m.won
    return true
@@ -145,7 +144,7 @@ export async function teamControls(w,player,progress){
  function join(plan){
    const n=plan.seat
    if(![0,1,2,3].includes(n)||n===player||records.has(n)||!Number.isSafeInteger(plan.limit)||plan.limit<1)return
-   const b={...plan,n,weapon:plan.weapon??0,duration:plan.remainingMs??plan.minutes*60000,loaded:0,yaw:0,turn:0,fire:false,until:0,aim:0,expires:0,cash:plan.limit,spent:0,won:0,ack:performance.now()}
+   const b={...plan,n,weapon:plan.weapon??0,duration:plan.remainingMs??plan.minutes*60000,loaded:0,turn:0,trigger:0,cash:plan.limit,spent:0,won:0,ack:performance.now()}
    records.set(n,b)
    supply(b)
  }
@@ -211,9 +210,7 @@ export async function teamControls(w,player,progress){
  }
  function step(state,now){
    poll(now)
-   const elapsed=last?Math.min(240,now-last):0
-   last=now
-   let watched=false
+   const arena=records.size?w.demonArena?.():null
    for(const b of records.values()){
      if(!b.ready||b.finished||b.loading)continue
      // Native counters can be written on separate frames. Freeze input until
@@ -247,7 +244,6 @@ export async function teamControls(w,player,progress){
      }
      if(b.loaded<b.limit&&state.seats[b.n]<b.power){supply(b);continue}
      if(now>=b.next)report(b)
-     if(!watched&&now>=scan){watch();scan=now+320;watched=true}
      try{
        const current=api.settings(b.n)
        if(current.weapon<2&&current.weapon!==b.weapon){
@@ -259,14 +255,7 @@ export async function teamControls(w,player,progress){
        if(current.power!==stake)api.set(b.n,stake)
      }
      catch{finish(b,'炮台异常');continue}
-     b.yaw=Math.max(-79,Math.min(79,b.yaw+elapsed*b.turn*.145))
-     if(now>b.until){
-       b.aim=targetAngle(targets,b.n,b.yaw)??(Math.sin(now/1350+b.n*1.9)*49+(1.5-b.n)*14)
-       b.until=now+450+Math.random()*420
-       b.expires=now+360+Math.random()*340
-     }
-     const diff=b.aim-b.yaw
-     set(b,Math.abs(diff)>12?Math.sign(diff):0,Math.abs(diff)<28&&now<b.expires)
+     set(b,...decideShot(b,arena,now))
    }
    draw()
  }

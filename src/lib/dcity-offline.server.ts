@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { previewDatabase } from './raiden-preview-database.server.ts'
-import { dispatch, type Order, type Room, type Solo } from './dcity-orders.ts'
+import { dispatch, isSoloCommand, type Order, type Room, type Solo } from './dcity-orders.ts'
 const rooms:Room[]=[]
 
 // Preview only. Production injects its own serialized SQLite connection.
@@ -44,21 +44,24 @@ export async function offlineRequest(request:Request,owner:string,name:string,st
    const processCommand=(db:DatabaseSync)=>{
      db.exec('BEGIN IMMEDIATE')
      try{
-       if(!write)db.exec('CREATE TABLE IF NOT EXISTS dcity_solo(owner TEXT PRIMARY KEY,token TEXT NOT NULL,until INTEGER NOT NULL)')
        const now=Date.now()
-       db.prepare('DELETE FROM dcity_solo WHERE until<=?').run(now)
-       const solos=db.prepare('SELECT owner,token,until FROM dcity_solo').all() as Solo[]
+       if(isSoloCommand(cmd.op)){
+         if(!write)db.exec('CREATE TABLE IF NOT EXISTS dcity_solo(owner TEXT PRIMARY KEY,token TEXT NOT NULL,until INTEGER NOT NULL)')
+         db.prepare('DELETE FROM dcity_solo WHERE until<=?').run(now)
+         const solos=db.prepare('SELECT owner,token,until FROM dcity_solo WHERE owner=?').all(owner) as Solo[]
+         const result=dispatch([],owner,cmd,now,false,[],name,solos)
+         const current=solos[0]
+         if(current)db.prepare('INSERT OR REPLACE INTO dcity_solo(owner,token,until) VALUES(?,?,?)').run(owner,current.token,current.until)
+         else db.prepare('DELETE FROM dcity_solo WHERE owner=?').run(owner)
+         db.exec('COMMIT')
+         return respond(result)
+       }
        const before=db.prepare(`SELECT payload FROM dcity_orders WHERE id=? OR
          json_extract(payload,'$.phase') IN ('waiting','playing','paused') ORDER BY rowid`).all(typeof cmd.id==='string'?cmd.id:'')
        const orders:Order[]=before.map(r=>JSON.parse(String(r.payload)))
        const previous=orders.map(r=>r.rounds||0)
        const nextRooms=rooms.slice()
-       const result=dispatch(orders,owner,cmd,now,false,nextRooms,name,solos)
-       if(['soloStart','soloPing','soloEnd'].includes(cmd.op)){
-         const current=solos.find(s=>s.owner===owner)
-         if(current)db.prepare('INSERT OR REPLACE INTO dcity_solo(owner,token,until) VALUES(?,?,?)').run(owner,current.token,current.until)
-         else db.prepare('DELETE FROM dcity_solo WHERE owner=?').run(owner)
-       }
+       const result=dispatch(orders,owner,cmd,now,false,nextRooms,name)
        const save=db.prepare('INSERT INTO dcity_orders(id,payload) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload')
        orders.forEach((r,i)=>{
          const value=JSON.stringify(r)

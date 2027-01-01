@@ -212,3 +212,16 @@ canvas.boxedwine-webgl-canvas {
     width: 1em; /* + and - differ in width; keep the folder name still when toggling */
     text-align: center;
 }
+
+/* Map the full game frame to the mobile viewport. No cropping or VM resize. */
+html.dcity-wide #dropzone div.emscripten_border {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+}
+html.dcity-wide #dropzone canvas.emscripten {
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
