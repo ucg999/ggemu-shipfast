@@ -39,7 +39,7 @@ preparePgAssets('public')
 const config = defineConfig(({ mode }) => {
   loadLocalPreviewRomSecret(mode)
   return {
-  server: { watch: { ignored: ['**/tmp/**', '**/public/poke-arena/game/**', '**/public/gba-player/assets/game.gba', '**/public/arcade-online/dino/assets/voice/**'] } },
+  server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/private/dcity/**'] }, watch: { ignored: ['**/tmp/**', '**/public/poke-arena/game/**', '**/public/gba-player/assets/game.gba', '**/public/arcade-online/dino/assets/voice/**'] } },
   resolve: { tsconfigPaths: true },
   optimizeDeps: {
     exclude: ['@tanstack/router-core', 'seroval', 'seroval-plugins'],

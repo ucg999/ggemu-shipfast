@@ -50,3 +50,18 @@ test('short microphone uploads have a bounded allowance without enlarging unrela
   assert.equal((await guardRequestCost(new Request(base+'/api/ai-companion-transcribe',{method:'POST',body:'x'.repeat(1100000)}),{}))?.status,413)
   assert.equal((await guardRequestCost(new Request(base+'/api/ai-companion-voice',{method:'POST',body:'x'.repeat(80000)}),{}))?.status,413)
 })
+test('cabinet chunks stay IP limited without consuming database read allowance', async () => {
+  let calls = 0
+  const bindings = {
+    API_IP_LIMIT: { async limit() { return { success: ++calls <= 187 } } },
+    API_READ_LIMIT: { async limit() { return { success: false } } },
+  }
+  const get = (path: string) => guardRequestCost(new Request(base + path, { headers: {
+    'cf-connecting-ip': '192.0.2.1', cookie: '__Host-ucg999_member=test',
+  } }), bindings)
+  const chunk = '/api/dcity/data/r2/1234567890abcdef12345678.bin'
+  for (let i = 0; i < 186; i++) assert.equal(await get(chunk), null)
+  assert.equal((await get('/api/dcity/session'))?.status, 429)
+  assert.equal((await get(chunk))?.status, 429)
+  assert.equal(calls, 188)
+})

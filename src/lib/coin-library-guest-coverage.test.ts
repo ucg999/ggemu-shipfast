@@ -22,7 +22,15 @@ const custom: Record<string,string> = {
  'coin-red-blue-arena':'src/routes/$locale.red-blue-arena.tsx','coin-ghost-hunter':'src/routes/$locale.ghost-hunter.tsx',
 }
 const native=fs.readFileSync('public/shared/coin-guest-native.js','utf8')
-for(const game of COIN_ENTERTAINMENT_GAMES)test(game.id+' has a five-round integration on its real library entry',()=>{
+for(const game of COIN_ENTERTAINMENT_GAMES)test(game.id+' enforces its guest policy on the real library entry',async()=>{
+ if(game.id==='coin-dcity'){
+   const {serveDcity}=await import('./dcity-assets.server.ts')
+   assert.equal('path' in game && game.path,'/api/dcity/index.html')
+   const response=await serveDcity(new Request('https://ucg999.com/api/dcity/index.html'),async()=>null)
+   assert.equal(response.status,401)
+   assert(!fs.existsSync('public/api/dcity/index.html'))
+   return
+ }
  if(custom[game.id]){assert.match(fs.readFileSync(custom[game.id],'utf8'),/consumeGuestRound|UcgCoinTrial[.?]*(?:consume)|UcgCoinTrial\??\.consume/);return}
  assert.ok('path' in game,'New game requires an audited guest integration')
  if(!('path' in game))return

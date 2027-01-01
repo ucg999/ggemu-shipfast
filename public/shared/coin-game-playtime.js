@@ -5,6 +5,7 @@ export function coinPlaytimeUploadDue(row, now = Date.now()) {
 }
 // Only newly observed gameplay enters this journal; lifetime/wanted journals stay separate.
 const PATHS = {
+  '/api/dcity/': 'coin-dcity',
   '/arcade-xfkddz/': 'coin-xfkddz',
   '/kitchen/': 'coin-kitchen',
   '/arcade-iqblocka/': 'coin-iqblocka',

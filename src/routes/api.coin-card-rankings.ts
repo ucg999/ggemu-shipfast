@@ -11,6 +11,7 @@ import { readPokerNetLeaders } from '#/lib/poker-coin-store'
 import { withPokerStore } from '#/lib/poker-coin.server'
 import { cachedPublicRanking } from '#/lib/edge-ranking-cache.server'
 import { rankingPlayerNumbers } from '#/lib/ranking-player-numbers.server'
+import { coinBoardDb } from '#/lib/coin-board-db.server'
 
 async function leaders(id: CardBoardId): Promise<{ memberId: string; name: string; value: number }[]> {
   if (id === 'coin-kitchen') return kitchenTop(originalGameDb(),3,kitchenWeek())
@@ -25,7 +26,7 @@ async function leaders(id: CardBoardId): Promise<{ memberId: string; name: strin
   if (id === 'coin-mjelctrb') return tenkaibbLeaders(originalGameDb(), 3, 'mjelctrb-single-cashout')
   if (id === 'coin-tenkaibb') return tenkaibbLeaders(originalGameDb(), 3)
   if (id === 'coin-jzcf' || isNetBoard(id)) {
-    const rows = await jzcfTopTen(originalGameDb(), isNetBoard(id) ? id + '-net-v1' : jzcfSeason)
+    const rows = await jzcfTopTen(await coinBoardDb(id), isNetBoard(id) ? id + '-net-v1' : jzcfSeason)
     return rows.slice(0, 3).map(r => ({memberId:r.player_id, name:r.nickname, value:Number(r.net)}))
   }
   if (id === 'coin-poker-king') {
@@ -45,7 +46,7 @@ export const Route = createFileRoute('/api/coin-card-rankings')({ server: { hand
           const list = await leaders(id)
           const numbers = await rankingPlayerNumbers(list.map(r => r.memberId)).catch(() => new Map<string, number>())
           return list.map(({memberId, name, value}) => ({name, value, playerNumber:numbers.get(memberId)}))
-        })
+        },import.meta.env.DEV && import.meta.env.MODE==='local-preview' && id==='coin-dcity')
         return [id, rows] as const
       } catch { return [id, null] as const }
     }))

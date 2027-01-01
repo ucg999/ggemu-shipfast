@@ -33,3 +33,6 @@ preview.*.log
 
 # Generated static game manifests
 /public/*/startup-v1.js
+
+# The source checkout stores only encrypted cabinet data.
+/private/dcity/data/

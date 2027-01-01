@@ -94,4 +94,19 @@ body.kof97-selecting #challenge-wallet .funding-options button{background:#eee4c
 body.kof97-selecting #funding{background:#fff9;color:#494134;border:1px solid #b4a88b;border-radius:5px}
 body .console-shell .screen-bottom-band{gap:4px}
 body .console-shell .screen-bottom-band button{margin-left:0;padding:3px 7px;flex-shrink:0}
-
+#challenge-wallet #weekly-pool {
+ display:flex;align-items:center;gap:6px;box-sizing:border-box;width:min(282px,82vw);margin:5px auto 8px;
+ padding:6px 13px 8px;border-radius:10px;border:1px solid #dcae54;
+ background:linear-gradient(105deg,#50311b,#291d19);box-shadow:0 2px 5px #43260026,inset 0 1px #fff2;
+ position:relative;overflow:hidden;color:#ffe4a1;font:700 13px/1.2 system-ui;font-variant-numeric:tabular-nums
+}
+#weekly-pool svg{color:#ffe19b;flex:none}
+#weekly-pool::after{content:"";position:absolute;bottom:0;left:0;height:3px;width:var(--pool-fill,0%);background:linear-gradient(90deg,#e69625,#ffe070)}
+#weekly-pool #pool-left{margin-left:auto;font-size:21px;color:#ffda55}
+#weekly-pool #pool-total{color:#ead8bd;font-size:11px;font-weight:500}
+#weekly-pool[data-empty="true"] #pool-left{color:#ffad8c;font-size:16px}
+@media(max-height:540px),(max-width:350px){
+ #challenge-wallet #weekly-pool{padding:3px 9px 5px;margin:2px auto 4px;font-size:12px;gap:4px}
+ #weekly-pool #pool-left{font-size:17px}
+ #weekly-pool svg{width:17px;height:17px}
+}

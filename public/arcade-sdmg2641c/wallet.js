@@ -125,6 +125,7 @@
     try{await fn();}catch(error){notice.textContent=error.message||'操作未完成，请重试';}finally{busy=false;render();}
   }
   async function deposit(finishing=false){
+    if(!window.pairCards)throw Error('请等待挑战卡加载完成后再投币');
     if(record.round?.source==='member'&&!record.round.closed)throw Error('请先退币结清旧会员币牌局，再使用浏览币');
     if(window.sdmg641SessionClosing&&!finishing)return;
     if(record.round?.pending?.kind==='refund')throw Error('请先点击退币完成上次结算');
@@ -162,8 +163,12 @@
       try{await native.wait(()=>delta()>0);}catch(error){if(delta()===0){pending.phase='paid';await persist();}throw error;}
     }
     if(delta()!==1)throw Error('原版投币计数不匹配，请保留页面核对');
+    const opening=round.invested===0;
+    if(opening)record.cards={...window.pairCards.snapshot(),revives:1};
     round.invested+=10;if(round.source==='member')round.receipts.push(pending.id);
-    round.pending=null;await checkpoint();notice.textContent='已投入 10 个'+(round.source==='browser'?'浏览器':'会员')+'游戏币';
+    round.pending=null;await checkpoint();
+    if(opening)window.pairCards.restore(record.cards);
+    notice.textContent=opening?'已投10浏览币，赠送1张复活卡':'已投入 10 个'+(round.source==='browser'?'浏览器':'会员')+'游戏币';
   }
   wallet.forfeit=()=>challengeTransfer(0);
   wallet.challengeCashout=()=>challengeTransfer(native.read()?.credit);

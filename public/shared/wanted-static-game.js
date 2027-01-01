@@ -1,8 +1,8 @@
 const wantedClockUrl='./wanted-game-playtime.js?v=requests1';
-const memberClockUrl='./member-static-playtime.js?v=xydn1';
+const memberClockUrl='./member-static-playtime.js?v=dcity1';
 const { startWantedGameplayClock }=await import(/* @vite-ignore */ wantedClockUrl);
 const { startMemberGameplayClock }=await import(/* @vite-ignore */ memberClockUrl);
-const { getCoinPlaytimeGameId }=await import('./coin-game-playtime.js?v=cjbq1');
+const { getCoinPlaytimeGameId }=await import('./coin-game-playtime.js?v=dcity1');
 
 const pathname = location.pathname;
 const arcade = () => window.__arcadeGame;
@@ -30,6 +30,8 @@ function start() {
   }
   if (pathname.startsWith('/arcade-cjbq/') || pathname.startsWith('/arcade-cjddzsp/') || pathname.startsWith('/arcade-xydn/')) {
     track(() => running() && Boolean(window.cjddzspWallet?.rankState?.().active) && window.cjddzspNative?.read?.()?.bet > 0);
+  } else if (pathname.startsWith('/api/dcity/')) {
+    track(() => Boolean(window.dcityPlaying?.()), () => window.dcityOwner?.() || null);
   } else if (pathname.startsWith('/arcade-qiandd/')) {
     track(() => Boolean(window.qianddPlaying?.()), () => window.UcgMemberAccess?.member?.id || null);
   } else if (pathname.startsWith('/arcade-meirenxj/')) {

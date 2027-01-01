@@ -1,4 +1,4 @@
-import { createCoinGamePlaytime, getCoinPlaytimeGameId } from './coin-game-playtime.js?v=xfkddz1';
+import { createCoinGamePlaytime, getCoinPlaytimeGameId } from './coin-game-playtime.js?v=dcity1';
 import { playtimeUploadDue } from './playtime-policy.js?v=live';
 // Static arcade pages use the same interval journal and server deduplication as the site shell.
 export function startMemberGameplayClock(isPlaying, getOwner, onIdentity) {

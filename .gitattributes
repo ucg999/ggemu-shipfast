@@ -1,2 +1,4 @@
 # Preserve deployed asset bytes across Windows and Linux checkouts.
 public/** -text
+private/dcity/** -text
+game-packs/**/*.bin binary

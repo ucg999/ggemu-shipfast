@@ -47,6 +47,9 @@ export async function guardRequestCost(request: Request, bindings: CostGuardBind
   // Image proxy requests share the generous IP ceiling, but not the much
   // smaller per-session API-read allowance used for player databases.
   if (path === '/api/image') return null
+  // One cabinet has over 180 content-addressed chunks. Keep the IP guard
+  // and the authenticated asset handler, separate from database read quotas.
+  if (['GET','HEAD'].includes(request.method) && /^\/api\/dcity\/data\/r2\/[a-f0-9]{24}\.bin$/.test(path)) return null
   if (path === '/api/member' && request.method === 'POST' && ip && bindings.AUTH_BURST_LIMIT) {
     if (!(await bindings.AUTH_BURST_LIMIT.limit({ key: ip })).success) return limited()
   }
