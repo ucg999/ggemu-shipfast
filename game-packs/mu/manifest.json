@@ -3,7 +3,7 @@
   "source": "8f2f7f14ca9bb59229818b28aae27c359965feeb2bec637130d056013273bc4a",
   "files": {
     "index.html": {
-      "hash": "3ea04d2e0f09a0982891102450090a9c02bd0dd501684eee509ee5a415dcefc3"
+      "hash": "e1ad4eaaa08eb556d9fd7d49c7349cc6fcbf768793edd29a50d29f6ee357cae8"
     },
     "author-support.jpg": {
       "hash": "5bde40d891ccdf0e69a99904d50a2017203913475781408cee526a7aa880078d"
@@ -24,13 +24,13 @@
       "hash": "4d421c1b376495bc39dd87124c2b4db1b478247f8950a7cbd01a07f4f2d3ba54"
     },
     "room.js": {
-      "hash": "a20a78f70d4969403312267b01872c715e005a9b91a8e672686210f48d8c6e98"
+      "hash": "2bd1291632c249d9fc3afc29a248d2cb202ba53bd34ade89554459d65cd95a7f"
     },
     "personal.js": {
       "hash": "bb040decc05d818a0f5657b99e5e9710e9d11a03a2638121470e9c0dfb534641"
     },
     "game.html": {
-      "hash": "a5b88b096332543e96fcd37e0bd2abef473180dac88e6f533ac6b7ed1df36b6f"
+      "hash": "3c58c5637266d63a071cea31b4b0916062fb1790e2921e0a733415a79afbe297"
     },
     "pocket.js": {
       "hash": "9660ba325f77817243950e63ae42195e247e641367232407f581a1cf1b0f3679"
@@ -39,7 +39,7 @@
       "hash": "3bb6b6b85dfc081d2d6a07c8f8ca94ea70fd9dd2eadd9592893164dfae049ec0"
     },
     "touch.css": {
-      "hash": "47fd7780919c7134f370a15a7e716730a2df088fb201d437e49618f5a0eebec3"
+      "hash": "aca1080e53a52592f9cd6bda25d165f94d3937c2f880795b6ca1f6a5b9ce7f17"
     },
     "touch-guard.js": {
       "hash": "31ed08408b60e81a2e6d59834a24e84e1376ef837ab1ca2dc7678586dd89c4c5"
@@ -48,7 +48,7 @@
       "hash": "6ab0f976bed00c87754c248e756e95417fe406566de5730f037ed5ccaf8ca77e"
     },
     "touch.js": {
-      "hash": "22f088ffae7c2b32fad60e59f0c55b1493bfd72941d9565f9a4038c1f4bd8805"
+      "hash": "8269295023b9be77bf32bfcd6b27b52d9f5390c6ed05c7f95ecc23c55671ce0c"
     },
     "trials.js": {
       "hash": "768950e479934fb79f529a756d2a79cfc67bf54c0341f64311b2d7f37cf89801"
@@ -57,10 +57,10 @@
       "hash": "0a1b863157b3f30476a0ebccd3948bc46aab8934e27df5630782d3f7a0bce261"
     },
     "app.js": {
-      "hash": "bcf8197f67d073702b58cc53119f5705888e61acbbc2dd1620f34ff5708ea80c"
+      "hash": "f56d45574ea72eb274106a3636e28139221d02845d5798b0d78ced1068013ca9"
     },
     "mu-load.js": {
-      "hash": "7de42a06a97ff231577be7e9bf937f37ee12ef498a55183771d05e3abc734ebd"
+      "hash": "161db53f540defdd76924076c4cc7a0e72174827147efbe15c656de145b025b0"
     },
     "mu-pack.js": {
       "hash": "bf70e7ea4e3eda658426cf533dcc9181032f9d954ce95c6a458b68fb37d78f9a"
@@ -81,7 +81,7 @@
       "hash": "c574c993348dcb7e2912dd98b54f9cdac9f06ea1a4e54f0e8405571dd1144cbe"
     },
     "solo-gear.js": {
-      "hash": "95e14e5d89491d58bc3d1ce200d40da91ed6ca4567726185c8cf656e4e10f600"
+      "hash": "1f1b58a7df98a0ddb4bf4b3d20cd59ada819acea368e7ac54ae3df44b91f759e"
     },
     "mount.js": {
       "hash": "cf6a58a707eae7d8abd7a9ee1006ddb9da6ca2a983c2beb6eb7c824dcc4f0097"
@@ -121,6 +121,15 @@
     },
     "mu-5269b4120f6f0ac3263130fe.data": {
       "hash": "5269b4120f6f0ac3263130fe81be0d32338e1813eb37c833a4f1b0795e8d3080"
+    },
+    "mu-cef4f6f5f0b20d10b589765d.data": {
+      "hash": "cef4f6f5f0b20d10b589765dca0e2324d70deb231ed3533d3882279b0bbe6ee6"
+    },
+    "mu-b5bb360f43d7bfeb84b6708b.data": {
+      "hash": "b5bb360f43d7bfeb84b6708b09e803ab205c0c0e5e0c47bb289703c2f154300b"
+    },
+    "mu-1d86a949a77b5426363b6cda.data": {
+      "hash": "1d86a949a77b5426363b6cda54a83d22c9438818fa2a5be7ee7c51f288ddd793"
     },
     "mu-a312a2158cfdca85899ac340.data": {
       "hash": "a312a2158cfdca85899ac3405b90e0a5b1f04d9fd35eda0d60b4c9a429608090"
@@ -202,15 +211,6 @@
     },
     "mu-db18be3c67a481247117c94b.data": {
       "hash": "db18be3c67a481247117c94b3626fdfe2b948b9eae9180df1e38669eda84802b"
-    },
-    "mu-cef4f6f5f0b20d10b589765d.data": {
-      "hash": "cef4f6f5f0b20d10b589765dca0e2324d70deb231ed3533d3882279b0bbe6ee6"
-    },
-    "mu-b5bb360f43d7bfeb84b6708b.data": {
-      "hash": "b5bb360f43d7bfeb84b6708b09e803ab205c0c0e5e0c47bb289703c2f154300b"
-    },
-    "mu-1d86a949a77b5426363b6cda.data": {
-      "hash": "1d86a949a77b5426363b6cda54a83d22c9438818fa2a5be7ee7c51f288ddd793"
     }
   },
   "chunks": [
