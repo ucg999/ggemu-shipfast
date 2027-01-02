@@ -30,7 +30,7 @@ function start() {
   }
   if (pathname.startsWith('/arcade-cjbq/') || pathname.startsWith('/arcade-cjddzsp/') || pathname.startsWith('/arcade-xydn/')) {
     track(() => running() && Boolean(window.cjddzspWallet?.rankState?.().active) && window.cjddzspNative?.read?.()?.bet > 0);
-  } else if (pathname.startsWith('/api/dcity/')) {
+  } else if (pathname.startsWith('/api/dcity/') || pathname.startsWith('/api/ylwq/')) {
     track(() => Boolean(window.dcityPlaying?.()), () => window.dcityOwner?.() || null);
   } else if (pathname.startsWith('/arcade-qiandd/')) {
     track(() => Boolean(window.qianddPlaying?.()), () => window.UcgMemberAccess?.member?.id || null);

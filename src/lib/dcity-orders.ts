@@ -11,16 +11,16 @@ type Command=Plan & Score & {revision?:number,op:string,id:string,room:string,fr
 export type Solo={owner:string,token:string,until:number}
 export type Room={id:string,owner:string,seen:number,active:number,free:number[],rehearsal:boolean,closed?:boolean}
 const int=(n:number,low:number,high:number)=>Number.isSafeInteger(n)&&n>=low&&n<=high
-const seat=(n:number)=>int(n,0,3)
 const uuid=(id:string)=>typeof id==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)
 const open=(r:Order)=>['waiting','playing','paused'].includes(r.phase)
 const plan=(r:Plan)=>({seat:r.seat,power:r.power,weapon:r.weapon??0,speed:r.speed??0,limit:r.limit,minutes:0,target:r.target})
 const balance=(r:Order)=>r.limit+r.won-r.spent
 const played=(r:Order)=>(r.usedMs||0)+(r.roundMs||0)
 const stop=(r:Order)=>balance(r)===0||(r.target>0&&balance(r)>=r.target)
-function validate(c:Plan){
+function validate(c:Plan,count:4|6){
+ if(count===6&&(c.weapon??0)!==0)throw Error('此机台仅支持原版炮台')
  if(!int(c.limit,1,500000))throw Error('每次带入最多五十万币')
- if(!int(c.seat,-1,3)||!int(c.weapon??0,-1,1)||!int(c.speed??0,0,3)||!int(c.power,1,Math.min(1000,c.limit))||
+ if(!int(c.seat,-1,count-1)||!int(c.weapon??0,-1,1)||!int(c.speed??0,0,3)||!int(c.power,1,Math.min(count===6?99:1000,c.limit))||
     !(c.target===0||int(c.target,c.limit+1,Number.MAX_SAFE_INTEGER)))throw Error('请核对报名条件')
 }
 const summary=(r:Order)=>({...plan(r),revision:r.revision||0,cancelling:!!r.cancelUntil,name:r.name,assigned:r.assigned,assignedWeapon:r.assignedWeapon,phase:r.phase,spent:r.spent,won:r.won,
@@ -52,8 +52,11 @@ function settleRound(r:Order){
  r.until=0
 }
 export const isSoloCommand=(op:string)=>['soloStart','soloPing','soloEnd'].includes(op)
-export function dispatch(orders:Order[],owner:string,c:Command,now=Date.now(),rehearsal=false,rooms:Room[]=[],name='玩家',solos:Solo[]=[]){
+export function dispatch(orders:Order[],owner:string,c:Command,now=Date.now(),rehearsal=false,rooms:Room[]=[],name='玩家',solos:Solo[]=[],count:4|6=4){
+ const seat=(n:number)=>int(n,0,count-1)
  if(!owner||!c)throw Error('需要登录')
+ // Six-seat cabinets use the native long press, including legacy mixed orders.
+ if(count===6&&(c.op==='enroll'||c.op==='update'))c={...c,speed:0}
  // A manual session owns only the manual device lock, never an offline seat.
  if(isSoloCommand(c.op)){
    for(let i=solos.length-1;i>=0;i--)if(solos[i].until<=now)solos.splice(i,1)
@@ -75,6 +78,7 @@ export function dispatch(orders:Order[],owner:string,c:Command,now=Date.now(),re
  }
  for(const r of orders){
    // Resume pre-upgrade reservations in place, even if their owner is online.
+   if(count===6&&r.speed)r.speed=0
    if(r.phase==='paused')r.phase='waiting'
    // Waiting never expires. Only a live cabinet lease has a deadline.
    if(r.phase==='waiting')r.until=0
@@ -99,7 +103,7 @@ export function dispatch(orders:Order[],owner:string,c:Command,now=Date.now(),re
    }
    if(c.op==='leave')return {}
    if(c.op==='close'){
-     if(!Array.isArray(c.results)||c.results.length>3)throw Error('场次记录无效')
+     if(!Array.isArray(c.results)||c.results.length>=count)throw Error('场次记录无效')
      for(const r of orders){
        if(r.phase!=='playing'||r.host!==owner||r.room!==c.room)continue
        const row=c.results.find(s=>s?.lease===r.lease)
@@ -109,7 +113,7 @@ export function dispatch(orders:Order[],owner:string,c:Command,now=Date.now(),re
      rooms.push({id:c.room,owner,seen:now,active:now,free:[],rehearsal,closed:true})
      return {}
    }
-   if(!seat(c.seat)||!Array.isArray(c.free)||c.free.length>3||!c.free.every(seat)||!int(c.idle,0,86400000))throw Error('座位无效')
+   if(!seat(c.seat)||!Array.isArray(c.free)||c.free.length>=count||!c.free.every(seat)||!int(c.idle,0,86400000))throw Error('座位无效')
    const host={id:c.room,owner,seen:now,active:now-c.idle,free:c.free.filter(n=>n!==c.seat),rehearsal}
    rooms.unshift(host)
    rooms.sort((a,b)=>b.active-a.active||b.seen-a.seen)
@@ -144,7 +148,7 @@ export function dispatch(orders:Order[],owner:string,c:Command,now=Date.now(),re
  let r=orders.find(o=>o.id===c.id)
  if(r&&r.owner!==owner)throw Error('请使用报名账号')
  if(!r&&c.op==='enroll'){
-   validate(c)
+   validate(c,count)
    const conflict=orders.some(o=>o.owner===owner&&open(o))
    r={...plan(c),id:c.id,owner,name:Array.from(name.trim()).slice(0,24).join('')||'玩家',created:now,phase:conflict?'conflict':'waiting',
      host:'',lease:'',until:0,spent:0,won:0,started:0}
@@ -155,7 +159,7 @@ export function dispatch(orders:Order[],owner:string,c:Command,now=Date.now(),re
    if(r.cancelUntil)throw Error('正在取消参战')
    if(c.revision!==(r.revision||0))throw Error('设置已变化，请重新打开面板')
    if(c.limit!==r.limit)throw Error('带入币已预留，不可重复扣币')
-   validate(c)
+   validate(c,count)
    if(c.target&&c.target<=balance(r))throw Error('目标余额必须高于当前余币')
    if(r.phase==='playing'&&c.weapon!==r.weapon)r.assignedWeapon=c.weapon===-1?Math.floor(Math.random()*2):(c.weapon??0)
    Object.assign(r,plan(c))

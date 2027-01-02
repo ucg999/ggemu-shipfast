@@ -2,10 +2,11 @@ import {enterAudio} from './sound.js'
 import {watchViewport} from './touch.js'
 import {lobbyBoot} from './warm.js'
 watchViewport()
+const fishing=location.pathname.startsWith('/api/ylwq/')
 const $=q=>document.querySelector(q)
 const lobby=document.createElement('div')
 lobby.className='lobby'
-lobby.innerHTML=`<div class="poster" aria-label="疯狂魔鬼城"></div>
+lobby.innerHTML=`<div class="poster" aria-label="${fishing?'鱼乐无穷99炮':'疯狂魔鬼城'}"></div>
 <div class="picker">
 <div class="caption"><strong>UCG999</strong><small id="warmStatus"></small><span>赚游戏币</span></div>
 <h2>选择你的座位</h2>
@@ -27,9 +28,10 @@ function select(n){
  }
  $('#enter').textContent=(slot+1)+'P　进入游戏'
 }
-for(let n=0;n<4;n++){
+for(let n=0;n<(fishing?6:4);n++){
  const b=document.createElement('button')
  b.innerHTML='<b>'+(n+1)+'P</b><small></small>'
+ if(fishing)b.querySelector('b').after(Object.assign(document.createElement('span'),{textContent:['左侧','左上','右上','右侧','右下','左下'][n]}))
  b.onclick=()=>select(n)
  $('.seats').append(b)
 }
@@ -40,6 +42,7 @@ async function account(){
  const session=r.ok&&await r.json()
  const id=session?.id
  allowOffline=session?.offline===true
+ if(fishing&&!allowOffline)throw Error('六人机台暂未启用')
  if(!id||owner&&owner!==id)throw Object.assign(Error('账号已变化，请重新登录后进入。'),{accountChanged:true})
  return id
 }
@@ -47,7 +50,7 @@ try{
  owner=await account()
  await window.UcgMemberAccess.check(true)
  if(window.UcgMemberAccess.member?.id!==owner)throw Error('请登录后再进入。')
- $('#hint').textContent='1 浏览币兑 1 分。加载不扣币，退出自动退回已确认的余分。'
+ $('#hint').textContent=fishing?'1 币兑 1 分。加载不扣币，退出自动退回余分。':'1 浏览币兑 1 分。加载不扣币，退出自动退回已确认的余分。'
  preview=lobbyBoot({canStart:()=>!running})
  preview.schedule()
  if(allowOffline)offline=(await import('./offline.js')).setupOffline(owner)

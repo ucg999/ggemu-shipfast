@@ -1,4 +1,5 @@
 export const netBoards = {
+  'coin-ylwq': { title: '鱼乐无穷99炮净赢榜', unit: '币' },
   'coin-dcity': { title: '疯狂魔鬼城净赢榜', unit: '币' },
   'coin-xfkddz': { title: '新疯狂斗地主净赢榜', unit: '币' },
   'coin-iqblocka': { title: '数字乐园净赢榜', unit: '币' },

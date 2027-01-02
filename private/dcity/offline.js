@@ -1,4 +1,6 @@
 import {browserLock,readBrowser,writeBrowser} from '/shared/jzcf-wallet-journal.js'
+const fishGame=typeof location!=='undefined'&&location.pathname.startsWith('/api/ylwq/')
+const gameId=fishGame?'ylwq':'dcity'
 function transport(owner){
  return async data=>{
    const r=await fetch('./offline',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -20,7 +22,7 @@ function checkState(s,limit,revision=0){
     ![s.spent,s.won,cashOf(s)].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('请核对报名记录')
 }
 export function ledger(owner,send){
- const key='dcity-offline-v1:'+owner
+ const key=gameId+'-offline-v1:'+owner
  const session=key+':solo'
  const load=()=>JSON.parse(localStorage.getItem(key)||'null')
  const save=p=>localStorage.setItem(key,JSON.stringify(p))
@@ -115,7 +117,7 @@ export function ledger(owner,send){
 // Keep the last complete room snapshot if a browser closes before keepalive
 // delivery. Replaying a closed room cannot affect a new seat lease.
 export function roomTransport(owner,request){
- const key='dcity-offline-close-v1:'+owner
+ const key=gameId+'-offline-close-v1:'+owner
  async function close(data){
    const raw=JSON.stringify(data)
    try{localStorage.setItem(key,raw)}catch{}
@@ -145,9 +147,9 @@ export function setupOffline(owner){
  open.setAttribute('aria-controls','offlineBox')
  const net=n=>(n>0?'+':'')+coins(n)
  function brief(s){
-   if(!s)return '离开页面也能自动打怪'
+   if(!s)return fishGame?'离开页面也能自动捕鱼':'离开页面也能自动打怪'
    const last=s.last?'上场 '+net(s.last.won-s.last.spent)+' · ':''
-   const current=s.cancelling?'结算中':s.phase==='playing'?'打怪中':s.phase==='waiting'?'等待入场':'已结算'
+   const current=s.cancelling?'结算中':s.phase==='playing'?(fishGame?'捕鱼中':'打怪中'):s.phase==='waiting'?'等待入场':'已结算'
    return current+' · '+last+'累计 '+net(s.won-s.spent)
  }
  box.id='offlineBox'
@@ -170,9 +172,17 @@ export function setupOffline(owner){
  <button id="ofRefresh">刷新战况</button>
  <button id="ofRetry" hidden>按原设置恢复报名</button>
  <details><summary>参战和退币规则</summary>
- <p class="ofFine">入场一次投入全部预留币。余币不足一炮时用余币发射。达到目标余额或用完币时自动退出。在线和离线可以同时玩，分开计时和结算。随机座位只选空位，随机武器每场抽一次。混射每 2～5 秒随机切换射速。等待和参战均不限时，房主离开后自动等待下一场。请保留浏览器数据，用原账号在报名浏览器重进选座页领回余币。</p></details>`
+ <p class="ofFine">入场一次投入全部预留币。余币不足一炮时用余币发射。达到目标余额或用完币时自动退出。在线和离线可以同时玩，分开计时和结算。随机座位只选空位${fishGame?'':'，随机武器每场抽一次'}。${fishGame?'离线入场后自动瞄准并发炮。':'混射每 2～5 秒随机切换射速。'}等待和参战均不限时，房主离开后自动等待下一场。请保留浏览器数据，用原账号在报名浏览器重进选座页领回余币。</p></details>`
  document.body.append(box)
  const $=s=>box.querySelector(s),form=$('form'),info=$('.ofInfo')
+ if(fishGame){
+   const {seat,weapon,power}=form.elements
+   seat.add(new Option('5P','4'));seat.add(new Option('6P','5'))
+   power.max='99'
+   form.elements.speed.closest('label').replaceWith(Object.assign(document.createElement('input'),{type:'hidden',name:'speed',value:'0'}))
+   weapon.options[1].defaultSelected=true
+   weapon.value='0';weapon.closest('label').hidden=true
+ }
  const notice=$('#ofNotice'),submit=$('#ofSubmit'),cancel=$('#ofCancel'),limit=form.elements.namedItem('limit')
  let shown=null,revision=0,dirty=false,busy=false,polling=null,reset=true
  form.oninput=()=>{dirty=true;message()}
@@ -217,11 +227,11 @@ export function setupOffline(owner){
    $('#ofHint').textContent=editing?(phase==='playing'?'座位下场生效，其他设置同步到本场。':'设置将在入场时生效。')+
      '更新不扣币。改带入金额请先取消。':
      '不限时，可关闭页面或同时在线玩。达到目标或用完币自动退出，随时可取消。'
-   if(!p){info.textContent='离线战报 · 暂无参战记录\n有其他玩家开局且有空位时，系统会自动入场打怪。';return}
+   if(!p){info.textContent='离线战报 · 暂无参战记录\n有其他玩家开局且有空位时，系统会自动入场'+(fishGame?'捕鱼。':'打怪。');return}
    if(!s){info.textContent='正在确认报名，请刷新战况。';return}
    let status=phases[phase]
    if(phase==='waiting')status=s.rounds?'等待下一场':'等待入场'
-   if(phase==='playing')status=s.cancelling?'正在停炮结算':'正在打怪 · '+(s.assigned+1)+'P · '+(s.assignedWeapon===1?'武器Ⅱ':'武器Ⅰ')
+   if(phase==='playing')status=s.cancelling?'正在停炮结算':(fishGame?'正在捕鱼 · ':'正在打怪 · ')+(s.assigned+1)+'P'+(fishGame?'':' · '+(s.assignedWeapon===1?'武器Ⅱ':'武器Ⅰ'))
    if(phase==='finished'){
      if(p.target&&cash>=p.target)status='已达到目标余额'
      else if(!cash)status='带入币已用完'
@@ -295,6 +305,7 @@ export function setupOffline(owner){
    e.preventDefault()
    if(busy||form.hidden)return
    const plan=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,Number(v)]))
+   if(fishGame)plan.speed=0
    plan.minutes=0
    if(!Number.isSafeInteger(plan.target)||plan.power>plan.limit||plan.target&&plan.target<=plan.limit){
      message('炮值不能超过带入币，目标余额须高于带入币。');return
@@ -323,7 +334,7 @@ export function setupOffline(owner){
  paint(load())
  if(location.hash==='#offline')open.click()
  const refresh=()=>{if(open.isConnected&&!document.hidden)void sync()}
- const changed=e=>{if(e.key==='dcity-offline-v1:'+owner)refresh()}
+ const changed=e=>{if(e.key===gameId+'-offline-v1:'+owner)refresh()}
  window.addEventListener('storage',changed)
  window.addEventListener('online',refresh)
  document.addEventListener('visibilitychange',refresh)
@@ -343,10 +354,10 @@ export function setupOffline(owner){
  send.startSolo=wallet.startSolo
  send.endSolo=wallet.endSolo
  if(wallet.hasSession()){
-   send.recovery=navigator.locks.request('dcity-session',{ifAvailable:true},async lock=>{
+   send.recovery=navigator.locks.request(gameId+'-session',{ifAvailable:true},async lock=>{
      if(lock&&wallet.hasSession()){
        const {returnMachine}=await import('/shared/machine-return.js?v=dcity1')
-       await returnMachine('dcity')
+       await returnMachine(gameId)
        await wallet.endSolo()
      }
      await sync()

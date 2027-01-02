@@ -2,6 +2,7 @@ import {preparePair} from './seats.js'
 
 // Coordinates are in the cabinet's 1280 x 720 arena, before display scaling.
 export function targetAngle(targets,seat,yaw){
+ if(targets?.aim)return targets.aim(seat,yaw)
  const origin=160+seat*320
  let best=-Infinity,angle=null
  for(const point of targets){
@@ -36,7 +37,8 @@ export function decideShot(b,arena,now){
 }
 
 export async function teamControls(w,player,progress){
- const api=await preparePair(w,progress)
+ const fishing=!!w.fishControls,slots=fishing?[0,1,2,3,4,5]:[0,1,2,3]
+ const api=fishing?w.fishControls():await preparePair(w,progress)
  let queue=Promise.resolve()
  // The original coin and weapon keys share one selector. Only one native
  // transaction can own that selector at a time, including a player's top-up.
@@ -51,7 +53,7 @@ export async function teamControls(w,player,progress){
      if(turn)api.input(b.n,turn<0?'A':'D',true)
      b.turn=turn
    }
-   const mode=fire?b.rate:0
+   const mode=fire?(fishing?1:b.rate):0
    if(b.trigger!==mode){
      const write=on=>api.input(b.n,'L',on)
      if(w.demonTrigger)w.demonTrigger(b.n,mode,write)
@@ -92,6 +94,7 @@ export async function teamControls(w,player,progress){
      const chars=graphemes?Array.from(graphemes.segment(b.name),part=>part.segment):Array.from(b.name)
      name.textContent=chars.slice(0,4).join('')
      badge.setAttribute('aria-label',b.name+' '+(b.n+1)+'P')
+     if(fishing)badge.dataset.seat=(b.n+1)+'P'
      badge.append(name);label.append(badge);b.badge=badge
    }
  }
@@ -151,7 +154,7 @@ export async function teamControls(w,player,progress){
  }
  function join(plan){
    const n=plan.seat
-   if(![0,1,2,3].includes(n)||n===player||records.has(n)||!Number.isSafeInteger(plan.limit)||plan.limit<1)return
+   if(!slots.includes(n)||n===player||records.has(n)||!Number.isSafeInteger(plan.limit)||plan.limit<1)return
    const b={...plan,n,weapon:plan.weapon??0,loaded:0,turn:0,trigger:0,cash:plan.limit,spent:0,won:0,ack:performance.now()}
    records.set(n,b)
    supply(b)
@@ -206,7 +209,7 @@ export async function teamControls(w,player,progress){
  function poll(now){
    if(polling||now<nextPoll)return
    nextPoll=now+2000
-   const free=[0,1,2,3].filter(n=>n!==player&&!records.has(n))
+   const free=slots.filter(n=>n!==player&&!records.has(n))
    if(!free.length)return
    polling=true;online=true
    const idle=Math.max(0,Math.min(86400000,Math.round(now-activity)))

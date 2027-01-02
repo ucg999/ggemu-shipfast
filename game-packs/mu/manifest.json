@@ -75,10 +75,10 @@
       "hash": "c85635bb75925330401c37e45da76e6a517d25af4fc0b42f11fc7c049938925a"
     },
     "shell_login.js": {
-      "hash": "9c5b815d72bd5e56114cb781c91e5903068a874dc69590daff562b2978e754a8"
+      "hash": "5c3f7326218c89b1b0dd0f610d2a0935f320c350a421f7f934657e0c39159db6"
     },
     "shell_login-touch.wasm": {
-      "hash": "b5407fa2abe84b63cb248eb8d00d7fee9721b3cf886c415ca0dddc5402e40ae1"
+      "hash": "0faf646a6ab1918b27c341759e90841fb4c01910f8f78e55c5830fb9a0703e96"
     },
     "solo-gear.js": {
       "hash": "1f1b58a7df98a0ddb4bf4b3d20cd59ada819acea368e7ac54ae3df44b91f759e"
@@ -93,7 +93,7 @@
       "hash": "3a7755fbe7ddf2b964049711f270949676577d0948fb0b56654eb3d3bd0144c1"
     },
     "gear/muserver.wasm": {
-      "hash": "40a52841211cfce316ab1c146d5bb9b134b38cef0d23c66dd15cf6417b43b093"
+      "hash": "c08700e52b259d2a538807dae89bbd6848ef0829dc101681f32ca2cb6c350d77"
     },
     "favicon.ico": {
       "hash": "2ccde69d4327a7d8861d192276a16617cd47c13a142a7805cb080cd7a60f56c9"

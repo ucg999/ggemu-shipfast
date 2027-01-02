@@ -194,6 +194,7 @@ function bindStick(steer){
  const pad=document.querySelector('.joystick')
  const buttons=Object.fromEntries([...pad.querySelectorAll('[data-k]')].map(b=>[b.dataset.k,b]))
  const codes={ArrowLeft:'A',ArrowRight:'D',ArrowUp:'W',ArrowDown:'S',KeyA:'A',KeyD:'D',KeyW:'W'}
+ if(document.body.classList.contains('ylwq')){delete codes.ArrowUp;delete codes.ArrowDown;delete codes.KeyW}
  const vectors={A:[-1,0],D:[1,0],W:[0,-1],S:[0,1]}
  let pointer=null,current='',key='',pulse=0
  function point(k,x=0,y=0){
@@ -226,6 +227,7 @@ function bindStick(steer){
    const view=document.body.classList
    if(view.contains('turned')||view.contains('portrait-reverse'))[x,y]=[y,-x]
    else if(view.contains('portrait-view'))[x,y]=[-y,x]
+   if(view.contains('ylwq'))y=0
    const radius=Math.hypot(x,y)
    if(radius<(current ? .16 : .24)){point('');return}
    // Keep the chosen axis steady when the thumb wobbles near a diagonal.

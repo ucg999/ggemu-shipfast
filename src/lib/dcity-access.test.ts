@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { checkDcityAccount, isDcityRequest } from './dcity-access.server.ts'
 
 test('Dcity requires the website session for launch, hosting, joining and cashout', async () => {
-  for (const path of ['/zh-CN/games/coin-dcity/play', '/arcade-dcity/duo.html', '/api/dcity', '/api/dcity/room/create', '/api/dcity/room/join', '/api/dcity/signal', '/api/dcity/cashout']) {
+  for (const path of ['/zh-CN/games/coin-dcity/play', '/arcade-dcity/duo.html', '/api/dcity', '/api/dcity/room/create', '/api/dcity/room/join', '/api/dcity/signal', '/api/dcity/cashout','/api/ylwq/index.html','/api/ylwq/data/fish.zip','/api/ylwq/offline']) {
     assert.ok(isDcityRequest(path))
     const req = new Request('https://ucg999.com' + path + '?local=1&guest=1&seat=2&memberId=11')
     const guest = await checkDcityAccount(req, async () => null)

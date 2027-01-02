@@ -370,5 +370,6 @@ function capture(w,aimOnly=false){
 }
 
 
-if(location.search.includes('&scene=1'))window.cabinetScene=capture(window)
+if(window.setupFish)window.setupFish(makeTriggers,()=>{hud=true})
+else if(location.search.includes('&scene=1'))window.cabinetScene=capture(window)
 else if(window.WebGL2RenderingContext)capture(window,true)

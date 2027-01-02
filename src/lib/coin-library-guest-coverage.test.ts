@@ -23,12 +23,13 @@ const custom: Record<string,string> = {
 }
 const native=fs.readFileSync('public/shared/coin-guest-native.js','utf8')
 for(const game of COIN_ENTERTAINMENT_GAMES)test(game.id+' enforces its guest policy on the real library entry',async()=>{
- if(game.id==='coin-dcity'){
+ if(game.id==='coin-dcity'||game.id==='coin-ylwq'){
+   const route='/api/'+game.id.slice(5)+'/index.html'
    const {serveDcity}=await import('./dcity-assets.server.ts')
-   assert.equal('path' in game && game.path,'/api/dcity/index.html')
-   const response=await serveDcity(new Request('https://ucg999.com/api/dcity/index.html'),async()=>null)
+   assert.equal('path' in game && game.path,route)
+   const response=await serveDcity(new Request('https://ucg999.com'+route),async()=>null)
    assert.equal(response.status,401)
-   assert(!fs.existsSync('public/api/dcity/index.html'))
+   assert(!fs.existsSync('public'+route))
    return
  }
  if(custom[game.id]){assert.match(fs.readFileSync(custom[game.id],'utf8'),/consumeGuestRound|UcgCoinTrial[.?]*(?:consume)|UcgCoinTrial\??\.consume/);return}

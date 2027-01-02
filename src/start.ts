@@ -82,11 +82,11 @@ const responsePolicy = createMiddleware().server(async ({ next, request }) => {
   const blocked = await guardRequestCost(request, env)
   if (blocked) return blocked
   const dcity = isDcityRequest(url.pathname)
-  if (url.pathname.startsWith('/api/dcity/')) {
+  if (url.pathname.startsWith('/api/dcity/') || url.pathname.startsWith('/api/ylwq/')) {
     const preview = import.meta.env.DEV && import.meta.env.MODE === 'local-preview'
     const write=(env as {LEADERBOARD_DB?:{cabinetWrite?:CabinetWrite}}).LEADERBOARD_DB?.cabinetWrite
     const enabled=preview||typeof write==='function'
-    if (enabled && url.pathname === '/api/dcity/offline') {
+    if (enabled && (url.pathname === '/api/dcity/offline' || url.pathname === '/api/ylwq/offline')) {
       const member = await getMemberFromRequest(request)
       const {offlineRequest} = await import('#/lib/dcity-offline.server')
       return offlineRequest(request,member?.id || '',member?.displayName || '玩家',undefined,write)

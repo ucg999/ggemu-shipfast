@@ -10,7 +10,8 @@ function showPower(n){
 }
 import {browserLock,readBrowser,writeBrowser,BALANCE_KEY} from '/shared/jzcf-wallet-journal.js'
 import {returnMachine} from '/shared/machine-return.js?v=dcity1'
-const $=q=>document.querySelector(q),id='dcity',journal=id+'-wasm-wallet-v1'
+const fishing=location.pathname.startsWith('/api/ylwq/'),seatCount=fishing?6:4,maxPower=fishing?99:1000
+const $=q=>document.querySelector(q),id=fishing?'ylwq':'dcity',journal=id+'-wasm-wallet-v1'
 let selected=1000,power=10,weapon=0,preparing=false
 let autoMode=0
 const held=new Map(),start=performance.now()
@@ -34,17 +35,17 @@ function render(){
  }
  showPower(power)
  $('#lower').disabled=blocked||power<=1
- $('#raise').disabled=blocked||power>=1000
+ $('#raise').disabled=blocked||power>=maxPower
  $('#power').disabled=blocked
  const auto=$('#autoFire')
  auto.disabled=blocked||!row?.cash||row.cash<power
  if(auto.dataset.speed!==String(autoMode)){
    auto.dataset.speed=String(autoMode)
-   auto.textContent=['自动','普通','高速','超高速'][autoMode]
+   auto.textContent=fishing?(autoMode?'停止':'自动'):['自动','普通','高速','超高速'][autoMode]
    auto.setAttribute('aria-pressed',String(autoMode>0))
-   const label=['已关闭，点击普通','普通长按，点击高速','高速 3 倍，点击超高速','超高速 10 倍，点击关闭'][autoMode]
+   const label=fishing?(autoMode?'已开启，点击停止':'已关闭，点击开启'):['已关闭，点击普通','普通长按，点击高速','高速 3 倍，点击超高速','超高速 10 倍，点击关闭'][autoMode]
    auto.setAttribute('aria-label','自动发炮，'+label)
-   auto.title='自动发炮 · '+label+'。倍数是连按目标，实际射速取决于机台和帧率。'
+   auto.title='自动发炮 · '+label+(fishing?'':'。倍数是连按目标，实际射速取决于机台和帧率。')
  }
  $('#weapon').disabled=blocked||!row?.cash||weapon>1
  $('#gun').textContent=['Ⅰ','Ⅱ'][weapon]||'特殊'
@@ -98,13 +99,13 @@ let team=null
 function pauseOffline(){team?.pause?.()}
 async function prepareTeam(){
  const {teamControls}=await import('./team.js')
- team=await teamControls(frame.contentWindow,chosen,n=>say('准备座位 '+n+'/4…'))
+ team=await teamControls(frame.contentWindow,chosen,n=>say('准备座位 '+n+'/'+seatCount+'…'))
  if(stopped||closing)return
  return team.settings()
 }
 function sample(){
  const s=frame?.contentWindow?.demonState?.()
- if(!s||chosen===0)return s
+ if(!s?.seats||chosen===0)return s
  const seats=s.seats.slice()
  ;[seats[0],seats[chosen]]=[seats[chosen],seats[0]]
  return {...s,...s.meters[chosen],seats}
@@ -119,7 +120,7 @@ function input(k,down){
  if(k==='L'&&w?.demonTrigger)w.demonTrigger(chosen,down?(autoMode||1):0,write)
  else write(down)
 }
-function valid(s){return s?.seats?.length===4&&s.seats.slice(1).every(x=>x===0||!!team&&Number.isSafeInteger(x)&&x>=0&&x<=0xffffffff)&&Number.isSafeInteger(s.seats[0])&&s.seats[0]>=0&&s.seats[0]<=999999}
+function valid(s){return s?.seats?.length===seatCount&&s.seats.slice(1).every(x=>x===0||!!team&&Number.isSafeInteger(x)&&x>=0&&x<=0xffffffff)&&Number.isSafeInteger(s.seats[0])&&s.seats[0]>=0&&s.seats[0]<=999999}
 function reconcile(s){
  if(!ready||!row||row.pending||stopped)return
  if(!valid(s))throw Error('座位记录异常，已停止本局。')
@@ -136,7 +137,7 @@ function reconcile(s){
  if(earned>0)window.cabinet?.effect?.('win',earned)
  changedAt=performance.now()
  if(cash<power){if(cash)release('L',true);else releaseAll();say(cash?'余分不足，请降低炮值或加币。':'机台分数已用完，可加币或结算。')}
- else if(!autoMode)say('按住发炮连发，点自动切换普通、高速、超高速、关闭。')
+ else if(!autoMode)say(fishing?'按住发炮可连发，点「自动」持续发炮。':'按住发炮连发，点自动切换普通、高速、超高速、关闭。')
  render()
 }
 function syncSettings(v){
@@ -152,12 +153,12 @@ async function prepareControls(){
    syncSettings(result)
    $('#splash').hidden=true
    ready=true;status('浏览器运行中',true)
-   say('选择面额再投币。拖动摇杆或用方向键，按 L 发炮，K 调炮值，S 换武器。')
+   say(fishing?'选择面额再投币。左右瞄准，按 L 发炮，K 调炮值。':'选择面额再投币。拖动摇杆或用方向键，按 L 发炮，K 调炮值，S 换武器。')
    render()
  }catch(e){if(!stopped)void settle(e.message+'，未扣币。')}
 }
 function adjustPower(n){
- if(!ready||busy||stopped||!owned||!Number.isInteger(n)||n<1||n>1000)return
+ if(!ready||busy||stopped||!owned||!Number.isInteger(n)||n<1||n>maxPower)return
  release('L',true)
  try{
    syncSettings(team?team.power(n):frame.contentWindow.demonPower(n))
@@ -166,7 +167,7 @@ function adjustPower(n){
  }catch(e){void settle(e.message)}
 }
 async function switchWeapon(){
- if(!ready||busy||stopped||!owned||!row?.cash||document.hidden||weapon>1)return
+ if(fishing||!ready||busy||stopped||!owned||!row?.cash||document.hidden||weapon>1)return
  busy=true;suspendControls();render()
  try{
    const v=team?await team.weapon():await frame.contentWindow.demonWeapon()
@@ -194,23 +195,24 @@ function tick(){
   if(!ready){
     const boot=frame?.contentWindow?.boot,now=performance.now()
     if(boot?.error)throw Error('资源加载中断，请重新进入。未扣币。')
-    const stage=[boot?.received,boot?.complete,s?.mem,s?.hud].join('/')
+    const stage=[boot?.received,boot?.complete,boot?.phase,s?.mem,s?.hud].join('/')
     if(stage!==lastStage){lastStage=stage;idleMs=0}
     else if(!document.hidden)idleMs+=Math.min(1000,now-lastTick)
     lastTick=now
-    if(idleMs>90000){
+    if(idleMs>(fishing?180000:90000)){
+      if(fishing)throw Error('鱼乐无穷载入中断，请重新进入。未扣币。')
       sessionStorage.setItem('dcity-compat','1')
       throw Error('游戏长时间没有响应，重新进入将使用兼容模式。未扣币。')
     }
     $('#timer').textContent=sec+' 秒'
     const fetching=boot?.total&&!boot.complete
     const pct=fetching?Math.floor(boot.received*100/boot.total):0
-    const stageLabel=fetching?'正在准备资源 '+pct+'%':s?'正在载入游戏画面':boot?.complete?'正在启动原版游戏':'正在准备游戏文件'
+    const stageLabel=fetching?(boot.started?'机台启动中 · 资源 ':'正在准备资源 ')+pct+'%':s?'正在载入游戏画面':boot?.complete?'正在启动原版游戏':'正在准备游戏文件'
     $('#phase').textContent=stageLabel
     $('#bar').style.width=(fetching?pct*.4:s?Math.min(96,55+Math.max(0,s.mem-536870912)/12500000):boot?.complete?44:2)+'%'
     if(s?.loading&&!fetching){
       $('#splash').hidden=true
-      status('载入游戏中 · '+sec+' 秒')
+      status((boot?.phase||'载入游戏中')+' · '+sec+' 秒')
     }
     if(fetching||!s?.hud)return
     if(!valid(s)||s.seats[0]!==0)throw Error('初始机台分数异常，未扣币。')
@@ -356,7 +358,7 @@ function autoStep(){
 }
 function cycleAuto(){
  if($('#autoFire').disabled)return
- const next=(autoMode+1)%4
+ const next=(autoMode+1)%(fishing?2:4)
  if(autoMode&&!next)stopAuto()
  else release('L',true)
  autoMode=next
@@ -364,6 +366,7 @@ function cycleAuto(){
  if(!next)window.cabinet?.effect?.('auto')
  autoStep()
  render()
+ if(fishing){say(autoMode?'自动发炮中，点「停止」恢复手动。':'已恢复手动发炮。');return}
  say(['自动发炮已关闭。','原机长按，点「普通」切换高速。','高速连按 3×，再点切换超高速。','超高速连按 10×，实际射速受机台限制。再点关闭。'][autoMode])
 }
 function releaseAll(){stopAuto();suspendControls()}
@@ -520,7 +523,7 @@ window.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.altKey||e.metaKey||!/^Key[KLS]$/.test(e.code))return
  e.preventDefault()
  if(e.repeat)return
- if(e.code==='KeyK')adjustPower(power%1000+1)
+ if(e.code==='KeyK')adjustPower(power%maxPower+1)
  else if(e.code==='KeyS')void switchWeapon()
  else press(e.code[3])
 })

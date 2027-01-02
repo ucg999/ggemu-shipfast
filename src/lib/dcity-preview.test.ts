@@ -93,3 +93,53 @@ for (const production of [false,true]) test((production?'VPS':'preview')+' authe
  assert.deepEqual(await scores(),[['x','测试昵称',180]])
  db.close()
 })
+
+test('YLWQ supports six seats with independent reservations, device locks and net gains',async()=>{
+ const db=new DatabaseSync(':memory:')
+ db.exec(readFileSync('scripts/vps/dcity-schema.sql','utf8'))
+ db.exec(readFileSync('migrations/0001_create_leaderboards.sql','utf8'))
+ const root='http://127.0.0.1:18786',id=crypto.randomUUID(),room=crypto.randomUUID()
+ const send=(owner:string,data:object,game='ylwq')=>offlineRequest(new Request(root+'/api/'+game+'/offline',{
+   method:'POST',headers:{origin:root,'content-type':'application/json'},body:JSON.stringify({owner,...data})}),owner,owner,undefined,async run=>run(db))
+ const join={op:'enroll',id,seat:5,power:99,limit:500000,weapon:0,speed:2,target:0}
+ const host={op:'take',seat:0,room,idle:0,free:[1,2,3,4,5]}
+ const current=async(game:string)=>(await (await send('player',{op:'current'},game)).json()).order
+ for(const invalid of [{seat:6},{power:100},{weapon:1},{limit:500001}]){
+   assert.equal((await send('player',{...join,...invalid})).status,409)
+ }
+ assert.equal((await send('player',join,'dcity')).status,409)
+ assert.equal((await send('player',{...join,seat:2},'dcity')).status,200)
+ assert.equal((await send('player',join)).status,200)
+ for(const game of ['dcity','ylwq']){
+   assert.equal((await send('player',{op:'soloStart',token:crypto.randomUUID()},game)).status,200)
+ }
+ for(let i=1;i<5;i++)assert.equal((await send('member'+i,{...join,id:crypto.randomUUID(),seat:-1})).status,200)
+ const {seats}=await (await send('host',host)).json()
+ assert.deepEqual(seats.map((s:{seat:number})=>s.seat).sort(),host.free)
+ assert.ok(seats.every((s:{speed:number})=>s.speed===0))
+ assert.equal((await current('dcity')).speed,2)
+ assert.equal((await current('ylwq')).assigned,5)
+ assert.equal((await current('dcity')).phase,'waiting')
+ const results=seats.map((s:{lease:string,seat:number})=>({lease:s.lease,cash:s.seat===5?500099:499901,spent:99,won:s.seat===5?198:0}))
+ for(let i=0;i<2;i++)assert.equal((await send('host',{op:'close',room,results})).status,200)
+ assert.equal((await current('ylwq')).phase,'waiting')
+ assert.equal((await current('ylwq')).rankGain,99)
+ assert.equal((await current('dcity')).rankGain,0)
+ const board=previewDatabase(db)
+ assert.deepEqual((await jzcfTopTen(board,'coin-ylwq-net-v1')).map(r=>[r.player_id,r.net]),[['player',99]])
+ assert.deepEqual(await jzcfTopTen(board,'coin-dcity-net-v1'),[])
+ assert.equal((await send('player',{op:'cancel',id})).status,200)
+ assert.equal(await current('ylwq'),null)
+ assert.equal((await current('dcity')).id,id)
+ db.close()
+})
+
+test('YLWQ and Dcity cannot serve each other’s game files',async()=>{
+ const get=(file:string)=>serveDcity(new Request('https://ucg999.com/api/'+file,{method:'HEAD'}),async()=>({id:'member'}),true)
+ for(const path of ['ylwq/index.html','ylwq/cover.webp','ylwq/guest.js','ylwq/load.js','ylwq/engine/boxedwine.html']){
+   assert.equal((await get(path)).status,200,path)
+ }
+ for(const path of ['dcity/data/fish.zip','ylwq/data/map.json','ylwq/data/dcity-jit-modules.zip','ylwq/data/save.dat','ylwq/YLWQ.exe']){
+   assert.equal((await get(path)).status,404,path)
+ }
+})

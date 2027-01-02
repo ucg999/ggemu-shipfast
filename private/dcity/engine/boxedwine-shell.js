@@ -784,7 +784,7 @@
         }
         function loadFile(pathPrefix, filename, callback) {
             // Local UCG preview: use the verified browser cache for the two archives.
-            if (filename==='dcity.zip'||filename==='wine-core.zip') {
+            if (filename==='dcity.zip'||filename==='wine-core.zip'||filename==='fish.zip') {
                 return window.archives.ready.then(files=>{if(files[filename])return callback(files[filename])}).catch(failArchiveSetup);
             }
 			return fetch(pathPrefix + filename, { method: 'GET' }).then(function(response) {
@@ -2366,7 +2366,7 @@
 function createFile(dir, name, buf) {
     try {
         FS.createDataFile(dir, name, buf, true, true, true);
-        if(name==='dcity.zip')window.archives.mounted(FS.lookupPath('/dcity.zip').node.contents);
+        if(name==='dcity.zip'||name==='fish.zip')window.archives.mounted(FS.lookupPath('/'+name).node.contents);
         console.log("File created:" + dir + "/" + name);
     } catch(e) {
         console.log("Unable to create file:" + dir + "/" + name + "  error:" + e);

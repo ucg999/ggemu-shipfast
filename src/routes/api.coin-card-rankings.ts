@@ -46,7 +46,7 @@ export const Route = createFileRoute('/api/coin-card-rankings')({ server: { hand
           const list = await leaders(id)
           const numbers = await rankingPlayerNumbers(list.map(r => r.memberId)).catch(() => new Map<string, number>())
           return list.map(({memberId, name, value}) => ({name, value, playerNumber:numbers.get(memberId)}))
-        },import.meta.env.DEV && import.meta.env.MODE==='local-preview' && id==='coin-dcity')
+        },import.meta.env.DEV && import.meta.env.MODE==='local-preview' && (id==='coin-dcity'||id==='coin-ylwq'))
         return [id, rows] as const
       } catch { return [id, null] as const }
     }))

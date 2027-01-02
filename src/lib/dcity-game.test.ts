@@ -164,7 +164,7 @@ test('money and receipts use only the selected seat, including tab closure and d
  shared.window.cabinet={effect:(kind:string)=>effects.push(kind)}
  const g=files('game.js')
  const part=(start:string,end:string)=>g.slice(g.indexOf(start),g.indexOf(end,g.indexOf(start)+1))
- const scope:any={...shared,member:owner,chosen:3,ready:true,owned:true,autoMode:0,fireAttempt:true,weapon:0,stopped:false,busy:false,closing:false,expired:false,selected:100,document:{hidden:false},power:10,row:null,journal:key,performance,crypto,
+ const scope:any={...shared,member:owner,seatCount:4,fishing:false,chosen:3,ready:true,owned:true,autoMode:0,fireAttempt:true,weapon:0,stopped:false,busy:false,closing:false,expired:false,selected:100,document:{hidden:false},power:10,row:null,journal:key,performance,crypto,
    frame:{contentWindow:{demonState:()=>state}},say(){},render(){},releaseAll(){},suspendControls(){},release(){},verify:async()=>{},
    team:{deposit:async(n:number)=>{state.seats[3]+=n;state.meters[3].deposited+=n}}}
  vm.runInNewContext(part('function save(next)','function render()')+part('function sample()','function syncSettings(')+part('async function deposit()','function press('),scope)
@@ -456,4 +456,16 @@ test('the inert guest opens its original audio once after HUD readiness, without
  scope.window.demonEnableAudio()
  assert.equal(events.length,2)
  assert.match(files('warm.js'),/audioFreq=22050/)
+})
+
+test('YLWQ toggles manual and auto without cycling through Dcity speed presets',()=>{
+ const source=files('game.js')
+ for(const fishing of [true,false]){
+   const scope:any={fishing,autoMode:0,$:()=>({disabled:false}),release(){},stopAuto(){},backgroundMode(){},render(){},autoStep(){},say(){},window:{cabinet:{}}}
+   vm.runInNewContext(source.slice(source.indexOf('function cycleAuto()'),source.indexOf('function releaseAll()')),scope)
+   for(const value of fishing?[1,0,1,0]:[1,2,3,0]){
+     scope.cycleAuto()
+     assert.equal(scope.autoMode,value)
+   }
+ }
 })

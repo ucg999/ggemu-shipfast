@@ -37,3 +37,4 @@ preview.*.log
 
 # The source checkout stores only encrypted cabinet data.
 /private/dcity/data/
+/private/ylwq/data/

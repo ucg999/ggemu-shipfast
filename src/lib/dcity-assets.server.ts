@@ -15,6 +15,8 @@ const allowed = /^(?:index\.html|cover\.webp|(?:game|lobby|touch)\.css|(?:game|g
 // No static route, user-controlled disk path or public wallet mutation endpoint.
 export async function serveDcity(request: Request, identify: (r: Request) => Promise<{id: string} | null>, offline = false) {
   const path = new URL(request.url).pathname
+  const fish = path.startsWith('/api/ylwq/')
+  const prefix = fish ? '/api/ylwq/' : '/api/dcity/'
   let owner = ''
   const denied = await checkDcityAccount(request, async r => {
     const account = await identify(r)
@@ -29,17 +31,19 @@ export async function serveDcity(request: Request, identify: (r: Request) => Pro
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
   })
   if (denied) {
-    if (denied.status === 401 && request.headers.get('sec-fetch-mode') === 'navigate' && path === '/api/dcity/index.html') {
+    if (denied.status === 401 && request.headers.get('sec-fetch-mode') === 'navigate' && path === prefix+'index.html') {
       headers.set('Location','/zh-CN?login=1')
       return new Response(null, { status: 303, headers })
     }
     return denied
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405, headers })
-  if (path === '/api/dcity/session') return Response.json({id: owner, offline}, {headers})
-  const file = path.slice('/api/dcity/'.length)
-  if (!path.startsWith('/api/dcity/') || !(allowed.test(file) || offline && file==='offline.js')) return new Response(null, { status: 404, headers })
-  const disk = join(process.cwd(),process.env.VPS_ENV==='production'?'dist/server':'private','dcity',file)
+  if (path === prefix+'session') return Response.json({id: owner, offline}, {headers})
+  const file = path.slice(prefix.length)
+  const valid=fish&&file.startsWith('data/') ? /^data\/(?:(?:fish(?:-jit-modules)?|wine-core)\.zip|layout\.json|(?:start|runtime|audio|reef|water|fish)\.bin)$/.test(file) : allowed.test(file)
+  if (!path.startsWith(prefix) || !(valid || offline && file==='offline.js')) return new Response(null, { status: 404, headers })
+  const own=fish&&(file.startsWith('data/')||['index.html','cover.webp','load.js'].includes(file))
+  const disk = join(process.cwd(),process.env.VPS_ENV==='production'?'dist/server':'private',own?'ylwq':'dcity',file)
   const ext = file.split('.').at(-1)!
   let source = disk
   try {

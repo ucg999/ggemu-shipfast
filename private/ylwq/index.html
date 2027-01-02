@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preload" href="cover.webp" as="image" fetchpriority="high"><title>鱼乐无穷99炮 · UCG999 赚游戏币</title><link rel="stylesheet" href="game.css"><link rel="icon" href="data:,"><link rel="stylesheet" href="lobby.css"><link rel="stylesheet" href="touch.css"><link rel="stylesheet" href="/shared/arcade-interface-lock.css?v=settings3">
+<script defer src="/shared/arcade-interface-lock.js?v=settings3"></script></head>
+<body class="ylwq"><main hidden>
+<header><div class="brand"><strong>UCG999</strong><b></b><h1>鱼乐无穷99炮</h1></div><div class="status"><i></i><span id="state">准备中</span></div></header>
+<section>
+<div class="stage" id="stage">
+<div id="app"></div>
+<div id="splash"><div class="loading"><b id="phase">正在启动浏览器版</b><span id="timer"></span><div class="track"><div id="bar"></div></div></div></div>
+<div id="result" hidden><div class="summary"><small>UCG999　 /　 1P</small><h2 id="heading">本局已结算</h2><p id="detail"></p><div class="restart"><button id="resume" hidden></button><button id="again" data-brief="重开">重新进入</button></div><small id="keep" hidden></small></div></div>
+</div>
+<aside>
+<div class="line"><b>1P 机台</b><button id="rotate" hidden type="button" aria-label="横屏切换">横屏</button><span id="trial">浏览币</span></div>
+<div class="scores"><div><small>浏览币</small><strong id="balance">—</strong></div><div><small><span class="long">机台</span>分数</small><strong id="credit">—</strong></div></div>
+<div class="stake" role="group" aria-label="选择投币面额">
+<button data-amount="1" aria-pressed="false">1</button>
+<button data-amount="10" aria-pressed="false">10</button>
+<button data-amount="100" aria-pressed="false">100</button>
+<button data-amount="1000" aria-pressed="true">1000</button>
+<button data-amount="10000" aria-pressed="false">10000</button>
+</div>
+<div class="pair"><button id="deposit" data-brief="投币" aria-label="投 1000 币" disabled>投 1000 币</button><button id="refund" data-brief="退币" disabled>退币结算</button></div>
+<div id="msg" role="status">首次启动约需 1～2 分钟。加载期间不扣币。</div>
+<div class="controls">
+<div class="joystick" role="group" aria-label="左右转向摇杆" title="左右拖动摇杆或按左右方向键，松开回中">
+<button type="button" data-k="W" aria-label="向上" aria-keyshortcuts="ArrowUp W" disabled></button>
+<button type="button" data-k="A" aria-label="左转" aria-keyshortcuts="ArrowLeft A" disabled></button>
+<button type="button" data-k="D" aria-label="右转" aria-keyshortcuts="ArrowRight D" disabled></button>
+<button type="button" data-k="S" aria-label="向下" aria-keyshortcuts="ArrowDown" disabled></button>
+<span class="stick-knob" aria-hidden="true"></span>
+</div>
+<div class="cannon"><button id="lower" aria-label="炮值减 1" disabled>−</button><label>炮值<select id="power" aria-label="炮值，每发消耗" disabled><option value="1">1</option><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option><option value="99">99</option></select></label><button id="raise" aria-label="炮值加 1，快捷键 K" disabled>＋</button></div>
+<button id="weapon" hidden aria-label="切换武器" title="切换武器，快捷键 S" disabled><span class="long">切换</span>武器<small id="gun">Ⅰ</small></button>
+<button id="autoFire" type="button" data-speed="0" aria-label="自动发炮，已关闭，点击开启" aria-pressed="false" title="点击开启自动发炮，再点停止" disabled>自动</button>
+<button data-k="L" disabled>发炮<kbd>L</kbd></button>
+</div>
+</aside>
+</section>
+<footer><span>1 浏览币兑 1 分，退出自动退回已确认的余分。</span><button id="coin-net-open" data-brief="榜单">净赢榜</button><a class="duolink" data-brief="大厅" href="/zh-CN/mahjong">返回大厅</a><button id="exit" data-brief="退出">结算并退出 ×</button></footer>
+</main>
+<script defer src="/shared/hourly-data.js?v=dcity1"></script>
+<script defer src="/shared/member-access.js"></script>
+<script defer src="/shared/coin-net-rank.js" data-game="coin-ylwq"></script>
+<script type="module" src="/shared/wanted-static-game.js?v=dcity1"></script>
+<script type="module" src="lobby.js"></script>
+</body></html>

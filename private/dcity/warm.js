@@ -1,17 +1,19 @@
 // One empty local cabinet may start behind the seat picker. No wallet or room is
 // opened here. The live iframe stays in #app: moving it would restart the VM.
 export function lobbyBoot({canStart}){
+ const fishing=location.pathname.startsWith('/api/ylwq/'),game=fishing?'ylwq':'dcity'
  const main=document.querySelector('main'),app=main.querySelector('#app')
  const note=document.querySelector('#warmStatus')
  let item=null,claimed=false,attempted=false,delay
  function label(text){if(note&&note.textContent!==text)note.textContent=text}
  function source(){
+   if(fishing)return 'engine/boxedwine.html?root=wine-core.zip&app=fish.zip&p=YLWQ.exe&auto=true&audioFreq=22050&rootBase=../data/&appBase=../data/&storage=memory&resolution=1440x900&wine-override=dcity'
    const wine=sessionStorage.getItem('dcity-compat')==='1'?'nomono':'dcity'
    return 'engine/boxedwine.html?root=wine-core.zip&app=dcity.zip&p=MadDemonCity_dcity.exe&auto=true&audioFreq=22050&wine-override='+wine+'&rootBase=../data/&appBase=../data/&storage=memory&resolution=1280x800'
  }
  function create(){
    const f=document.createElement('iframe')
-   f.tabIndex=-1;f.inert=true;f.title='疯狂魔鬼城原版画面'
+   f.tabIndex=-1;f.inert=true;f.title=fishing?'鱼乐无穷99炮原版画面':'疯狂魔鬼城原版画面'
    f.src=source()
    app.append(f)
    return f
@@ -34,7 +36,7 @@ export function lobbyBoot({canStart}){
      if(b?.error){discard();return}
      const state=w.demonState?.()
      if(!state?.hud||!b?.complete){
-       label(b?.total&&!b.complete?'准备资源 '+Math.floor(100*b.received/b.total)+'%':state?'载入画面…':'启动机台…')
+       label(b?.total&&!b.complete?'准备资源 '+Math.floor(100*b.received/b.total)+'%':b?.phase?b.phase+'…':state?'载入画面…':'启动机台…')
        return
      }
      if(state.seats.some(Boolean)){discard();return}
@@ -49,7 +51,7 @@ export function lobbyBoot({canStart}){
  }
  function allowed(){
    return !attempted&&!claimed&&!document.hidden&&canStart()&&window===parent&&
-     location.pathname==='/api/dcity/index.html'&&
+     location.pathname==='/api/'+game+'/index.html'&&
      !navigator.connection?.saveData&&(!navigator.deviceMemory||navigator.deviceMemory>=4)&&navigator.locks
  }
  function schedule(){
@@ -58,13 +60,13 @@ export function lobbyBoot({canStart}){
    if(item&&(!canStart()||item.f.getAttribute('src')!==source())){
      discard();attempted=false
    }
-   if(!allowed())return
+   if(!allowed()||fishing&&location.hash==='#offline')return
    delay=setTimeout(async()=>{
      if(!allowed())return
      try{
        const locks=await navigator.locks.query()
-       if(!allowed()||locks.held.some(l=>l.name==='dcity-session'))return
-       await navigator.locks.request('dcity-preview',{ifAvailable:true},lock=>{
+       if(!allowed()||locks.held.some(l=>l.name===game+'-session'))return
+       await navigator.locks.request(game+'-preview',{ifAvailable:true},lock=>{
          if(!lock||!allowed())return
          attempted=true
          main.inert=true;main.classList.add('warming')

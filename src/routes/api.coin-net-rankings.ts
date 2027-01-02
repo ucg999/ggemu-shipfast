@@ -15,7 +15,7 @@ export const Route = createFileRoute('/api/coin-net-rankings')({ server: { handl
     const single = extraCashoutGame(game)
     const rows = single ? (await tenkaibbLeaders(originalGameDb(),10,single)).map(r => ({player_id:r.memberId,nickname:r.name,net:r.value})) : await jzcfTopTen(await coinBoardDb(game), game + '-net-v1')
     const numbers = await rankingPlayerNumbers(rows.map(row => row.player_id)).catch(error=>{
-      if(import.meta.env.DEV && import.meta.env.MODE==='local-preview' && game==='coin-dcity')return new Map<string,number>()
+      if(import.meta.env.DEV && import.meta.env.MODE==='local-preview' && (game==='coin-dcity'||game==='coin-ylwq'))return new Map<string,number>()
       throw error
     })
     return Response.json({ rankings: rows.map(row => ({ name: row.nickname, net: Number(row.net), playerNumber: numbers.get(row.player_id) })) }, { headers })

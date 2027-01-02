@@ -1,13 +1,13 @@
 import {browserLock, readBrowser, writeBrowser} from './jzcf-wallet-journal.js'
 
-const games = ['dcity','xfkddz','baowang','meirenxj','qiandd']
+const games = ['ylwq','dcity','xfkddz','baowang','meirenxj','qiandd']
 const key = game => game + '-wasm-wallet-v1'
 const validBalance = n => Number.isSafeInteger(n) && n >= 0 && n <= 9999999
 const valid = n => Number.isSafeInteger(n) && n >= 0 && n <= 999999
 
 function rank(game, row, returned) {
   if (!row.member || row.invested === returned || !row.invested) return
-  if (window.CoinNetRank && location.pathname.startsWith(game==='dcity'?'/api/dcity/':'/arcade-'+game+'/')) {
+  if (window.CoinNetRank && location.pathname.startsWith(['dcity','ylwq'].includes(game)?'/api/'+game+'/':'/arcade-'+game+'/')) {
     window.CoinNetRank.record(row.member,row.id,row.invested,returned)
     return
   }

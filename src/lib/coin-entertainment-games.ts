@@ -2,6 +2,7 @@ import type { Locale } from './ggemu'
 
 // Prepend new releases; this order powers the latest-games view.
 const COIN_ENTERTAINMENT_CATALOG = [
+  { id: 'coin-ylwq', name: '鱼乐无穷99炮', poster: 'ylwq-ucg999-v2', path: '/api/ylwq/index.html' },
   { id: 'coin-dcity', name: '疯狂魔鬼城', poster: 'dcity', path: '/api/dcity/index.html' },
   { id: 'coin-xfkddz', name: '新疯狂斗地主（两副牌）', poster: 'xfkddz', path: '/arcade-xfkddz/index.html' },
   { id: 'coin-iqblocka', name: '数字乐园', poster: 'shuzi-leyuan-2bb4dff1f0', path: '/arcade-iqblocka/index.html' },
