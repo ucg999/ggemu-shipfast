@@ -73,8 +73,7 @@
   ArcadeGame.prototype.pulsePaidCoin=function(){
     if(this.getLeaderboardSnapshot().playing){this.deliverNativeCoin();return;}
     this.waitingCoins++;
-    var status=document.getElementById("status");
-    if(status){status.textContent="已投币，请选择开始或中途加入";status.style.display="block";}
+    if(this.onCoinQueued)this.onCoinQueued();
   };
   ArcadeGame.prototype.getMidJoinCredits=function(){return this.waitingCoins+this.getJoinCredits();};
   ArcadeGame.prototype.finishMidJoin=function(nativeCredits){

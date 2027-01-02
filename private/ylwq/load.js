@@ -207,15 +207,20 @@
  // Use the native shot timestamp, not the trigger, balance or seat reservation.
  const firingWindow=2000
  const damage=[2,3,4,5,6,8]
+ const normalOpening=[0,1,1,2,3,4]
  const tides=[
-   {duration:60,name:'普通',bonus:[0,1,1,2,3,4]},
-   {duration:25,name:'丰收',bonus:[2,3,4,5,6,8]},
-   {duration:35,name:'挑战',bonus:[-1,0,0,0,0,0]}
+   {duration:48,name:'普通',bonus:normalOpening,damage},
+   {duration:25,name:'丰收',bonus:[2,3,4,5,6,8],damage},
+   {duration:17,name:'挑战',bonus:[-1,0,0,0,0,0],damage},
+   // Keep the normal two-hit threshold. Only subsequent hits get a boost.
+   {duration:12,name:'爆发',bonus:normalOpening,damage:[12,14,16,18,20,24]},
+   // Use part of the challenge interval for tougher fish. No score adjustment.
+   {duration:18,name:'低谷',bonus:[-2,-3,-4,-5,-6,-7],damage:[1,2,3,4,5,6]}
  ]
  // One extra shared hit for every fish. Subtract one hit of the current
  // tier so a seat change never charges the fish a second time.
- function openingCredit(bonus,tier){
-   return bonus[tier]-damage[tier]
+ function openingCredit(phase,tier){
+   return phase.bonus[tier]-phase.damage[tier]
  }
  function trackGunners(u,players){
    const stamps=players.map(j=>u[j+7]),until=players.map(()=>0)
@@ -238,19 +243,22 @@
    return (seconds,gunners)=>{
      const cycle=Math.floor(seconds/roundLength)
      if(round!==cycle){
-       // Pick one of the six orders, excluding an immediate repeat.
-       const choices=tides.filter(p=>p!==order[2])
+       // Exclude an immediate repeat, then shuffle the remaining phases.
+       const choices=tides.filter(p=>p!==order.at(-1))
        const first=choices[Math.floor(random()*choices.length)]
        const rest=tides.filter(p=>p!==first)
-       if(random()<0.5)rest.reverse()
+       for(let i=rest.length-1;i>0;i--){
+         const j=Math.floor(random()*(i+1))
+         ;[rest[i],rest[j]]=[rest[j],rest[i]]
+       }
        order=[first,...rest]
        round=cycle
      }
      const tier=Math.max(1,gunners)-1
      let t=seconds%roundLength
-     for(const {duration,name,bonus} of order){
-       if(t<duration)return {name,gunners,bonus:openingCredit(bonus,tier),damage:damage[tier],left:duration-t}
-       t-=duration
+     for(const phase of order){
+       if(t<phase.duration)return {name:phase.name,gunners,bonus:openingCredit(phase,tier),damage:phase.damage[tier],left:phase.duration-t}
+       t-=phase.duration
      }
    }
  }
@@ -284,7 +292,7 @@
      0x0f,0x8c,0x3f,1,0,0,0x50                  // below: net only, else push fish
    ])
    u[row+ruleOffset]=damage[0]
-   u[row+ruleOffset+1]=openingCredit(tides[0].bonus,0)
+   u[row+ruleOffset+1]=openingCredit(tides[0],0)
    return true
  }
  window.setupFish=(makeTriggers,ready)=>{

@@ -138,14 +138,14 @@
     }
   }
 
-  function showStatus(message) {
+  function showStatus(message, duration) {
     var status = document.getElementById("status");
     status.textContent = message;
     status.style.display = "block";
     window.clearTimeout(statusTimer);
     statusTimer = window.setTimeout(function () {
       status.style.display = "none";
-    }, 1200);
+    }, duration || 1200);
   }
 
   function canRepeatKey(key) {
@@ -527,6 +527,9 @@
     Array.prototype.forEach.call(document.querySelectorAll(".controls, .screen-ratio"), function (zone) {
       ["touchstart", "touchend", "dblclick"].forEach(function (name) {
         zone.addEventListener(name, function (event) {
+          // The character dialog lives inside the screen. Its buttons need
+          // the browser's click after a tap, unlike the arcade controls.
+          if (name !== "dblclick" && characterPanel && characterPanel.contains(event.target) && event.target.closest("button")) return;
           event.preventDefault();
         }, { passive: false });
       });
@@ -1374,7 +1377,13 @@
       if(start){try{gba.setHumanCharacter(chosen);selectedHumanSlot=chosen;}catch(error){showStatus(error.message);return;}}
       panel.remove();characterPanel=null;releaseAllKeys();
       if(resume&&!document.hidden)gba.runStable();
-      if(start&&!document.hidden){unlockAudio();gba.characterStartUntil=performance.now()+2000;gba.keypad.currentDown&=~8;setTimeout(function(){gba.keypad.currentDown|=8;},120);}
+      if(start&&!document.hidden){
+        unlockAudio();
+        gba.characterStartUntil=performance.now()+2000;
+        gba.keypad.currentDown&=~8;
+        setTimeout(function(){gba.keypad.currentDown|=8;},120);
+        if(gba.startAfterCoin>=0)showStatus('正在开场，请稍候，无需再次投币',10000);
+      }
       if(returnFocus&&returnFocus.focus)returnFocus.focus();
     }
     panel.querySelector('[data-character-cancel]').onclick=function(){close(false);};panel.querySelector('[data-character-start]').onclick=function(){close(true);};
@@ -1387,6 +1396,7 @@
       gba = new ArcadeGame();
       gba.setHumanCharacter(selectedHumanSlot);
       gba.requestCharacterSelection=chooseHumanCharacter;
+      gba.onCoinQueued=function(){showStatus('已投币，请按「开始」选择人物',3500);};
       gba.keypad.eatInput = true;
       gba.keypad.pollGamepads = function () {};
       gba.logLevel = gba.LOG_ERROR;

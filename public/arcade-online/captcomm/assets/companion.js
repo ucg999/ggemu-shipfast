@@ -31,7 +31,7 @@
     if(s.coinQueued&&!s.reservedCoins)s.reservedCoins=1;
     if(s.coinQueued&&s.enabled&&valid(actor(m.bus,lead))&&m.bus.read8(lead+232)&&f>=s.coinDue){s.reservedCoins--;s.coinQueued=s.reservedCoins>0;s.coinUntil=f+12;s.joinDue=f;s.reservedCoinCount=(s.reservedCoinCount||0)+1;coinSlot(m,slot,true);}
   }
-  function tick(m){if(!m||!m.companionState)return;for(var p=2;p<=4;p++){var s=getBot(m,p);if(!s)continue;if(window.UcgCompanionGate&&!window.UcgCompanionGate.allow(p,window.ARCADE_COMPANION.websiteSlots(m).includes(p))){window.ARCADE_COMPANION.applySlot(m,p,0,false);continue;}tickCoin(m,s,p);if(!s.enabled||!supported(m,p)){releasePlayer(m,p);continue;}tickBot(m,s,p);}}
+  function tick(m){if(!m||!m.companionState)return;for(var p=2;p<=4;p++){var s=getBot(m,p);if(!s)continue;if(window.UcgCompanionGate&&!window.UcgCompanionGate.allow(p,window.ARCADE_COMPANION.websiteSlots(m).includes(p))){releasePlayer(m,p);continue;}tickCoin(m,s,p);if(!s.enabled||!supported(m,p)){releasePlayer(m,p);continue;}tickBot(m,s,p);}}
   function random(s,n){var x=s.seed>>>0||1234567;x^=x<<13;x^=x>>>17;x^=x<<5;s.seed=x>>>0;return s.seed%n;}
   function actor(b,at){var x=b.read16(at+10);return {at:at,active:!!(b.read8(at)&1),present:!!(b.read8(at)&3),x:x&32768?x-65536:x,y:b.read16(at+18),hp:b.read16(at+60)};}
   function targetable(a){return a.present&&a.hp>0&&a.hp<4096&&a.y>=0&&a.y<2048;}

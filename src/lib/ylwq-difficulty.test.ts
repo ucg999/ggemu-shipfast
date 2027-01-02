@@ -52,16 +52,23 @@ test('a mismatched cabinet leaves the whole guest page intact',()=>{
  }
 })
 
-test('all six opening orders are possible and consecutive rounds never repeat a boundary',()=>{
+test('all 120 opening orders are possible and consecutive rounds never repeat a boundary',()=>{
  const orders=new Set<string>()
- for(const start of [0.1,0.5,0.9])for(const next of [0.1,0.9]){
+ // One draw per shuffle choice, with 5, 4, 3 and 2 possible outcomes.
+ for(let seed=0;seed<120;seed++){
+   let code=seed
+   const draws=[5,4,3,2].map(n=>{
+     const choice=code%n
+     code=Math.floor(code/n)
+     return (choice+0.5)/n
+   })
    let count=0
-   const clock=createTideClock(()=>count++%2?next:start)
+   const clock=createTideClock(()=>draws[count++%4])
    let last=''
    for(let round=0;round<30;round++){
      let second=round*120
      const order=[]
-     for(let n=0;n<3;n++){
+     for(let n=0;n<5;n++){
        const phase=clock(second,1)
        assert.notEqual(phase.name,last)
        last=phase.name
@@ -70,28 +77,30 @@ test('all six opening orders are possible and consecutive rounds never repeat a 
        assert.equal(clock(second-1,6).left,1)
      }
      assert.equal(second,(round+1)*120)
-     assert.equal(new Set(order).size,3)
+     assert.equal(new Set(order).size,5)
      if(!round)orders.add(order.join('/'))
    }
-   assert.equal(count,60)
+   assert.equal(count,120)
  }
- assert.equal(orders.size,6)
+ assert.equal(orders.size,120)
 })
 
 test('the entire table follows a two-minute cycle, independent of balances or fire mode',()=>{
  let draw=0
- const tideAt=createTideClock(()=>draw++%2?0.8:0)
- for(const [time,name,left,bonus] of [
-   [0,'普通',60,-4],[59,'普通',1,-4],[60,'丰收',25,0],[84,'丰收',1,0],
-   [85,'挑战',35,-8],[119,'挑战',1,-8],[120,'普通',60,-4],[12060,'丰收',25,0]
+ const tideAt=createTideClock(()=>draw++%4?0.99:0)
+ for(const [time,name,left,bonus,damage=8] of [
+   [0,'普通',48,-4],[47,'普通',1,-4],[48,'丰收',25,0],[72,'丰收',1,0],
+   [73,'挑战',17,-8],[89,'挑战',1,-8],[90,'爆发',12,-20,24],[101,'爆发',1,-20,24],
+   [102,'低谷',18,-13,6],[119,'低谷',1,-13,6],
+   [120,'普通',48,-4],[12060,'丰收',13,0]
  ] as const){
-   assert.deepEqual({...tideAt(time,6)},{name,left,bonus,gunners:6,damage:8})
+   assert.deepEqual({...tideAt(time,6)},{name,left,bonus,gunners:6,damage})
  }
 })
 
 test('fewer active guns never make any fish easier within a given phase',()=>{
  let draw=0
- const clock=createTideClock(()=>draw++%2?0.8:0)
+ const clock=createTideClock(()=>draw++%4?0.99:0)
  function hits(t:number,value:number,guns:number){
    const {bonus,damage}=clock(t,guns)
    return 1+Math.max(0,Math.ceil((value-bonus)/damage))
@@ -99,9 +108,16 @@ test('fewer active guns never make any fish easier within a given phase',()=>{
  assert.deepEqual([1,2,3,4,5,6].map(n=>hits(0,20,n)),[12,9,7,6,5,4])
  // Previous thresholds for all six tiers. The new rule must add exactly
  // one shared hit, including when multiple seats shoot at the same fish.
- for(const [t,opening] of [[0,[0,1,1,2,3,4]],[60,[2,3,4,5,6,8]],[85,[-1,0,0,0,0,0]]] as const){
+ const standard=[2,3,4,5,6,8]
+ for(const [t,opening,perHit] of [
+   [0,[0,1,1,2,3,4],standard],
+   [48,[2,3,4,5,6,8],standard],
+   [73,[-1,0,0,0,0,0],standard],
+   [90,[0,1,1,2,3,4],[12,14,16,18,20,24]],
+   [102,[-2,-3,-4,-5,-6,-7],[1,2,3,4,5,6]]
+ ] as const){
    for(let value=2;value<=60;value++){
-     for(const [i,damage] of [2,3,4,5,6,8].entries()){
+     for(const [i,damage] of perHit.entries()){
        const before=1+Math.max(0,Math.ceil((value-opening[i])/damage))
        assert.equal(hits(t,value,i+1),before+1)
      }
@@ -110,7 +126,17 @@ test('fewer active guns never make any fish easier within a given phase',()=>{
      assert.ok(hits(t,value,6)>=2)
    }
  }
- assert.equal(draw,2)
+ assert.equal(draw,4)
+ for(const n of [1,2,3,4,5,6]){
+   for(let value=2;value<=60;value++){
+     assert.ok(hits(102,value,n)>hits(73,value,n))
+     assert.equal(hits(90,value,n)===2,hits(0,value,n)===2)
+     if(value>=20)assert.ok(hits(90,value,n)<hits(0,value,n))
+   }
+ }
+ assert.deepEqual([1,2,3,4,5,6].map(n=>hits(102,2,n)),[6,5,4,4,4,4])
+ assert.deepEqual([1,2,3,4,5,6].map(n=>hits(102,20,n)),[24,14,10,9,8,7])
+ assert.deepEqual([1,2,3,4,5,6].map(n=>hits(90,60,n)),[7,7,6,6,5,5])
 })
 
 test('count only funded seats that actually fired during the last two seconds',()=>{
@@ -149,7 +175,7 @@ test('a late seat and a top-up do not restart the guest clock or alter any score
  const api:any={},frames:(()=>void)[]=[]
  let now=90000,draw=0
  vm.runInNewContext(source.slice(source.indexOf(' const x=[20,'),source.lastIndexOf('})()')),{
-   Math:Object.assign(Object.create(Math),{random:()=>draw++%2?0.8:0}),
+   Math:Object.assign(Object.create(Math),{random:()=>draw++%4?0.99:0}),
    window:api,HEAPU32:u,HEAPF32:f,boot:{},archives:{},
    MainLoop:{preMainLoop:frames,postMainLoop:[]},performance:{now:()=>now},
    FS:{lookupPath:()=>({node:{usedBytes:25}})}
@@ -159,16 +185,17 @@ test('a late seat and a top-up do not restart the guest clock or alter any score
  const controls=api.fishControls()
  controls.action(0,2000)
  controls.set(0,10)
- for(const [elapsed,bonus] of [[0,-2],[60000,0],[85000,-3],[120000,-2],[120060000,0]]){
+ for(const [elapsed,bonus,damage=2] of [[0,-2],[60000,0],[85000,-3],[90000,-12,12],[102000,-3,1],[119999,-3,1],[120000,-2],[120060000,0]]){
    now=90000+elapsed
    frames[0]()
    if(elapsed===60000)controls.action(5,500)
    if(elapsed===85000)controls.action(0,100)
+   assert.deepEqual(Array.from(api.demonState().seats),[elapsed>=85000?2100:2000,0,0,0,0,elapsed>=60000?500:0])
    assert.equal(api.demonState().tide.bonus,bonus)
-   assert.equal(u[0x998/4],2)
+   assert.equal(u[0x998/4],damage)
    assert.equal(u[0x99c/4]|0,bonus)
  }
- assert.equal(draw,6)
+ assert.equal(draw,12)
  assert.deepEqual(Array.from(api.demonState().seats),[2100,0,0,0,0,500])
  assert.equal(controls.settings(0).power,10)
 })
