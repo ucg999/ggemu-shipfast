@@ -112,6 +112,7 @@ export const Route = createFileRoute('/$locale/games/$gameId')({
       relatedGamesPromise: getRelatedGamePageData({
         data: {
           category: detail.game.categories?.[0],
+          locale,
           currentId,
           platform: detail.game.platform,
         },

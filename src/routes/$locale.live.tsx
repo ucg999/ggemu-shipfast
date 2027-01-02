@@ -48,11 +48,12 @@ export const Route = createFileRoute('/$locale/live')({
   loaderDeps: ({ search }) => ({
     page: normalizeSearchPage(search.page),
   }),
-  loader: async ({ deps: { page } }) => {
+  loader: async ({ deps: { page }, params }) => {
     const [seoOrigin, result] = await Promise.all([
       getSeoOrigin(),
       searchLiveRooms({
         data: {
+          locale: normalizeLocale(params.locale),
           limit: LIVE_ROOM_PAGE_SIZE,
           page,
         },
@@ -118,6 +119,7 @@ function LiveRoomListPage() {
       try {
         const nextResult = await runSearch({
           data: {
+            locale: lang,
             limit: LIVE_ROOM_PAGE_SIZE,
             page,
           },
@@ -142,7 +144,7 @@ function LiveRoomListPage() {
       isDisposed = true
       window.clearInterval(intervalId)
     }
-  }, [page, runSearch])
+  }, [lang, page, runSearch])
 
   if (pathname !== `/${locale}/live`) {
     return <Outlet />

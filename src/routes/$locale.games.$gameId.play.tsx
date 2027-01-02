@@ -86,7 +86,7 @@ function LocalizedPlayGamePage() {
   const memberOnlyMahjongGame = requiresArcadeMahjongLogin(game)
   const loadingTrialDisabled = isMahjongCoinChargeGame
   const [memberAccessGranted, setMemberAccessGranted] = useState(!memberOnlyMahjongGame)
-  const embedId = encodeURIComponent(game._id || game.url_slug || gameId)
+  const embedId = encodeURIComponent(game.url_slug || game._id || gameId)
   const forceAutoplay = gameId === 'mahjong-nes-1983'
     || game.url_slug === 'mahjong-nes-1983'
     || gameId === 'balloon-fight-nes-1986'
@@ -96,7 +96,7 @@ function LocalizedPlayGamePage() {
     || gameId === 'yie-ar-kung-fu-nes-1985'
     || game.url_slug === 'yie-ar-kung-fu-nes-1985'
     || (game.name ?? '').trim().toLocaleLowerCase() === 'mahjong'
-  const refcode = encodeURIComponent(siteConfig.GGEMU_REFCODE)
+  const refcode = siteConfig.GGEMU_REFCODE
   const isPsp = isPspGame(game)
   const isKof97 = gameId === 'the-king-of-fighters-97-arcade-1997'
     || game.url_slug === 'the-king-of-fighters-97-arcade-1997'

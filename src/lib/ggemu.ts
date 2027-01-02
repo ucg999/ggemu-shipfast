@@ -163,6 +163,7 @@ type GameDetailPayload = {
 }
 
 type LiveRoomSearchPayload = {
+  locale?: Locale
   page?: number
   limit?: number
 }
@@ -172,6 +173,7 @@ type RandomGamePayload = {
 }
 
 type RelatedGamesPayload = {
+  locale?: Locale
   category?: string
   currentId: string
   platform?: string
@@ -477,23 +479,25 @@ async function fetchRandomPlayableGame(platform: string | undefined) {
 }
 
 async function fetchRelatedGames({
+  locale,
   category,
   currentId,
   platform,
 }: {
   category?: string
   currentId: string
+  locale: Locale
   platform?: string
 }) {
   const categoryParams = new URLSearchParams({
-    is_gcoin_game: NON_GCOIN_GAME,
+    locale,
     limit: '12',
     page: '1',
     play_online: '1',
     sort: 'popular',
   })
   const platformParams = new URLSearchParams({
-    is_gcoin_game: NON_GCOIN_GAME,
+    locale,
     limit: '12',
     page: '1',
     play_online: '1',
@@ -539,7 +543,7 @@ export const searchGames = createServerFn({ method: 'GET' })
   }))
   .handler(async ({ data }) => {
     const params = new URLSearchParams({
-      is_gcoin_game: NON_GCOIN_GAME,
+      locale: data.locale,
       page: String(data.page),
       limit: String(data.limit),
       play_online: '1',
@@ -678,6 +682,7 @@ function localLiveGame(room: PublicGame, catalog: PublicGame[]) {
 
 export const searchLiveRooms = createServerFn({ method: 'GET' })
   .validator((payload: LiveRoomSearchPayload) => ({
+    locale: normalizeLocale(payload.locale),
     page: normalizePage(payload.page),
     limit: normalizeLimit(payload.limit),
   }))
@@ -702,7 +707,7 @@ export const searchLiveRooms = createServerFn({ method: 'GET' })
     for (let offset = 0; offset < ids.length; offset += 8) {
       await Promise.all(ids.slice(offset, offset + 8).map(async id => {
         try {
-          const { data: game } = await fetchJson<GameDetailResponse>('/api/game/detail', new URLSearchParams({ id }))
+          const { data: game } = await fetchJson<GameDetailResponse>('/api/game/detail', new URLSearchParams({ id, locale: data.locale }))
           if (!game || isExclusiveGame(game)) return
           const roomGame = candidates.find(r => (r.game._id || r.game.url_slug) === id)!.game
           if (hasGCoin(game) || hasGCoin(roomGame)) {
@@ -808,7 +813,7 @@ async function fetchAuthorizedGame({ id, locale }: ReturnType<typeof validateGam
   }
   const exclusive = isExclusiveGame(id)
   if (exclusive) await requireVip()
-  const result = await fetchJson<GameDetailResponse>('/api/game/detail', new URLSearchParams({ id }))
+  const result = await fetchJson<GameDetailResponse>('/api/game/detail', new URLSearchParams({ id, locale }))
   // Also check the canonical identity when the upstream accepts an alternate URL.
   if (!exclusive && isExclusiveGame(result.data)) await requireVip()
   return result.data
@@ -830,6 +835,7 @@ export const getGameDetailPageData = createServerFn({ method: 'GET' })
 
 export const getRelatedGamePageData = createServerFn({ method: 'GET' })
   .validator((payload: RelatedGamesPayload) => ({
+    locale: normalizeLocale(payload.locale),
     category: payload.category,
     currentId: payload.currentId,
     platform: payload.platform,
