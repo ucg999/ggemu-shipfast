@@ -68,3 +68,39 @@ test('pet extension is preserved during gem debit',async()=>assert.rejects(check
 test('Gengar extension is preserved during gem debit',async()=>assert.rejects(check(await fixture(1652,{tamper:1632}))))
 test('Pikachu backpacks are preserved during gem debit',async()=>assert.rejects(check(await fixture(4856,{tamper:1700}))))
 test('golden summon unlocks are preserved during gem debit',async()=>assert.rejects(check(await fixture(4860,{tamper:4856}))))
+
+test('MU pocket transfers, old pet recovery, direct purchases and duplicate receipts',async()=>{
+ const {DatabaseSync}=require('node:sqlite'),sql=new DatabaseSync(':memory:')
+ sql.exec("CREATE TABLE members(id TEXT PRIMARY KEY,coin_balance INTEGER,is_vip INTEGER DEFAULT 0);CREATE TABLE member_coin_transactions(member_id TEXT,amount INTEGER,balance_after INTEGER,reason TEXT,idempotency_key TEXT,UNIQUE(member_id,idempotency_key));INSERT INTO members(id,coin_balance) VALUES('a',0),('b',0)")
+ const db={prepare(q){const st=sql.prepare(q);let a=[];return{bind(...v){a=v;return this},async first(){return st.get(...a)},async run(){return{meta:{changes:st.run(...a).changes}}}}}},coins={...db,async transaction(fn){sql.exec('BEGIN');try{let r=await fn(db);sql.exec('COMMIT');return r}catch(e){sql.exec('ROLLBACK');throw e}}}
+ // Initialize this database using a fresh module instance.
+ const box={...sandbox,exports:{},process:{env:{}}}
+ vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,box)
+ await box.exports.initMu(db)
+
+ sql.exec("UPDATE members SET coin_balance=5000,is_vip=1 WHERE id='a'")
+ const user={id:'a',scope:'a'}
+ const call=b=>box.exports.muAction(db,coins,user,{realm:'pocket',...b})
+ const order={action:'pocketTransfer',direction:'in',amount:2000,requestId:crypto.randomUUID()}
+ assert.equal((await call(order)).coins,3000)
+ assert.equal((await call(order)).pocketCoins,2000)
+ await assert.rejects(call({...order,amount:1000}))
+ await assert.rejects(call({...order,requestId:crypto.randomUUID(),amount:5000}))
+ const req=crypto.randomUUID(),x=Buffer.alloc(4860)
+ x.write('Hero',19);x[30]=1;x[1029]=145;x[1030]=128;x.fill(255,208,848)
+ const before=await seal({'char_Hero.dat':x.toString('base64')})
+ const id=7126
+ x.set([id&255,0,255,0,0,0,0,(id&256)>>1,0,((id>>9)<<4)|13],208)
+ x.writeUInt32BE(parseInt(req.slice(0,8),16),211)
+ const after=await seal({'char_Hero.dat':x.toString('base64')})
+ const pet={action:'pet',role:'Hero',slot:12,price:1000,pet:id,requestId:req,before,after}
+ await assert.rejects(call(pet),/未扣币/)
+ assert.equal((await call({...pet,source:'pocket'})).pocketCoins,1000)
+ assert.equal((await call({...pet,source:'pocket'})).duplicate,true)
+ const out={...order,direction:'out',amount:1000,requestId:crypto.randomUUID()}
+ assert.equal((await call(out)).coins,4000)
+ assert.equal((await call(out)).pocketCoins,0)
+ await assert.rejects(call({...out,requestId:crypto.randomUUID()}))
+ assert.equal(sql.prepare('SELECT count(*) n FROM member_coin_transactions').get().n,3)
+ assert.equal(sql.prepare('SELECT sum(amount) n FROM member_coin_transactions').get().n,-1000)
+})

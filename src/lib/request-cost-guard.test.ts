@@ -65,3 +65,11 @@ test('cabinet chunks stay IP limited without consuming database read allowance',
   assert.equal((await get(chunk))?.status, 429)
   assert.equal(calls, 188)
 })
+
+test('MU purchase proofs and save limits match their endpoint limits',async()=>{
+ for(const [path,max] of [['/api/mu/vip',220000],['/api/mu/save',105000],['/api/wanted',65536]] as const){
+  const check=(n:number)=>guardRequestCost(new Request(base+path,{method:'POST',headers:{'content-length':String(n)}}),{})
+  assert.equal(await check(max),null)
+  assert.equal((await check(max+1))?.status,413)
+ }
+})

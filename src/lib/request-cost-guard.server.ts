@@ -61,7 +61,7 @@ export async function guardRequestCost(request: Request, bindings: CostGuardBind
     if (limiter && !(await limiter.limit({ key: actor })).success) return limited()
   }
   if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
-    const maximum = ['/api/fc-save', '/api/poke-arena', '/api/ai-companion-transcribe'].includes(path) ? 1_048_576 : 65_536
+    const maximum = ['/api/fc-save', '/api/poke-arena', '/api/ai-companion-transcribe'].includes(path) ? 1_048_576 : path === '/api/mu/vip' ? 220_000 : path === '/api/mu/save' ? 105_000 : 65_536
     if (await exceedsBodyLimit(request, maximum)) return reject(413, '提交内容过大')
   }
   return null

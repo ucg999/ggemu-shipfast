@@ -39,12 +39,51 @@ function goldMember(m:PetMember){
 function petMemberFields(){
  return process.env.VPS_ENV==='production'?'coin_balance,is_vip,vip_until_ms':'coin_balance,is_vip'
 }
+// Use the member ledger under the same account lock as the website balance.
+// The fixed-width first field tracks the MU delta; amount tracks the website delta.
+async function pocketBalance(tx:DatabaseLike,id:string){
+ const w=await tx.prepare("SELECT COALESCE(SUM(CAST(substr(reason,1,12) AS BIGINT)),0) AS balance FROM member_coin_transactions WHERE member_id=? AND idempotency_key LIKE 'mu:zone:%'").bind(id).first<{balance:number}>()
+ return Number(w?.balance??0)
+}
+export async function pocketDelta(tx:DatabaseLike,id:string,receipt:string,delta:number,note:string,webDelta=0){
+ const key='mu:zone:'+receipt,reason=(delta<0?'-':'+')+String(Math.abs(delta)).padStart(11,'0')+'|'+note
+ const prior=await tx.prepare('SELECT amount,reason FROM member_coin_transactions WHERE member_id=? AND idempotency_key=?').bind(id,key).first<{amount:number;reason:string}>()
+ if(prior){
+  if(prior.reason!==reason||Number(prior.amount)!==webDelta)throw new VipError('订单不一致')
+  return {duplicate:true,pocketCoins:await pocketBalance(tx,id)}
+ }
+ const balance=await pocketBalance(tx,id)+delta
+ if(balance<0)throw new VipError('宝可梦区余额不足，请先充币')
+ if(!Number.isSafeInteger(balance))throw new VipError('超出余额范围')
+ const row=await tx.prepare('SELECT coin_balance,is_vip FROM members WHERE id=?').bind(id).first<PetMember>()
+ if(!row)throw new VipError('请登录网站账号')
+ const coins=Number(row.coin_balance)+webDelta
+ if(coins<0)throw new VipError('网站会员币不足')
+ if(webDelta>0&&coins>coinLimit(Number(row.is_vip)===1))throw new VipError('网站余额将超出上限，请减少退币数量')
+ if(webDelta)await tx.prepare('UPDATE members SET coin_balance=? WHERE id=?').bind(coins,id).run()
+ await tx.prepare('INSERT INTO member_coin_transactions(member_id,amount,balance_after,reason,idempotency_key) VALUES(?,?,?,?,?)').bind(id,webDelta,coins,reason,key).run()
+ return {duplicate:false,pocketCoins:balance}
+}
+async function pocketTransfer(coins:DatabaseLike,id:string,b:any){
+ if(!coins.transaction||b.realm!=='pocket'||!['in','out'].includes(b.direction)||!Number.isSafeInteger(b.amount)||b.amount<=0||b.amount>9999999||typeof b.requestId!=='string'||!/^[a-f0-9-]{36}$/.test(b.requestId))throw new VipError('转账信息无效')
+
+ const change=b.direction==='in'?b.amount:-b.amount,key='mu:pocket:'+b.requestId
+ const note=change>0?'宝可梦区充币':'宝可梦区退币'
+ return coins.transaction(async tx=>{
+  const row=await tx.prepare('UPDATE members SET coin_balance=coin_balance WHERE id=? RETURNING coin_balance,is_vip').bind(id).first<PetMember>()
+  if(!row)throw new VipError('请登录网站账号')
+  const result=await pocketDelta(tx,id,key,change,note,-change)
+  const coins=Number(row.coin_balance)-(result.duplicate?0:change)
+  return {...result,coins}
+ })
+}
 export async function muWallet(db:DatabaseLike,coins:DatabaseLike,user:MuMember){
  const status=await muStatus(db,coins,user)
  const row=await coins.prepare('SELECT '+petMemberFields()+' FROM members WHERE id=?').bind(user.id).first<PetMember>()
  if(!row)throw new VipError('请重新登录')
  const used=await coins.prepare('SELECT amount FROM member_coin_transactions WHERE member_id=? AND idempotency_key=?').bind(user.id,dayKey(status.day)).first()
- return {...status,gundamPets:goldMember(row)?gundamPets:[],coins:Number(row.coin_balance),usedToday:!!used}
+
+ return {...status,pocketCoins:await pocketBalance(coins,user.id),gundamPets:goldMember(row)?gundamPets:[],coins:Number(row.coin_balance),usedToday:!!used}
 }
 let key:Promise<CryptoKey>|undefined
 async function saveFiles(raw:string){
@@ -99,6 +138,7 @@ async function checkPetPurchase(body:any){
 }
 export async function muAction(db:DatabaseLike,coins:DatabaseLike,user:MuMember,body:any){
  const {scope,id}=user
+ if(body.action==='pocketTransfer')return pocketTransfer(coins,id,body)
  if(body.action==='hire'&&body.op==='raidSend'){
   try{
    const file='char_'+body.role+'.dat'
@@ -159,20 +199,20 @@ export async function muAction(db:DatabaseLike,coins:DatabaseLike,user:MuMember,
   const [index,name,price]=await checkPetPurchase(body)
   if(!coins.transaction)throw Error('transaction unavailable')
   const key='mu:pet:'+requestId,reason='MU宠物|'+index+'|'+name+'|'+body.role
+
   return coins.transaction(async tx=>{
    const m=await tx.prepare('UPDATE members SET coin_balance=coin_balance WHERE id=? RETURNING '+petMemberFields()).bind(id).first<PetMember>()
    if(!m)throw new VipError('请重新登录')
    const prior=await tx.prepare('SELECT amount,reason FROM member_coin_transactions WHERE member_id=? AND idempotency_key=?').bind(id,key).first<{amount:number;reason:string}>()
    if(prior){
     if(prior.reason!==reason||Number(prior.amount)!==-price)throw new VipError('订单不一致')
-    return {ok:true,duplicate:true}
+    return {ok:true,duplicate:true,pocketCoins:await pocketBalance(tx,id)}
    }
-   if(!goldMember(m))throw new VipError('高达宠物商店仅限金名账号')
-   const balance=Number(m.coin_balance)-price
-   if(balance<0)throw new VipError('会员币不足')
-   await tx.prepare('UPDATE members SET coin_balance=? WHERE id=?').bind(balance,id).run()
-   await tx.prepare('INSERT INTO member_coin_transactions(member_id,amount,balance_after,reason,idempotency_key) VALUES (?,?,?,?,?)').bind(id,-price,balance,reason,key).run()
-   return {ok:true}
+   if(body.source!=='pocket')throw new VipError('原订单未扣币，已取消。请先充币再购买')
+   const note=reason+'|'+body.slot
+   const previous=await tx.prepare('SELECT reason FROM member_coin_transactions WHERE member_id=? AND idempotency_key=?').bind(id,'mu:zone:'+key).first()
+   if(!previous&&!goldMember(m))throw new VipError('高达宠物商店仅限金名账号')
+   return {ok:true,...await pocketDelta(tx,id,key,-price,note)}
   })
  }
  const buy=action==='buy'
