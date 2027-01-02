@@ -60,6 +60,13 @@ export async function offlineRequest(request:Request,owner:string,name:string,st
          db.exec('COMMIT')
          return respond(result)
        }
+       if(game==='ylwq'&&cmd.op==='take'){
+         // Require the host's live device lock as well as its reported seat
+         // balance. Closing and settling must still work after lock expiry.
+         const active=Number.isSafeInteger(cmd.hostCash)&&cmd.hostCash>0&&typeof cmd.token==='string'&&
+           db.prepare('SELECT 1 FROM dcity_solo WHERE owner=? AND token=? AND until>?').get(scope+owner,cmd.token,now)
+         if(!active){db.exec('COMMIT');return respond({seats:[]})}
+       }
        // Only a signed-in owner can retrieve a previous result. Include one
        // completed order for the recap, without transferring its wallet receipt.
        const latest=cmd.op==='current'?db.prepare(`SELECT id FROM dcity_orders

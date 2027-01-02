@@ -238,7 +238,7 @@ function tick(){
   if(verifyFailedAt){suspendControls();return}
   if(autoMode)autoStep()
   if(team){
-    if(!expired&&ready&&!closing&&!busy&&row?.cash&&(!document.hidden||autoMode))team.step(frame.contentWindow.demonState(),performance.now())
+    if(!expired&&ready&&!closing&&!busy&&row?.cash&&(!document.hidden||autoMode))team.step(frame.contentWindow.demonState(),performance.now(),soloToken)
     else pauseOffline()
   }
  }catch(e){void settle(e.message)}
@@ -555,12 +555,13 @@ $('#exit').onclick=()=>{
 }
 $('#again').onclick=()=>location.reload()
 // The device lock covers manual play only, including load errors.
-let soloGuard=null
+let soloGuard=null,soloToken
 async function withSoloSession(run){
  const gate=window.cabinet.offline
  if(!gate?.startSolo)return run()
  say('正在进入单机…')
  const info=await gate.startSolo()
+ soloToken=info.token
  let until=Date.now()+70000,pinging=false,next=Date.now()+15000
  async function heartbeat(){
    if(pinging||Date.now()<next||!until||leaving)return
@@ -583,7 +584,7 @@ async function withSoloSession(run){
    await run()
  }finally{
    clearInterval(pulse)
-   soloGuard=null
+   soloGuard=null;soloToken=undefined
    if(!localStorage.getItem(journal)){
      try{await gate.endSolo()}
      catch{say('单机退出待核对，回到选座页后自动重试。')}

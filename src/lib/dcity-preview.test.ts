@@ -102,7 +102,7 @@ test('YLWQ supports six seats with independent reservations, device locks and ne
  const send=(owner:string,data:object,game='ylwq')=>offlineRequest(new Request(root+'/api/'+game+'/offline',{
    method:'POST',headers:{origin:root,'content-type':'application/json'},body:JSON.stringify({owner,...data})}),owner,owner,undefined,async run=>run(db))
  const join={op:'enroll',id,seat:5,power:99,limit:500000,weapon:0,speed:2,target:0}
- const host={op:'take',seat:0,room,idle:0,free:[1,2,3,4,5]}
+ const host={op:'take',seat:0,room,idle:0,free:[1,2,3,4,5],token:crypto.randomUUID(),hostCash:1000}
  const current=async(game:string)=>(await (await send('player',{op:'current'},game)).json()).order
  for(const invalid of [{seat:6},{power:100},{weapon:1},{limit:500001}]){
    assert.equal((await send('player',{...join,...invalid})).status,409)
@@ -114,6 +114,12 @@ test('YLWQ supports six seats with independent reservations, device locks and ne
    assert.equal((await send('player',{op:'soloStart',token:crypto.randomUUID()},game)).status,200)
  }
  for(let i=1;i<5;i++)assert.equal((await send('member'+i,{...join,id:crypto.randomUUID(),seat:-1})).status,200)
+ assert.deepEqual(await (await send('host',host)).json(),{seats:[]})
+ assert.equal((await send('host',{op:'soloStart',token:host.token})).status,200)
+ for(const invalid of [{hostCash:0},{hostCash:undefined},{token:crypto.randomUUID()}]){
+   assert.deepEqual(await (await send('host',{...host,...invalid})).json(),{seats:[]})
+ }
+ assert.equal((await current('ylwq')).phase,'waiting')
  const {seats}=await (await send('host',host)).json()
  assert.deepEqual(seats.map((s:{seat:number})=>s.seat).sort(),host.free)
  assert.ok(seats.every((s:{speed:number})=>s.speed===0))

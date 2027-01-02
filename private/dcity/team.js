@@ -206,20 +206,24 @@ export async function teamControls(w,player,progress){
      finish(b,'未确认入场')
    }).catch(e=>{console.warn('离线入场失败',e);finish(b,'入场失败')}).finally(()=>{b.loading=false})
  }
- function poll(now){
+ function poll(now,host){
    if(polling||now<nextPoll)return
    nextPoll=now+2000
    const free=slots.filter(n=>n!==player&&!records.has(n))
    if(!free.length)return
    polling=true;online=true
    const idle=Math.max(0,Math.min(86400000,Math.round(now-activity)))
-   void send({op:'take',room,seat:player,free,idle}).then(r=>{
+   void send({op:'take',room,seat:player,free,idle,...host}).then(r=>{
      if(closed)return
      for(const plan of r.seats)join(plan)
    }).catch(e=>{console.warn('离线匹配失败',e);nextPoll=performance.now()+4500}).finally(()=>polling=false)
  }
- function step(state,now){
-   if(!document.hidden)poll(now)
+ function step(state,now,token){
+   // Only a funded human cabinet can request matches. A warm preview,
+   // an empty seat or an offline order alone never starts a room.
+   const cash=state.seats[player]
+   if(fishing&&(!token||!(cash>0)||!(state.meters[player].deposited>0))){pause();return}
+   if(!document.hidden)poll(now,fishing?{token,hostCash:cash}:undefined)
    const arena=records.size?w.demonArena?.():null
    for(const b of records.values()){
      if(!b.ready||b.finished||b.loading)continue

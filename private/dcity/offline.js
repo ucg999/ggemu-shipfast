@@ -147,9 +147,9 @@ export function setupOffline(owner){
  open.setAttribute('aria-controls','offlineBox')
  const net=n=>(n>0?'+':'')+coins(n)
  function brief(s){
-   if(!s)return fishGame?'离开页面也能自动捕鱼':'离开页面也能自动打怪'
+   if(!s)return fishGame?'有玩家投币开局且有空位时加入':'离开页面也能自动打怪'
    const last=s.last?'上场 '+net(s.last.won-s.last.spent)+' · ':''
-   const current=s.cancelling?'结算中':s.phase==='playing'?(fishGame?'捕鱼中':'打怪中'):s.phase==='waiting'?'等待入场':'已结算'
+   const current=s.cancelling?'结算中':s.phase==='playing'?(fishGame?'捕鱼中':'打怪中'):s.phase==='waiting'?(fishGame?'等待玩家开局':'等待入场'):'已结算'
    return current+' · '+last+'累计 '+net(s.won-s.spent)
  }
  box.id='offlineBox'
@@ -212,9 +212,9 @@ export function setupOffline(owner){
    const pending=p&&!p.paid&&!p.remote&&!live
    const cash=s?cashOf(s):0
    open.dataset.active=String(live)
-   title.textContent=live?(s.cancelling?'正在结算':'你已参战中')+'（剩余 '+coins(cash)+'）':
+   title.textContent=live?(s.cancelling?'正在结算':fishGame&&phase!=='playing'?'已报名，等待入场':'你已参战中')+'（剩余 '+coins(cash)+'）':
      pending?'离线参战 · 待核对':retry?'离线参战 · 待恢复':'离线参战'
-   if(live&&open.closest('#stage'))title.textContent=(s.cancelling?'结算中':'离线参战')+' · '+coins(cash)
+   if(live&&open.closest('#stage'))title.textContent=(s.cancelling?'结算中':fishGame&&phase!=='playing'?'等待入场':'离线参战')+' · '+coins(cash)
    report.textContent=p&&!s?'点击核对报名':(s?'离线战报 · ':'')+brief(s)
    open.title=title.textContent+' · '+report.textContent
    $('#ofRetry').hidden=!retry||p.limit>500000
@@ -226,7 +226,7 @@ export function setupOffline(owner){
    $('#ofBalance').textContent='本机钱包可用 '+coins(readBrowser())
    $('#ofHint').textContent=editing?(phase==='playing'?'座位下场生效，其他设置同步到本场。':'设置将在入场时生效。')+
      '更新不扣币。改带入金额请先取消。':
-     '不限时，可关闭页面或同时在线玩。达到目标或用完币自动退出，随时可取消。'
+     fishGame?'报名只预留币。其他玩家投币开局且有空位时才加入，房主退出后结算并等待下一场。':'不限时，可关闭页面或同时在线玩。达到目标或用完币自动退出，随时可取消。'
    if(!p){info.textContent='离线战报 · 暂无参战记录\n有其他玩家开局且有空位时，系统会自动入场'+(fishGame?'捕鱼。':'打怪。');return}
    if(!s){info.textContent='正在确认报名，请刷新战况。';return}
    let status=phases[phase]
@@ -241,7 +241,7 @@ export function setupOffline(owner){
    lines.push('消耗 '+s.spent+' · 奖励 '+s.won+' · 上榜 '+s.rankGain)
    if(s.last)lines.push('第 '+s.rounds+' 场已结算 · '+(s.last.seat+1)+'P · 净收益 '+(s.last.won-s.last.spent)+' 币')
    if(editing)lines.push('不限时 · '+(p.target?'达到 '+coins(p.target)+' 或用完币退出':'用完币退出')+' · 可手动取消')
-   if(phase==='waiting')lines.push('匹配到其他玩家的空位后自动入场。')
+   if(phase==='waiting')lines.push(fishGame?'正在等其他玩家投币开局，有空位才加入。等待期间不发炮。':'匹配到其他玩家的空位后自动入场。')
    if(s.cancelling)lines.push('正在核对最后一炮的奖励，请稍候。')
    if(p.remote)lines.push('退币记录请在原报名浏览器查看。')
    if(pending&&p.returned!=null)lines.push('已退回 '+coins(p.returned)+'，钱包腾出空间后再领剩余部分。')
