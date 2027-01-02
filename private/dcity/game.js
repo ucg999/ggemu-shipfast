@@ -54,22 +54,39 @@ function render(){
 const {slot:chosen,owner:member,account}=window.cabinet
 window.dcityPlaying=()=>owned&&ready&&!busy&&!closing&&!document.hidden&&!!row?.playing&&!!row.cash
 window.dcityOwner=()=>member
-let verifying=false,expired=false
+let verifying=false,expired=false,verifyFailedAt=0
 async function verify(){
  if(expired)throw Error('请重新登录后进入。')
- try{await account();if(expired)throw Error()}catch{
+ try{
+   await account()
+   if(expired)throw Error()
+   if(verifyFailedAt){
+     verifyFailedAt=0
+     status('浏览器运行中',true)
+     say(autoMode?'已重新连接，自动发炮已恢复。':'已重新连接。')
+   }
+ }catch(e){
+   if(!expired&&!e.accountChanged){
+     verifyFailedAt||=Date.now()
+     if(Date.now()-verifyFailedAt<60000)throw Error('网络不稳定，正在重新连接…')
+   }
    expired=true
    releaseAll()
    throw Error('无法确认本局账号，已停止游戏。')
  }
 }
 async function verifyActive(){
- if(!owned||stopped||closing||verifying||document.hidden||busy)return
+ if(!owned||stopped||closing||verifying||document.hidden&&!autoMode||busy)return
  verifying=true
- try{await verify()}catch(e){await settle(e.message)}
+ lastPing=performance.now()
+ try{await verify()}catch(e){
+   if(expired)await settle(e.message)
+   else{suspendControls();status('重新连接中');say(e.message)}
+ }
  finally{verifying=false}
 }
-window.addEventListener('ucg-member-logout',()=>{expired=true;void verifyActive()})
+window.addEventListener('ucg-member-logout',()=>{expired=true;releaseAll();void verifyActive()})
+window.addEventListener('online',()=>{if(verifyFailedAt)void verifyActive()})
 window.addEventListener('game-adventure-coin-balance-change',()=>render())
 window.addEventListener('storage',e=>{
  if(e.key===BALANCE_KEY)render()
@@ -160,7 +177,7 @@ async function switchWeapon(){
  }catch(e){if(!stopped)say(e.message)}
  finally{busy=false;render()}
 }
-let lastPing=performance.now(),lastTick=performance.now(),idleMs=0,lastStage=''
+let lastPing=performance.now(),lastTick=performance.now(),idleMs=0,lastStage='',meterMismatchAt=0
 function tick(){
  if(soloGuard?.()&&!stopped&&!closing&&!busy){
    void settle('单机会话已断开，已停止并核对余分。')
@@ -169,8 +186,7 @@ function tick(){
  if(stopped||!owned)return
  try{
   if(expired&&!busy){void settle('账号状态已变化，已停止游戏。');return}
-  if(performance.now()-lastPing>60000){
-    lastPing=performance.now()
+  if(performance.now()-lastPing>(verifyFailedAt?5000:60000)){
     void verifyActive()
   }
   const s=sample(),sec=Math.floor((performance.now()-start)/1000)
@@ -205,10 +221,22 @@ function tick(){
     const v=team?team.settings():frame.contentWindow.demonSettings()
     if(v.power!==power||v.weapon!==weapon)syncSettings(v)
   }
-  if(!busy)reconcile(s)
+  if(!busy){
+    try{reconcile(s);meterMismatchAt=0}
+    catch(e){
+      // Guest counters and the seat balance can land on adjacent frames.
+      // Freeze inputs and keep the last verified journal until both agree.
+      if(!valid(s)||row?.member!==member||row.seat!==chosen||s.deposited!==row.deposited||
+         s.spent<row.spent||s.won<row.won||!e.message.startsWith('机台收支'))throw e
+      meterMismatchAt||=Date.now()
+      if(Date.now()-meterMismatchAt>1800)throw e
+      suspendControls();return
+    }
+  }
+  if(verifyFailedAt){suspendControls();return}
   if(autoMode)autoStep()
   if(team){
-    if(!expired&&ready&&!closing&&!busy&&row?.cash&&!document.hidden)team.step(frame.contentWindow.demonState(),performance.now())
+    if(!expired&&ready&&!closing&&!busy&&row?.cash&&(!document.hidden||autoMode))team.step(frame.contentWindow.demonState(),performance.now())
     else pauseOffline()
   }
  }catch(e){void settle(e.message)}
@@ -254,7 +282,7 @@ async function deposit(){
 }
 function press(k,automatic=false){
  if(k==='L'&&!automatic&&autoMode)return
- if(!owned||stopped||busy||!ready||document.hidden||expired||verifying||!row?.cash||held.has(k))return
+ if(!owned||stopped||busy||!ready||document.hidden&&!automatic||expired||verifying||verifyFailedAt||meterMismatchAt||!row?.cash||held.has(k))return
  if(k==='L'){
    if(row.cash<power)return
    fireAttempt=true;fireTime=performance.now()
@@ -277,16 +305,51 @@ function release(k,force=false){
 }
 // The cabinet drives the trigger between wallet reconciliation ticks.
 // Only the cabinet meters determine costs and awards.
+let wakeLock=null,wakePending=false,retryWake=0
+const needsLight=()=>!!autoMode&&!document.hidden&&owned&&ready&&!expired&&!closing&&!stopped&&!leaving
+async function updateLight(){
+ if(!needsLight()){
+   clearTimeout(retryWake)
+   const lock=wakeLock;wakeLock=null
+   if(lock)await lock.release().catch(()=>{})
+   return
+ }
+ if(wakePending||wakeLock||!navigator.wakeLock?.request)return
+ wakePending=true
+ try{
+   const lock=await navigator.wakeLock.request('screen')
+   if(!needsLight()){await lock.release();return}
+   wakeLock=lock
+   lock.addEventListener('release',()=>{
+     if(wakeLock!==lock)return
+     wakeLock=null
+     if(needsLight())retryWake=setTimeout(updateLight,1500)
+   },{once:true})
+ }catch{/* Battery saver and device policy can deny the request. */}
+ finally{wakePending=false}
+}
+let lastBackground=0
+function backgroundStep(){
+ const now=Date.now()
+ if(now-lastBackground<100&&now>=lastBackground)return
+ lastBackground=now
+ tick()
+}
+function backgroundMode(){
+ frame?.contentWindow?.demonBackground?.(document.hidden&&autoMode&&!closing&&!stopped?backgroundStep:null)
+ void updateLight()
+}
 function stopAuto(){
  if(!autoMode)return
  autoMode=0
+ backgroundMode()
  release('L',true)
  render()
 }
 function autoStep(){
  if(!autoMode)return
- if(expired||stopped||!ready||!owned||closing||leaving||document.hidden||!row?.cash||row.cash<power)return stopAuto()
- if(busy||document.querySelector('dialog[open]')){release('L',true);return}
+ if(expired||stopped||!ready||!owned||closing||leaving||!row?.cash||row.cash<power)return stopAuto()
+ if(busy||verifyFailedAt||meterMismatchAt||document.querySelector('dialog[open]:not(#offlineBox)')){release('L',true);return}
  // Re-arm a stalled cabinet latch only after several unchanged meter samples.
  if(held.has('L')&&performance.now()-Math.max(fireTime,changedAt)>3000){release('L',true);return}
  if(!held.has('L'))press('L',true)
@@ -294,9 +357,10 @@ function autoStep(){
 function cycleAuto(){
  if($('#autoFire').disabled)return
  const next=(autoMode+1)%4
- if(autoMode)stopAuto()
+ if(autoMode&&!next)stopAuto()
  else release('L',true)
  autoMode=next
+ backgroundMode()
  if(!next)window.cabinet?.effect?.('auto')
  autoStep()
  render()
@@ -452,6 +516,7 @@ $('#power').onchange=e=>{adjustPower(Number(e.target.value));e.target.blur()}
 $('#weapon').onclick=switchWeapon
 $('#autoFire').onclick=cycleAuto
 window.addEventListener('keydown',e=>{
+ if(document.querySelector('dialog[open]'))return
  if(e.ctrlKey||e.altKey||e.metaKey||!/^Key[KLS]$/.test(e.code))return
  e.preventDefault()
  if(e.repeat)return
@@ -460,8 +525,16 @@ window.addEventListener('keydown',e=>{
  else press(e.code[3])
 })
 window.addEventListener('keyup',e=>{if(/^KeyL$/.test(e.code))release(e.code[3])})
-window.addEventListener('blur',releaseAll)
-document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseAll();team?.away?.()}})
+function releaseManual(){
+ for(const k of [...held.keys()])if(k!=='L'||!autoMode)release(k,true)
+}
+window.addEventListener('blur',releaseManual)
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){releaseManual();if(!autoMode)pauseOffline();team?.away?.()}
+ backgroundMode()
+})
+document.addEventListener('freeze',()=>{suspendControls()})
+document.addEventListener('resume',()=>{backgroundMode();void verifyActive()})
 window.addEventListener('pagehide',()=>{
  leaving=true
  try{localStorage.setItem('ucg-machine-exit',crypto.randomUUID())}catch{}
@@ -485,17 +558,23 @@ async function withSoloSession(run){
  if(!gate?.startSolo)return run()
  say('正在进入单机…')
  const info=await gate.startSolo()
- let until=Date.now()+70000,pinging=false
- soloGuard=()=>Date.now()>=until
- const pulse=setInterval(async()=>{
-   if(pinging)return
+ let until=Date.now()+70000,pinging=false,next=Date.now()+15000
+ async function heartbeat(){
+   if(pinging||Date.now()<next||!until||leaving)return
+   next=Date.now()+15000
    pinging=true
    try{
      const r=await gate({op:'soloPing',token:info.token})
      until=r.active?Date.now()+70000:0
-   }catch{/* Stop before the account lock expires if connectivity is lost. */}
+   }catch{next=Date.now()+3500}
    finally{pinging=false}
- },15000)
+ }
+ soloGuard=()=>{
+   if(Date.now()>=until)return true
+   if(Date.now()>=next)void heartbeat()
+   return false
+ }
+ const pulse=setInterval(heartbeat,15000)
  try{
    if(leaving)return
    await run()

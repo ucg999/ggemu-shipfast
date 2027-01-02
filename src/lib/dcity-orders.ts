@@ -4,21 +4,27 @@ type Plan={seat:number,power:number,limit:number,minutes:number,target:number,we
 type Score={lease:string,spent:number,won:number,cash:number,done:boolean,elapsedMs?:number}
 export type Order=Plan & {id:string,owner:string,name:string,phase:string,created:number,until:number,
   host:string,lease:string,spent:number,won:number,started:number,assigned?:number,assignedWeapon?:number,room?:string,
+  revision?:number,cancelUntil?:number,
   priorSpent?:number,priorWon?:number,usedMs?:number,roundMs?:number,rounds?:number,rankGain?:number,
   last?:{seat:number,spent:number,won:number,cash:number,elapsedMs:number}}
-type Command=Plan & Score & {op:string,id:string,room:string,free:number[],idle:number,results:Score[],token:string}
+type Command=Plan & Score & {revision?:number,op:string,id:string,room:string,free:number[],idle:number,results:Score[],token:string}
 export type Solo={owner:string,token:string,until:number}
 export type Room={id:string,owner:string,seen:number,active:number,free:number[],rehearsal:boolean,closed?:boolean}
 const int=(n:number,low:number,high:number)=>Number.isSafeInteger(n)&&n>=low&&n<=high
 const seat=(n:number)=>int(n,0,3)
 const uuid=(id:string)=>typeof id==='string'&&/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)
 const open=(r:Order)=>['waiting','playing','paused'].includes(r.phase)
-const plan=(r:Plan)=>({seat:r.seat,power:r.power,weapon:r.weapon??0,speed:r.speed??0,limit:r.limit,minutes:r.minutes,target:r.target})
+const plan=(r:Plan)=>({seat:r.seat,power:r.power,weapon:r.weapon??0,speed:r.speed??0,limit:r.limit,minutes:0,target:r.target})
 const balance=(r:Order)=>r.limit+r.won-r.spent
-const remaining=(r:Order)=>Math.max(0,r.minutes*60000-(r.usedMs||0)-(r.roundMs||0))
-const stop=(r:Order)=>balance(r)===0||(r.target>0&&balance(r)>=r.target)||(r.minutes>0&&!remaining(r))
-const summary=(r:Order)=>({...plan(r),name:r.name,assigned:r.assigned,assignedWeapon:r.assignedWeapon,phase:r.phase,spent:r.spent,won:r.won,
-  until:r.until,started:r.started,remainingMs:remaining(r),last:r.last,rounds:r.rounds||0,rankGain:r.rankGain||0})
+const played=(r:Order)=>(r.usedMs||0)+(r.roundMs||0)
+const stop=(r:Order)=>balance(r)===0||(r.target>0&&balance(r)>=r.target)
+function validate(c:Plan){
+ if(!int(c.limit,1,500000))throw Error('每次带入最多五十万币')
+ if(!int(c.seat,-1,3)||!int(c.weapon??0,-1,1)||!int(c.speed??0,0,3)||!int(c.power,1,Math.min(1000,c.limit))||
+    !(c.target===0||int(c.target,c.limit+1,Number.MAX_SAFE_INTEGER)))throw Error('请核对报名条件')
+}
+const summary=(r:Order)=>({...plan(r),revision:r.revision||0,cancelling:!!r.cancelUntil,name:r.name,assigned:r.assigned,assignedWeapon:r.assignedWeapon,phase:r.phase,spent:r.spent,won:r.won,
+  until:r.until,started:r.started,elapsedMs:played(r),last:r.last,rounds:r.rounds||0,rankGain:r.rankGain||0})
 function record(r:Order,s:Score,now:number){
  if(!int(s.spent,0,Number.MAX_SAFE_INTEGER)||!int(s.won,0,Number.MAX_SAFE_INTEGER))return false
  const spent=(r.priorSpent||0)+s.spent,won=(r.priorWon||0)+s.won
@@ -28,10 +34,10 @@ function record(r:Order,s:Score,now:number){
  const elapsed=s.elapsedMs??(now-r.started)
  if(!int(elapsed,0,Number.MAX_SAFE_INTEGER))return false
  r.roundMs=Math.max(r.roundMs||0,elapsed)
- r.spent=spent;r.won=won;r.until=now+30000
+ r.spent=spent;r.won=won;r.until=Math.min(now+30000,r.cancelUntil??Infinity)
  return true
 }
-function settleRound(r:Order,now:number){
+function settleRound(r:Order){
  const cash=balance(r)
  r.last={seat:r.assigned??r.seat,spent:r.spent-(r.priorSpent||0),won:r.won-(r.priorWon||0),cash,elapsedMs:r.roundMs||0}
  r.rankGain=(r.rankGain||0)+Math.max(0,r.last.won-r.last.spent)
@@ -40,9 +46,10 @@ function settleRound(r:Order,now:number){
  r.roundMs=0;r.started=0;r.host='';r.lease=''
  delete r.assigned
  delete r.assignedWeapon
- // A cabinet can release its seat. Only the player's limits end the order.
- r.phase=stop(r)?'finished':'waiting'
- r.until=now+86400000
+ // A cabinet can release its seat. The player's limits or a cancellation end the order.
+ r.phase=r.cancelUntil?'cancelled':stop(r)?'finished':'waiting'
+ delete r.cancelUntil
+ r.until=0
 }
 export const isSoloCommand=(op:string)=>['soloStart','soloPing','soloEnd'].includes(op)
 export function dispatch(orders:Order[],owner:string,c:Command,now=Date.now(),rehearsal=false,rooms:Room[]=[],name='玩家',solos:Solo[]=[]){
@@ -68,9 +75,18 @@ export function dispatch(orders:Order[],owner:string,c:Command,now=Date.now(),re
  }
  for(const r of orders){
    // Resume pre-upgrade reservations in place, even if their owner is online.
-   if(r.phase==='paused'){r.phase='waiting';r.until=now+86400000}
-   if(r.phase==='playing'&&now>=r.until)settleRound(r,r.until)
-   if(r.phase==='waiting'&&now>=r.until)r.phase='expired'
+   if(r.phase==='paused')r.phase='waiting'
+   // Waiting never expires. Only a live cabinet lease has a deadline.
+   if(r.phase==='waiting')r.until=0
+   if(open(r)&&r.minutes){r.minutes=0;r.revision=(r.revision||0)+1}
+   if(r.phase==='playing'&&now>=r.until)settleRound(r)
+ }
+ // Account lookup never creates a wallet receipt on another browser.
+ if(c.op==='current'){
+   const active=orders.find(r=>r.owner===owner&&open(r))
+   const recent=active?null:orders.slice().reverse().find(r=>r.owner===owner&&r.phase!=='conflict')
+   return {order:active?{id:active.id,...summary(active)}:null,
+     recent:recent?{id:recent.id,...summary(recent)}:null}
  }
  if(c.op==='take'||c.op==='leave'||c.op==='close'){
    if(!uuid(c.room))throw Error('场次无效')
@@ -88,7 +104,7 @@ export function dispatch(orders:Order[],owner:string,c:Command,now=Date.now(),re
        if(r.phase!=='playing'||r.host!==owner||r.room!==c.room)continue
        const row=c.results.find(s=>s?.lease===r.lease)
        if(row)record(r,row,now)
-       settleRound(r,now)
+       settleRound(r)
      }
      rooms.push({id:c.room,owner,seen:now,active:now,free:[],rehearsal,closed:true})
      return {}
@@ -107,7 +123,7 @@ export function dispatch(orders:Order[],owner:string,c:Command,now=Date.now(),re
      r.assigned=assigned;r.room=c.room;r.priorSpent=r.spent;r.priorWon=r.won
      r.assignedWeapon=r.weapon===-1?Math.floor(Math.random()*2):(r.weapon??0)
      r.host=owner;r.lease=crypto.randomUUID();r.phase='playing';r.until=now+30000
-     seats.push({...plan(r),seat:assigned,weapon:r.assignedWeapon,limit:balance(r),remainingMs:remaining(r),name:r.name,lease:r.lease})
+     seats.push({...plan(r),revision:r.revision||0,seat:assigned,weapon:r.assignedWeapon,limit:balance(r),elapsedMs:played(r),name:r.name,lease:r.lease})
    }
    return {seats}
  }
@@ -115,23 +131,42 @@ export function dispatch(orders:Order[],owner:string,c:Command,now=Date.now(),re
    const r=orders.find(o=>o.lease===c.lease&&o.host===owner)
    if(!r||!uuid(c.lease)||r.phase!=='playing')return {active:false}
    if(!record(r,c,now))throw Error('离线机台收支异常')
-   if(c.done||stop(r))settleRound(r,now)
-   return {active:r.phase==='playing'}
+   if(c.done||(!r.cancelUntil&&stop(r)))settleRound(r)
+   if(r.phase!=='playing')return {active:false}
+   if(r.cancelUntil)return {active:true,release:true}
+   if(r.revision&&r.revision!==c.revision){
+     return {active:true,settings:{revision:r.revision,power:r.power,speed:r.speed??0,
+       weapon:r.assignedWeapon??0,target:r.target,duration:0}}
+   }
+   return {active:true}
  }
  if(!uuid(c.id))throw Error('报名编号无效')
  let r=orders.find(o=>o.id===c.id)
  if(r&&r.owner!==owner)throw Error('请使用报名账号')
  if(!r&&c.op==='enroll'){
-   if(!int(c.limit,1,500000))throw Error('每次带入最多五十万币')
-   if(!int(c.seat,-1,3)||!int(c.weapon??0,-1,1)||!int(c.speed??0,0,3)||!int(c.power,1,Math.min(1000,c.limit))||
-     !int(c.minutes,0,180)||!(c.target===0||int(c.target,c.limit+1,Number.MAX_SAFE_INTEGER)))throw Error('请核对报名条件')
+   validate(c)
    const conflict=orders.some(o=>o.owner===owner&&open(o))
    r={...plan(c),id:c.id,owner,name:Array.from(name.trim()).slice(0,24).join('')||'玩家',created:now,phase:conflict?'conflict':'waiting',
-     host:'',lease:'',until:now+86400000,spent:0,won:0,started:0}
+     host:'',lease:'',until:0,spent:0,won:0,started:0}
    orders.push(r)
  }
  if(!r)throw Error('未找到报名记录，请在原浏览器重试')
- if(c.op==='cancel'&&['waiting','paused'].includes(r.phase))r.phase='cancelled'
- if(!['enroll','cancel','status'].includes(c.op))throw Error('操作无效')
+ if(c.op==='update'&&open(r)){
+   if(r.cancelUntil)throw Error('正在取消参战')
+   if(c.revision!==(r.revision||0))throw Error('设置已变化，请重新打开面板')
+   if(c.limit!==r.limit)throw Error('带入币已预留，不可重复扣币')
+   validate(c)
+   if(c.target&&c.target<=balance(r))throw Error('目标余额必须高于当前余币')
+   if(r.phase==='playing'&&c.weapon!==r.weapon)r.assignedWeapon=c.weapon===-1?Math.floor(Math.random()*2):(c.weapon??0)
+   Object.assign(r,plan(c))
+   r.revision=(r.revision||0)+1
+ }
+ if(c.op==='cancel'){
+   if(r.phase==='waiting')r.phase='cancelled'
+   // Keep the lease until the host has stopped firing and reported final counters.
+   // A missed reply or an old host must not keep extending this deadline.
+   if(r.phase==='playing')r.cancelUntil??=r.until
+ }
+ if(!['enroll','update','cancel','status'].includes(c.op))throw Error('操作无效')
  return summary(r)
 }

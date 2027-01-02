@@ -248,7 +248,7 @@ function bindStick(steer){
  pad.addEventListener('contextmenu',e=>e.preventDefault())
  window.addEventListener('keydown',e=>{
    const k=codes[e.code]
-   if(!k||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('select,input,textarea,[contenteditable]'))return
+   if(!k||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('dialog,select,input,textarea,[contenteditable]'))return
    if(buttons[k].disabled||document.hidden)return
    e.preventDefault()
    if(e.repeat||pointer!==null)return

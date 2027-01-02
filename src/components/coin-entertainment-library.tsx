@@ -118,6 +118,12 @@ export function CoinEntertainmentLibrary({ locale }: { locale: Locale }) {
                 </span>
               )}
             </a>
+            {game.id === 'coin-dcity' && (
+              <a {...events} href={href + '#offline'} aria-label="疯狂魔鬼城离线参战与战报"
+                className="absolute left-2 top-2 rounded-lg border border-amber-200 bg-amber-300 px-2.5 py-1.5 text-xs font-black text-amber-950 shadow-md hover:bg-amber-200 sm:text-sm">
+                离线参战 ›
+              </a>
+            )}
               <div className={'flex min-w-0 items-center gap-2 px-2.5 py-2.5 sm:px-3' + (game.id === 'coin-xydn' ? ' psp-library-info' : '')}>
                 <a href={href} {...events} className="flex min-w-0 flex-1 items-center gap-2">
                 <h2 className="min-w-0 flex-1 truncate text-xs font-medium sm:text-sm" title={game.name}>{game.name}</h2>

@@ -56,8 +56,14 @@ export async function offlineRequest(request:Request,owner:string,name:string,st
          db.exec('COMMIT')
          return respond(result)
        }
+       // Only a signed-in owner can retrieve a previous result. Include one
+       // completed order for the recap, without transferring its wallet receipt.
+       const latest=cmd.op==='current'?db.prepare(`SELECT id FROM dcity_orders
+         WHERE json_extract(payload,'$.owner')=? AND json_extract(payload,'$.phase')!='conflict'
+         ORDER BY rowid DESC LIMIT 1`).get(owner):null
        const before=db.prepare(`SELECT payload FROM dcity_orders WHERE id=? OR
-         json_extract(payload,'$.phase') IN ('waiting','playing','paused') ORDER BY rowid`).all(typeof cmd.id==='string'?cmd.id:'')
+         json_extract(payload,'$.phase') IN ('waiting','playing','paused') ORDER BY rowid`)
+         .all(cmd.op==='current'?String(latest?.id??''):typeof cmd.id==='string'?cmd.id:'')
        const orders:Order[]=before.map(r=>JSON.parse(String(r.payload)))
        const previous=orders.map(r=>r.rounds||0)
        const nextRooms=rooms.slice()

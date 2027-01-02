@@ -69,6 +69,41 @@ window.demonInput=(k,down)=>{
 
 
 
+// A hidden tab can stop receiving animation frames. Hand the same loop to
+// one paced worker, with no catch-up queue. The parent owns the session guard.
+let background=null
+window.demonBackground=step=>{
+ if(!step){
+   if(background){
+     background.terminate();background=null
+     MainLoop.resume()
+   }
+   return
+ }
+ if(background||!hud||pausedAt!==null||!MainLoop.running||!MainLoop.scheduler||!MainLoop.func)return
+ let worker
+ try{
+   const url=URL.createObjectURL(new Blob(['onmessage=()=>setTimeout(()=>postMessage(1),32)'],{type:'text/javascript'}))
+   try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+ }catch{return}
+ const stop=()=>{if(background===worker)window.demonBackground(null)}
+ worker.onerror=stop
+ worker.onmessage=()=>{
+   if(background!==worker)return
+   if(!document.hidden)return stop()
+   try{
+     step()
+     if(background!==worker)return
+     MainLoop.currentFrameNumber++
+     MainLoop.runIter(MainLoop.func)
+     if(background===worker)worker.postMessage(1)
+   }catch(e){stop();console.warn('后台机台暂停',e)}
+ }
+ MainLoop.pause()
+ background=worker
+ worker.postMessage(1)
+}
+
 // Park a fully settled cabinet only in this document. Do not serialize the VM.
 let pausedAt=null
 window.demonPause=()=>{

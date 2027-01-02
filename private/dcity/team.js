@@ -118,10 +118,18 @@ export async function teamControls(w,player,progress){
    b.next=performance.now()+2000
    const snapshot={...score(b),done}
    if(done)b.pendingFinal=snapshot
-   void send({op:'report',...snapshot}).then(r=>{
+   void send({op:'report',...snapshot,revision:b.revision||0}).then(r=>{
      if(done)b.pendingFinal=null
      b.ack=performance.now()
-     if(!r.active&&!b.finished)end(b)
+     if(b.finished)return
+     if(!r.active){end(b);return}
+     if(r.release){b.cancelled=true;set(b,0,false);return}
+     const cfg=r.settings
+     if(cfg&&cfg.revision>(b.revision||0)){
+       set(b,0,false)
+       b.revision=cfg.revision;b.speed=cfg.speed;b.power=cfg.power;b.weapon=cfg.weapon
+       b.target=cfg.target;b.changeAt=0
+     }
    }).catch(e=>console.warn('离线同步失败',e)).finally(()=>{b.sending=false})
  }
  function finish(b,reason){
@@ -144,7 +152,7 @@ export async function teamControls(w,player,progress){
  function join(plan){
    const n=plan.seat
    if(![0,1,2,3].includes(n)||n===player||records.has(n)||!Number.isSafeInteger(plan.limit)||plan.limit<1)return
-   const b={...plan,n,weapon:plan.weapon??0,duration:plan.remainingMs??plan.minutes*60000,loaded:0,turn:0,trigger:0,cash:plan.limit,spent:0,won:0,ack:performance.now()}
+   const b={...plan,n,weapon:plan.weapon??0,loaded:0,turn:0,trigger:0,cash:plan.limit,spent:0,won:0,ack:performance.now()}
    records.set(n,b)
    supply(b)
  }
@@ -172,7 +180,6 @@ export async function teamControls(w,player,progress){
      const state=w.demonState()
      b.base??={...state.meters[n]}
      if(!measure(b,state))return finish(b,'入场读数异常')
-     if(b.duration&&playTime(b,performance.now())>=b.duration)return finish(b,'时间到')
      if(b.target&&b.cash>=b.target)return finish(b,'已达目标')
      // No wallet access here. Only transfer funds already assigned to this seat.
      const credit=Math.min(nativeCredit-state.seats[n],b.limit-b.loaded)
@@ -209,7 +216,7 @@ export async function teamControls(w,player,progress){
    }).catch(e=>{console.warn('离线匹配失败',e);nextPoll=performance.now()+4500}).finally(()=>polling=false)
  }
  function step(state,now){
-   poll(now)
+   if(!document.hidden)poll(now)
    const arena=records.size?w.demonArena?.():null
    for(const b of records.values()){
      if(!b.ready||b.finished||b.loading)continue
@@ -233,7 +240,7 @@ export async function teamControls(w,player,progress){
      }
      // Release the trigger at the first stop condition. Let outstanding shots
      // reach the cabinet counters before returning the balance.
-     const reason=b.duration&&playTime(b,now)>=b.duration?'时间到':
+     const reason=b.cancelled?'取消参战':
        b.target&&b.cash>=b.target?'已达目标':b.cash===0?'已用完':''
      // A last shot can pay out after the balance dips below one shot.
      if(!reason)b.stopping=''

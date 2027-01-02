@@ -285,7 +285,31 @@ body>.lobby{width:min(940px,94vw,calc(var(--visible-w) - var(--edge-l) - var(--e
 .compact-lobby .picker:has(#hall[hidden]) .swap{text-align:center;padding:0}
 
 
-#offline{display:flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:6px 12px;margin-top:12px;font-size:14px;font-weight:600;color:#ffda91;border:1px solid #815e47;background:#382937;border-radius:10px;box-shadow:none}
+#offline{
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:10px;row-gap:3px;
+ min-height:54px;padding:8px 14px;margin-top:12px;text-align:left;font-size:15px;font-weight:700;
+ color:#ffe49b;border:1px solid #d69b53;background:linear-gradient(115deg,#563123,#322335);
+ border-radius:11px;box-shadow:inset 0 1px #fff2,0 3px 10px #08041152;font-variant-numeric:tabular-nums
+}
+#offline strong,#offline small{grid-column:2;line-height:1.35}
+#offline small{font-weight:500;font-size:12px;color:#f8e8cf}
+#offline::after{content:"›";font:600 23px Arial;grid-column:3;grid-row:1/3}
+#offline::before{grid-row:1/3}
+#offline[data-active=true] small{color:#c5f2df}
+#stage #offline{
+ position:absolute;top:6px;left:6px;z-index:4;margin:0;min-height:34px;max-width:calc(100% - 62px);
+ padding:5px 10px;font-size:13px;column-gap:6px;background:#23152ce0;touch-action:manipulation
+}
+#stage #offline[data-active=true]{background:#0a302ee3}
+#stage #offline:not(.showReport) small{display:none}
+#stage #offline:not(.showReport) strong{grid-row:1/3}
+#stage #offline::after{font-size:17px}
+.playwide .large-view #stage #offline{left:var(--pad-left);top:max(calc(var(--top) + 4px),3%);opacity:.86}
+@media(max-width:380px){
+ #offline{font-size:14px;padding:7px 9px;column-gap:6px}
+ #stage #offline{font-size:12px}
+}
+#offline[data-active=true]{color:#a4ffda;background:linear-gradient(110deg,#16473f,#13303a);border-color:#4eccaa}
 #offline::before{content:"";width:12px;height:12px;border:2px solid;border-radius:50%;background:linear-gradient(90deg,transparent 46%,currentColor 47% 55%,transparent 56%) center top / 100% 55% no-repeat,linear-gradient(28deg,transparent 42%,currentColor 43% 57%,transparent 58%) right bottom / 55% 55% no-repeat}
 #offline[hidden],#offlineBox [hidden],.ofSeats:empty,#stage:has(#result:not([hidden])) .ofSeats{display:none}
 #offlineBox{background:#1c192b;color:#faf5ff;border:1px solid #64516c;border-radius:18px;width:min(94vw,425px);max-height:calc(var(--visible-h,100dvh) - 24px);padding:18px 20px;overflow:auto;overscroll-behavior:contain;box-shadow:0 18px 70px #080611aa}
@@ -298,15 +322,17 @@ body>.lobby{width:min(940px,94vw,calc(var(--visible-w) - var(--edge-l) - var(--e
 .ofGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;align-items:end}
 .ofGrid label{font-size:13px;color:#e3daeb}
 .ofGrid input,.ofGrid select{display:block;margin-top:4px;width:100%;height:39px;padding:0 10px;border:1px solid #514561;background:#292436;border-radius:8px;color:white;font:600 16px system-ui;color-scheme:dark}
-.ofTime{display:flex;align-items:stretch;gap:5px;margin-top:4px}
-.ofTime input{min-width:0;margin-top:0;flex:1;padding:0 6px}
-#ofUnlimited{flex:0 0 48px;min-height:0;padding:0;font-size:14px;box-shadow:none;border:1px solid #665673;border-radius:8px;background:#342d45;color:#f3eaff}
-#ofUnlimited[aria-pressed=true]{background:#ffcb7b;border-color:#ffda91;color:#331b12}
 #ofBalance{grid-column:1/-1;text-align:left}
 #offlineBox p{font-size:13px;line-height:1.55;margin:12px 0;color:#ddd5ec}
 #offlineBox .ofFine{font-size:12px;margin-bottom:0;color:#b8adc8}
 #ofSubmit,.ofActions button{width:100%;min-height:40px;font-size:15px}
-#ofSubmit,#ofRefresh{background:linear-gradient(110deg,#ffda86,#ffa85b);color:#331b12}
+#ofNotice{margin:8px 0;font-size:13px;color:#ffdb96}
+.ofInfo::first-line{font-size:15px;font-weight:700;color:#fff0c9}
+.ofGrid input[readonly]{color:#beb3cd;background:#211d30}
+#ofCancel{background:#392433;border:1px solid #a65b69;color:#ffb4b5;box-shadow:none}
+#ofRefresh{font-size:13px;color:#e4dcef;background:none;border:0;box-shadow:none;min-height:36px;padding:4px 0;float:right}
+#offlineBox details{margin-top:6px;padding-top:2px}
+#ofSubmit{background:linear-gradient(110deg,#ffda86,#ffa85b);color:#331b12}
 /* Native P markers start at x=154 + 480*n on a 1920-wide HUD. */
 #stage .ofSeats{pointer-events:none;position:absolute;inset:0;z-index:2;container-type:inline-size}
 .ofPlayer{position:absolute;bottom:2.65%;transform:translateY(50%);width:7.15%;overflow:hidden;white-space:nowrap;color:#fff;font:800 clamp(9px,1.46cqw,21px)/1.35 "Microsoft YaHei",sans-serif;text-shadow:0 1px 2px #090619,0 -1px 2px #090619,1px 0 2px #090619,-1px 0 2px #090619}
@@ -327,12 +353,19 @@ body>.lobby{width:min(940px,94vw,calc(var(--visible-w) - var(--edge-l) - var(--e
  #offline{margin:5px 0 0;min-height:31px;padding:3px 8px;font-size:13px;grid-area:method}
  #offlineBox{width:min(96vw,680px);padding:10px 16px}
  .ofGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .ofActions:has(button:not([hidden])){position:sticky;bottom:-10px;background:#1c192b;padding:5px 0 8px}
+ .ofActions button{min-height:35px}
  .ofGrid:has([name=nickname]){grid-template-columns:repeat(3,minmax(0,1fr))}
  #ofBalance{grid-column:1/-1;text-align:left;padding:0}
  .ofInfo,#offlineBox p{margin:5px 0;font-size:12px}
  .ofInfo{padding:5px 10px}
  .ofGrid input,.ofGrid select{height:33px}
  #ofSubmit{min-height:35px}
+}
+@media(orientation:landscape) and (min-width:640px) and (max-height:510px){
+ .ofGrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #ofBalance{grid-column:auto;align-self:center}
+ .ofGrid select{padding:0 4px;font-size:14px}
 }
 #offlineBox details{font-size:13px;line-height:1.7;color:#ffda97}
 #offlineBox summary{cursor:pointer}
@@ -390,8 +423,16 @@ body:not(.playwide) #autoFire+[data-k=L]{grid-column:2}
  .playwide #autoFire:is([data-speed="2"],[data-speed="3"]){flex-direction:column;font-size:12px;line-height:1.05;gap:2px}
 }
 
-/* Use the visual viewport, including the CSS-rotated portrait fallback.
-   Only the two thumb controls and restore sit above the live cabinet. */
+/* Keep names beside the native P markers on the stretched landscape HUD.
+   Leave all taps to the playfield, including the name and overflow balance. */
+.playwide main.large-view #stage .ofPlayer{
+ font-size:clamp(9px,1.6cqw,15px);line-height:1.2;
+ bottom:max(2.65%,calc(var(--bottom) + .65em))
+}
+.playwide main.large-view .ofPlayer bdi{
+ border-radius:3px;background:#110c21b8;padding:0 .1em
+}
+/* Use the visual viewport, including the CSS-rotated portrait fallback. */
 .phone main,.phone main button,.phone main a{touch-action:manipulation}
 .phone main #stage,.phone main .joystick,.phone main #autoFire,.phone main #wideMenu{
  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
@@ -411,7 +452,7 @@ html:has(body.playwide:not(.shared)),body.playwide:not(.shared){
 .playwide main.large-view:has(#autoFire) #stage{
  position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0;box-shadow:none;z-index:0
 }
-.playwide main.large-view:has(#autoFire) :is(header,.line,.scores,.pair,.stake,.invite,#msg,#sound,.ofSeats,.cannon,#weapon,[data-k="L"]),
+.playwide main.large-view:has(#autoFire) :is(header,.line,.scores,.pair,.stake,.invite,#msg,#sound,.cannon,#weapon,[data-k="L"]),
 .playwide main.large-view:has(#autoFire) footer>:not(#wideMenu){display:none!important}
 .playwide main.large-view:has(#autoFire) :is(section,aside,.controls,footer){display:contents}
 .playwide main.large-view:has(#autoFire) :is(.joystick,#wideMenu,#autoFire){

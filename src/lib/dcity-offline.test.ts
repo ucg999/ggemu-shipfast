@@ -27,7 +27,7 @@ test('manual lock is exclusive but does not prevent matching, requeue or enrollm
  advance(80000)
  const [next]=send('c',host()).seats
  assert.equal(next.limit,49990)
- assert.equal(next.remainingMs,596000)
+ assert.equal(next.elapsedMs,4000)
  advance(11000)
  assert.equal(send('a',{op:'soloPing',token}).active,false)
  assert.equal(send('c',{op:'report',lease:next.lease,cash:49980,spent:10,won:0}).active,true)
@@ -68,9 +68,11 @@ test('manual start and end never spend a reservation or interrupt a live seat',a
  assert.equal(wallet.load().id,p.id)
  assert.equal(orders.length,1)
  assert.equal(orders[0].lease,r.lease)
- assert.equal((await wallet.transact('status')).state.remainingMs,584000)
+ assert.equal((await wallet.transact('status')).state.elapsedMs,16000)
  const second=await wallet.startSolo()
- assert.equal(send('b',{...report,elapsedMs:600000}).active,false)
+ assert.equal(send('b',{...report,elapsedMs:600000}).active,true)
+ await wallet.transact('cancel',null,p.id)
+ assert.equal(send('b',{...report,elapsedMs:600000,done:true}).active,false)
  assert.equal(orders[0].rankGain,250)
  assert.ok(send('a',{op:'soloPing',token:second.token}).active)
  await wallet.transact('status');await wallet.transact('status')
@@ -156,8 +158,34 @@ test('specific seats, cancellation, timeout, conflicts, no self match',()=>{
  assert.equal(send('a',{op:'status',id:second.id}).phase,'waiting')
  assert.equal(send('a',{op:'cancel',id:second.id}).phase,'cancelled')
  const third={...p,id:crypto.randomUUID()}
- send('a',third);advance(86400000)
- assert.equal(send('a',{op:'status',id:third.id}).phase,'expired')
+ send('a',third);advance(86400000*30)
+ assert.equal(send('a',{op:'status',id:third.id}).phase,'waiting')
+ const [late]=send('d',host()).seats
+ assert.equal(late.seat,2)
+ assert.equal(late.limit,plan.limit)
+ assert.equal(late.minutes,0)
+})
+test('pre-upgrade time limits cannot close an active reservation or revive a paid ticket',()=>{
+ const {orders,send,advance}=game(),id=crypto.randomUUID()
+ send('a',{...plan,id,op:'enroll'})
+ const order=orders[0]
+ order.minutes=1;order.until=1
+ const [seat]=send('b',host()).seats
+ assert.equal(seat.minutes,0)
+ order.minutes=2
+ const progress={op:'report',lease:seat.lease,elapsedMs:3*86400000,spent:10,won:20,cash:50010}
+ assert.equal(send('b',progress).active,true)
+ assert.equal(order.minutes,0)
+ advance(32*86400000)
+ const state=send('a',{op:'status',id})
+ assert.equal(state.phase,'waiting')
+ assert.equal(state.rankGain,10)
+ advance(32*86400000)
+ assert.equal(send('c',host()).seats[0].limit,50010)
+ send('a',{op:'cancel',id})
+ advance(32*86400000)
+ assert.equal(send('a',{op:'status',id}).phase,'cancelled')
+ assert.equal(send('d',host()).seats.length,0)
 })
 test('a machine ending its seat cannot finish an order early',()=>{
  for(const minutes of [0,10]){
@@ -171,10 +199,10 @@ test('a machine ending its seat cannot finish an order early',()=>{
    }
    const [next]=send('c',host()).seats
    assert.equal(next.limit,49980)
-   assert.equal(next.remainingMs,minutes?593600:0)
+   assert.equal(next.elapsedMs,6400)
  }
 })
-test('time, balance goal and insufficient balance independently finish an order',()=>{
+test('only reaching the target or spending the balance automatically ends an order',()=>{
  for(const [spent,won,elapsed] of [[10,0,60000],[10,10050,20],[50000,0,3]]){
    const {send,advance}=game(),ticket={...plan,minutes:1,op:'enroll',id:crypto.randomUUID()}
    send('a',ticket)
@@ -185,8 +213,9 @@ test('time, balance goal and insufficient balance independently finish an order'
      advance(Math.min(10000,elapsed-i))
      if(i+10000<elapsed)send('b',cmd)
    }
-   assert.equal(send('b',{...cmd,spent,won,cash:50000+won-spent}).active,false)
-   assert.equal(send('a',{op:'status',id:ticket.id}).phase,'finished')
+   const stillPlaying=elapsed===60000
+   assert.equal(send('b',{...cmd,spent,won,cash:50000+won-spent}).active,stillPlaying)
+   assert.equal(send('a',{op:'status',id:ticket.id}).phase,stillPlaying?'playing':'finished')
  }
 })
 test('reserve the entire available balance and recover exactly once after a lost acknowledgement',async()=>{
@@ -206,13 +235,14 @@ test('reserve the entire available balance and recover exactly once after a lost
  assert.equal(scope.readBrowser(),0)
  await wallet.transact('status')
  const [r]=send('b',host()).seats
+ await wallet.transact('cancel')
  send('b',{op:'report',lease:r.lease,cash:49990,spent:10,won:0,elapsedMs:600000,done:true})
  await wallet.transact('status');await wallet.transact('status')
  assert.equal(scope.readBrowser(),49990)
  coins=9999999
  await assert.rejects(wallet.transact('enroll',{...plan,limit:500001,target:0}),/500000/)
  assert.equal(scope.readBrowser(),9999999)
- await wallet.transact('enroll',{...plan,limit:500000,target:0})
+ await wallet.transact('enroll',{...plan,limit:500000,target:500010})
  assert.equal(scope.readBrowser(),9499999)
  const [r2]=send('b',host()).seats
  send('b',{op:'report',lease:r2.lease,cash:500010,spent:10,won:20,elapsedMs:600000,done:true})
@@ -248,14 +278,14 @@ test('two consecutive rooms settle once each, carry earnings and time, and pay o
  assert.equal(result.state.phase,'waiting')
  assert.equal(result.state.rounds,1)
  assert.equal(result.state.last.cash,50280)
- assert.equal(result.state.remainingMs,525000)
+ assert.equal(result.state.elapsedMs,75000)
  assert.equal(coins,8000)
  advance(3600000)
  assert.equal(send('host1',a).seats.length,0)
  const [second]=send('host2',b).seats
  assert.equal(second.limit,50280)
  assert.equal(second.power,10)
- assert.equal(second.remainingMs,525000)
+ assert.equal(second.elapsedMs,75000)
  assert.notEqual(first.lease,second.lease)
  send('host1',exit)
  assert.equal((await wallet.transact('status')).state.phase,'playing')
@@ -263,7 +293,7 @@ test('two consecutive rooms settle once each, carry earnings and time, and pay o
  const updated=await wallet.transact('status')
  assert.equal(updated.state.rounds,2)
  assert.equal(updated.state.rankGain,280)
- assert.equal(updated.state.remainingMs,475000)
+ assert.equal(updated.state.elapsedMs,125000)
  assert.equal(updated.state.spent,370)
  assert.equal(updated.state.won,550)
  assert.equal(coins,8000)
@@ -271,14 +301,15 @@ test('two consecutive rooms settle once each, carry earnings and time, and pay o
  await wallet.transact('status')
  assert.equal(coins,58180)
 })
-test('host departure honors goals, time and insufficient balance; stale close cannot reclaim a slot',()=>{
+test('host departure after a long session keeps the order until the goal or empty balance',()=>{
  for(const [spent,won,elapsedMs] of [[10,0,600000],[100,10100,5000],[50000,0,2000]]){
    const {send}=game(),id=crypto.randomUUID(),h=host()
    send('a',{...plan,op:'enroll',id})
    const [r]=send('host',h).seats
    send('host',{op:'close',room:h.room,results:[{lease:r.lease,spent,won,cash:plan.limit+won-spent,elapsedMs}]})
-   assert.equal(send('a',{op:'status',id}).phase,'finished')
-   assert.equal(send('other',host()).seats.length,0)
+   const waiting=elapsedMs===600000
+   assert.equal(send('a',{op:'status',id}).phase,waiting?'waiting':'finished')
+   assert.equal(send('other',host()).seats.length,waiting?1:0)
  }
 })
 test('disconnect falls back to the last good report; no waiting time is charged and the fixed seat is preserved',()=>{
@@ -289,7 +320,7 @@ test('disconnect falls back to the last good report; no waiting time is charged 
  advance(40000)
  const [next]=send('next',host()).seats
  assert.equal(next.limit,49980)
- assert.equal(next.remainingMs,580000)
+ assert.equal(next.elapsedMs,20000)
  assert.equal(next.seat,2)
  assert.equal(send('host',{op:'report',lease:r.lease,spent:100,won:10,cash:49910}).active,false)
 })
@@ -316,4 +347,68 @@ test('ordinary, high, ultra and mixed fire modes survive requeue and default leg
    assert.equal(send('next',host()).seats[0].speed,speed??0)
  }
  for(const speed of [-1,4,0.1,'1'])assert.throws(()=>game().send('a',{...plan,id:crypto.randomUUID(),speed,op:'enroll'}))
+})
+
+test('live edits keep the seat, counters and reservation, then cancel after the last payout',async()=>{
+ const {send,orders}=game(),db=new Map()
+ let coins=60000,lose=true
+ const scope:any={crypto,readBrowser:()=>coins,writeBrowser:(n:number)=>coins=n,
+   navigator:{locks:{request:(_:string,fn:Function)=>fn()}},browserLock:(fn:Function)=>fn(),
+   localStorage:{getItem:(k:string)=>db.get(k),setItem:(k:string,v:string)=>db.set(k,v)}}
+ vm.runInNewContext(readFileSync('private/dcity/offline.js','utf8').replace(/^import .*/,'').replaceAll('export function','function'),scope)
+ const wallet=scope.ledger('a',async(c:any)=>{
+   const result=send('a',c)
+   if(lose&&c.op==='update'){lose=false;throw Error('lost')}
+   return result
+ })
+ const {id}=await wallet.transact('enroll',plan)
+ const edit={...plan,seat:1,speed:3,weapon:1,power:30,revision:0}
+ await assert.rejects(wallet.transact('update',edit,id),/lost/)
+ assert.equal((await wallet.transact('status')).power,30)
+ assert.equal(orders.length,1)
+ assert.equal(coins,10000)
+ const [seat]=send('host',host()).seats
+ assert.equal(seat.seat,1)
+ const report={op:'report',lease:seat.lease,spent:300,won:700,cash:50400,elapsedMs:65000,revision:1}
+ send('host',report)
+ const change={...edit,id,op:'update',revision:1,seat:2,minutes:3,weapon:0,speed:2,power:15}
+ assert.throws(()=>send('a',{...change,target:50300}),/当前余币/)
+ assert.throws(()=>send('a',{...change,limit:40000}),/已预留/)
+ assert.throws(()=>send('a',{...change,revision:0}),/已变化/)
+ assert.throws(()=>send('b',change),/报名账号/)
+ const state=send('a',change)
+ assert.equal(state.assigned,1)
+ assert.equal(state.seat,2)
+ assert.equal(state.elapsedMs,65000)
+ assert.deepEqual(send('host',report).settings,{power:15,weapon:0,speed:2,revision:2,target:60000,duration:0})
+ assert.equal((await wallet.transact('status')).minutes,0)
+ const pending=await wallet.transact('cancel',null,id)
+ assert.equal(pending.state.cancelling,true)
+ assert.equal(coins,10000)
+ assert.equal(send('host',report).release,true)
+ assert.throws(()=>send('a',{...change,revision:2}),/正在取消/)
+ const final={...report,spent:315,won:750,cash:50435,done:true}
+ for(let i=0;i<2;i++)assert.equal(send('host',final).active,false)
+ for(let i=0;i<2;i++)assert.equal((await wallet.transact('status')).state.phase,'cancelled')
+ assert.equal(orders[0].rankGain,435)
+ assert.equal(orders[0].rounds,1)
+ assert.equal(coins,60435)
+ assert.equal(send('a',{op:'current'}).order,null)
+})
+test('cancelled seats time out once even if an older cabinet keeps sending reports',()=>{
+ const {advance,send}=game(),id=crypto.randomUUID()
+ send('a',{op:'enroll',...plan,id})
+ const [seat]=send('host',host()).seats
+ const cancel={op:'cancel',id}
+ send('a',cancel)
+ advance(25000)
+ send('a',cancel)
+ const report={op:'report',lease:seat.lease,spent:20,won:30,cash:50010}
+ assert.equal(send('host',report).release,true)
+ advance(5100)
+ const state=send('a',{op:'status',id})
+ assert.equal(state.phase,'cancelled')
+ assert.equal(state.rankGain,10)
+ assert.equal(send('host',report).active,false)
+ assert.equal(send('a',cancel).rounds,1)
 })

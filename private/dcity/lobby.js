@@ -36,10 +36,11 @@ for(let n=0;n<4;n++){
 select(0)
 async function account(){
  const r=await fetch('./session',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(8000)})
+ if(!r.ok&&![401,403].includes(r.status))throw Error('暂时无法连接，请稍后重试。')
  const session=r.ok&&await r.json()
  const id=session?.id
  allowOffline=session?.offline===true
- if(!id||owner&&owner!==id)throw Error('账号已变化，请重新登录后进入。')
+ if(!id||owner&&owner!==id)throw Object.assign(Error('账号已变化，请重新登录后进入。'),{accountChanged:true})
  return id
 }
 try{
@@ -63,6 +64,7 @@ $('#enter').onclick=async()=>{
    const machine=preview.claim(false)
    window.cabinet={slot,offline,owner,account,machine}
    enterAudio()
+   offline?.enterGame()
    lobby.remove()
    $('main').hidden=false
    $('.line b').textContent=(slot+1)+'P 机台'

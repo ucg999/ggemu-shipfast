@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import {serveDcity} from './dcity-assets.server.ts'
+import {dispatch,type Solo} from './dcity-orders.ts'
 
 const files=(file:string)=>readFileSync('private/dcity/'+file,'utf8')
 const member=async()=>({id:'player-4'})
@@ -112,6 +113,46 @@ test('only matched offline seats play, using their own budget and exit limits',a
    events.length=0
  }
 })
+test('the cabinet applies live settings and stops before returning the final counters',async()=>{
+ let now=1000,weapon=0,power=10,fire=0,joined=false
+ const events:any[]=[]
+ const meter={deposited:0,spent:0,won:0}
+ const state={seats:[0,0],meters:[{},meter]}
+ const api={
+   settings:()=>({weapon,power}),set:(_:number,value:number)=>{power=value},input(){},
+   action:(_:number,value:number)=>{
+     if(!value)weapon^=1
+     else{meter.deposited+=value;state.seats[1]+=value}
+   }
+ }
+ const offline=async(c:any)=>{
+   events.push(c)
+   if(c.op==='take'){
+     if(joined)return {seats:[]}
+     joined=true
+     return {seats:[{seat:1,lease:'one',name:'玩家',limit:1000,power:10,minutes:0,target:0}]}
+   }
+   if(c.done)return {active:false}
+   if(c.revision===1)return {active:true,release:true}
+   return {active:true,settings:{revision:1,power:25,weapon:1,speed:3,target:2000,duration:120000}}
+ }
+ const scope:any={crypto,console,performance:{now:()=>now},window:{cabinet:{offline}},preparePair:async()=>api,
+   document:{hidden:false,createElement:()=>({setAttribute(){},remove(){},append(){}}),querySelector:()=>({append(){}})}}
+ vm.runInNewContext(files('team.js').replace(/^import .*$/gm,'').replaceAll('export function','function').replace('export async','async'),scope)
+ const team=await scope.teamControls({demonState:()=>state,demonArena:()=>({angles:[0,0],targets:[{x:480,y:330}]}),
+   demonTrigger:(_:number,mode:number)=>{fire=mode}},0)
+ const step=async(ms:number)=>{team.step(state,now+=ms);await new Promise(resolve=>setImmediate(resolve))}
+ await step(2100);await step(100);await step(100)
+ assert.deepEqual([weapon,power,fire,meter.deposited],[1,25,3,1000])
+ state.seats[1]-=25;meter.spent+=25
+ await step(2000)
+ assert.equal(fire,0)
+ await step(100)
+ state.seats[1]+=50;meter.won+=50
+ await step(1300);await step(2000)
+ assert.equal(fire,0)
+ assert.deepEqual(events.filter(e=>e.done).map(e=>[e.cash,e.won,e.spent]),[[1025,50,25]])
+})
 test('money and receipts use only the selected seat, including tab closure and duplicate recovery',async()=>{
  const owner='player-4',state={seats:[9990,8900,17000,0],meters:Array.from({length:4},()=>({spent:0,won:0,deposited:0}))}
  const db=new Map<string,string>(),ranks:any[]=[]
@@ -172,16 +213,23 @@ test('website session lock, focus changes, leave, reload recovery and manual ref
  const turn=()=>new Promise(resolve=>setImmediate(resolve))
  async function page(){
    const nodes:any={},events:Record<string,Function[]>={}
-   const querySelector=(k:string)=>k==='dialog[open]'?null:nodes[k]??={value:'10',style:{},dataset:{},classList:{toggle(){},add(){},remove(){}},setAttribute(){}}
+   const querySelector=(k:string)=>k.startsWith('dialog[open]')?null:nodes[k]??={value:'10',style:{},dataset:{},classList:{toggle(){},add(){},remove(){}},setAttribute(){}}
    const addEventListener=(name:string,cb:Function)=>(events[name]??=[]).push(cb)
    const emit=async(name:string,event={})=>{for(const cb of events[name]||[])cb(event);await turn()}
    const state={seats:[0,0,0,0],deposited:0,spent:0,won:0,hud:true}
    const document={querySelector,getElementById:(id:string)=>querySelector('#'+id),querySelectorAll:()=>[],hidden:false,addEventListener}
    const settings=()=>({power:10,weapon:0})
    let amount=0,tick:Function|undefined
+   const light={held:false,count:0}
+   const wakeLock={request:async(kind:string)=>{
+     assert.equal(kind,'screen')
+     light.held=true;light.count++
+     return {addEventListener(){},release:async()=>{light.held=false}}
+   }}
    const frame={remove(){},contentWindow:{demonState:()=>structuredClone(state),demonSetup:settings,demonSettings:settings,demonPower:settings,demonWeapon:settings,demonCoin:(n:number)=>{amount=n},demonInput:(k:string,down:boolean)=>{if(k==='O'&&down){state.seats[0]+=amount;state.deposited+=amount}}}}
-   const window={addEventListener,cabinet:{slot:0,owner:'member',account:async()=>'member',machine:{mount:async()=>frame,cancel(){}}}}
-   const context:any={localStorage,window,document,navigator:{locks},performance,crypto,BALANCE_KEY:balance,location:{pathname:'/api/dcity/index.html'},
+   const account={check:async()=>'member'}
+   const window={addEventListener,cabinet:{slot:0,owner:'member',account:()=>account.check(),machine:{mount:async()=>frame,cancel(){}}}}
+   const context:any={localStorage,window,document,navigator:{locks,wakeLock},clearTimeout,performance,crypto,BALANCE_KEY:balance,location:{pathname:'/api/dcity/index.html'},
      readBrowser:()=>Number(db.get(balance)),writeBrowser:(n:number)=>db.set(balance,String(n)),browserLock:(fn:Function)=>Promise.resolve(fn()),
      setInterval:(f:Function)=>{tick=f;return 1},clearInterval(){},setTimeout:(fn:Function)=>queueMicrotask(()=>fn()),enableTouch(){}}
    const wallet={...context}
@@ -191,7 +239,7 @@ test('website session lock, focus changes, leave, reload recovery and manual ref
    await turn()
    tick?.()
    await turn()
-   return {nodes,document,emit,state,tick:()=>tick?.()}
+   return {nodes,document,emit,state,light,account,tick:()=>tick?.()}
  }
  const first=await page()
  await first.nodes['#deposit'].onclick()
@@ -212,12 +260,42 @@ test('website session lock, focus changes, leave, reload recovery and manual ref
  first.tick()
  assert.equal(auto.dataset.speed,'1')
  await first.emit('blur')
- assert.equal(auto.dataset.speed,'0')
- auto.onclick()
+ assert.equal(auto.dataset.speed,'1')
+ assert.equal(first.light.held,true)
+ const requests=first.light.count
+ first.document.hidden=true
+ await first.emit('visibilitychange')
+ first.tick()
+ assert.equal(auto.dataset.speed,'1')
+ assert.equal(first.light.held,false)
+ first.state.spent=10
+ first.tick()
+ assert.equal(db.get(balance),'1500')
+ first.state.seats[0]=990
+ first.tick()
+ assert.equal(JSON.parse(db.get(key)!).cash,990)
+ first.document.hidden=false
+ await first.emit('visibilitychange')
+ first.tick()
+ assert.equal(auto.dataset.speed,'1')
+ assert.equal(first.light.held,true)
+ assert.equal(first.light.count,requests+1)
+ // A single failed account check must not unwind the seat or debit twice.
+ const working=first.account.check
+ first.account.check=async()=>{throw Error('unavailable')}
+ await first.emit('visibilitychange')
+ assert.equal(auto.dataset.speed,'1')
+ assert.equal(first.nodes['#state'].textContent,'重新连接中')
+ first.account.check=working
+ await first.emit('online')
+ first.tick()
+ assert.equal(first.nodes['#state'].textContent,'浏览器运行中')
+ assert.equal(auto.dataset.speed,'1')
  first.state.seats[0]=5
  first.state.spent=995
  first.tick()
  assert.equal(auto.disabled,true)
+ assert.equal(first.light.held,false)
  assert.equal(auto.dataset.speed,'0')
  assert.equal(db.get(balance),'1500')
  const other=await page()
@@ -247,6 +325,35 @@ test('website session lock, focus changes, leave, reload recovery and manual ref
  assert.equal(db.get(balance),'2500')
  await recovered.emit('pagehide')
  assert.equal(db.get(balance),'2500')
+})
+
+test('12 hours of solo heartbeats tolerate missed packets but never play past a lost lease',async()=>{
+ let now=1000000,pings=0,failed=false
+ const token=crypto.randomUUID(),solos:Solo[]=[]
+ const call=(op:string)=>dispatch([],'member',{op,token} as Parameters<typeof dispatch>[2],now,false,[],'member',solos)
+ const gate=Object.assign(async(c:{op:string})=>{
+   pings++
+   if(failed||pings%19===0)throw Error('timeout')
+   return call(c.op)
+ },{startSolo:async()=>{call('soloStart');return {token}},endSolo:async()=>call('soloEnd')})
+ const scope:any={window:{cabinet:{offline:gate}},Date:{now:()=>now},leaving:false,say(){},
+   setInterval(){return 1},clearInterval(){},localStorage:{getItem:()=>null},journal:'test'}
+ const js=files('game.js')
+ vm.runInNewContext(js.slice(js.indexOf('let soloGuard='),js.indexOf('async function init()'))+
+   '\nthis.guard=()=>soloGuard()',scope)
+ await scope.withSoloSession(async()=>{
+   for(let i=0;i<12*60*6;i++){
+     now+=10000
+     assert.equal(scope.guard(),false)
+     await new Promise(resolve=>setImmediate(resolve))
+     assert.equal(solos[0].token,token)
+   }
+   assert.ok(pings>2100)
+   failed=true
+   for(let i=0;i<8;i++){now+=10000;scope.guard();await new Promise(resolve=>setImmediate(resolve))}
+   assert.equal(scope.guard(),true)
+ })
+ assert.equal(solos.length,0)
 })
 
 test('offline targeting needs a visible monster and a confirmed, non-horizontal cannon',()=>{
