@@ -280,6 +280,11 @@ function addOptionalParam(
 }
 
 async function fetchJson<T>(path: string, params: URLSearchParams) {
+  // GGemu publishes Traditional Chinese game metadata under zh-HK.
+  if ((path === '/api/game/detail' || path === '/api/games/search') && params.get('locale') === 'zh-TW') {
+    params = new URLSearchParams(params)
+    params.set('locale', 'zh-HK')
+  }
   const query = params.toString()
   const url = `${API_BASE_URL}${path}${query ? `?${query}` : ''}`
   const now = Date.now()
