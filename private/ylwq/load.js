@@ -203,17 +203,39 @@
  const keys=['VBN','FGH','RTY','ZXC','ASD','QWE']
  const offsets=[950,148,370,592,814,12]
  const delta=angle=>Math.atan2(Math.sin(angle),Math.cos(angle))*180/Math.PI
- // One draw per table, starting on the first deposit. Hits beyond the
- // first contribute eight each. The cabinet still decides catches.
+ // A seat counts for two seconds after the native cabinet fired a shot.
+ // Use the native shot timestamp, not the trigger, balance or seat reservation.
+ const firingWindow=2000
+ const damage=[2,3,4,5,6,8]
  const tides=[
-   {duration:60,name:'普通',bonus:4},
-   {duration:25,name:'丰收',bonus:60},
-   {duration:35,name:'挑战',bonus:0}
+   {duration:60,name:'普通',bonus:[0,1,1,2,3,4]},
+   {duration:25,name:'丰收',bonus:[2,3,4,5,6,8]},
+   {duration:35,name:'挑战',bonus:[-1,0,0,0,0,0]}
  ]
+ // One extra shared hit for every fish. Subtract one hit of the current
+ // tier so a seat change never charges the fish a second time.
+ function openingCredit(bonus,tier){
+   return bonus[tier]-damage[tier]
+ }
+ function trackGunners(u,players){
+   const stamps=players.map(j=>u[j+7]),until=players.map(()=>0)
+   return (heap,meters,now)=>{
+     let count=0
+     for(let n=0;n<players.length;n++){
+       const shot=heap[players[n]+7]
+       if(shot!==stamps[n]){
+         stamps[n]=shot
+         if(meters[n].deposited>0)until[n]=now+firingWindow
+       }
+       if(now<until[n])count++
+     }
+     return count
+   }
+ }
  const roundLength=tides.reduce((sum,p)=>sum+p.duration,0)
  function createTideClock(random=Math.random){
    let round=-1,order=[]
-   return seconds=>{
+   return (seconds,gunners)=>{
      const cycle=Math.floor(seconds/roundLength)
      if(round!==cycle){
        // Pick one of the six orders, excluding an immediate repeat.
@@ -224,9 +246,10 @@
        order=[first,...rest]
        round=cycle
      }
+     const tier=Math.max(1,gunners)-1
      let t=seconds%roundLength
      for(const {duration,name,bonus} of order){
-       if(t<duration)return {name,bonus,left:duration-t}
+       if(t<duration)return {name,gunners,bonus:openingCredit(bonus,tier),damage:damage[tier],left:duration-t}
        t-=duration
      }
    }
@@ -234,18 +257,21 @@
  // Only for the supplied YLWQ 99 guest. Player::IsHitFish records the
  // hit before this point. Pool the six native m_playerhit counters.
  const nativeHit=[0x1c914c8d,0x016d8f0f,0x0e8b0000,0x2b04568b]
+ const ruleOffset=(0x998-0xc40)/4
  function applyFishHealth(u,row){
    const bytes=new Uint8Array(u.buffer,u.byteOffset+row*4,46)
    const tail=new Uint8Array(u.buffer,u.byteOffset+row*4+0x1c7,25)
    const original='8d4c911c0f8f6d0100008b0e8b56042bd1b8abaaaa2af7eac1fa048bc2c1e81f03c23bc70f86930100008d041950'
    if(!bytes.every((b,i)=>b===parseInt(original.slice(2*i,2*i+2),16)))return false
-   if(!tail.every(b=>b===0xcc))return false
-   // Reuse alignment space between IsHitFish and InitCoins for the
-   // phase comparison and a single data word. The guest may relocate.
+   if(!tail.every(b=>b===0xcc)||u[row+ruleOffset]!==0xcccccccc||u[row+ruleOffset+1]!==0xcccccccc)return false
+   // Two data words in the verified alignment before IsHitFish hold
+   // damage and signed opening credit. Read them relative to the guest
+   // return address so a relocated cabinet still uses its own table.
    tail.set([
-     0x8b,0x0c,0x24,                            // address of return at +0x16c66
-     3,0x91,0xb2,1,0,0,                         // add phase bonus at +0x16e18
-     0x8b,0x48,4,0x3b,0x51,4,0xc3               // compare with fish.cent, return
+     0x8b,0x0c,0x24,                           // return address +0x16c66
+     0x0f,0xaf,0x91,0x32,0xfd,0xff,0xff,        // multiply by damage at +0x16998
+     3,0x91,0x36,0xfd,0xff,0xff,               // add opening credit at +0x1699c
+     0x8b,0x48,4,0x3b,0x51,4,0xc3             // compare with fish.cent, return
    ])
    // +0x16c40 to +0x16c6d, before the original HitFishJL call.
    bytes.set([
@@ -253,24 +279,27 @@
      0x8d,4,0x19,0x3b,0x46,4,0x0f,0x83,0xab,1,0,0, // fish >= vector.end
      0x31,0xd2,0x6a,6,0x59,                     // total = 0, seat = 6
      3,0x54,0x88,0x18,0xe2,0xfa,                // sum six counters at +28..+48
-     0x4a,0xc1,0xe2,3,                          // (total - 1) * 8
+     0x4a,0x90,0x90,0x90,                       // total - 1, scaled by current tier
      0xe8,0xa1,1,0,0,0x90,                      // phase comparison at +0x16e07
      0x0f,0x8c,0x3f,1,0,0,0x50                  // below: net only, else push fish
    ])
-   u[row+0x1d8/4]=tides[0].bonus
+   u[row+ruleOffset]=damage[0]
+   u[row+ruleOffset+1]=openingCredit(tides[0].bonus,0)
    return true
  }
  window.setupFish=(makeTriggers,ready)=>{
    const trigger=makeTriggers(),meters=keys.map(()=>({deposited:0,won:0,spent:0}))
-   let players,credit,base,last,checkAt=0,bonusWord,startedAt,tick=-1,tide
+   let players,credit,base,last,checkAt=0,ruleWord,countGunners,startedAt,tick=-1,tide
    const tideAt=createTideClock()
    function advanceTide(){
      if(startedAt===undefined)return
-     const seconds=Math.floor((performance.now()-startedAt)/1000)
-     if(seconds===tick)return
+     const now=performance.now(),seconds=Math.floor((now-startedAt)/1000)
+     const gunners=countGunners(HEAPU32,meters,now)
+     if(seconds===tick&&gunners===tide?.gunners)return
      tick=seconds
-     tide=tideAt(seconds)
-     HEAPU32[bonusWord]=tide.bonus
+     tide=tideAt(seconds,gunners)
+     HEAPU32[ruleWord]=tide.damage
+     HEAPU32[ruleWord+1]=tide.bonus
    }
    // Pages move between VM launches. Validate the original six seat records,
    // their shared SaveData and the pristine score block before accepting coins.
@@ -290,7 +319,8 @@
      }
      if(found.length!==1||!keys.every((_,n)=>seats[n]&&u[seats[n]]===u[seats[0]]))return
      if(hitSites.length!==1||!applyFishHealth(u,hitSites[0])){boot.error=true;return}
-     bonusWord=hitSites[0]+0x1d8/4
+     ruleWord=hitSites[0]+ruleOffset
+     countGunners=trackGunners(u,seats)
      MainLoop.preMainLoop.push(advanceTide)
      credit=found[0];players=seats;base=u[seats[0]]
      // Discard the original cabinet save's credits in the transient VM only.
