@@ -138,6 +138,7 @@ async function checkPetPurchase(body:any){
 }
 export async function muAction(db:DatabaseLike,coins:DatabaseLike,user:MuMember,body:any){
  const {scope,id}=user
+ if(body.action==='market')return (await import('./mu-market.server')).marketAction(db,id,body,saveFiles,coins)
  if(body.action==='pocketTransfer')return pocketTransfer(coins,id,body)
  if(body.action==='hire'&&body.op==='raidSend'){
   try{

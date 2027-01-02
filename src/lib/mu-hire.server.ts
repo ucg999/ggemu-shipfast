@@ -10,6 +10,7 @@ function init(db:DatabaseLike){
    portrait TEXT NOT NULL, actor TEXT NOT NULL, listed INTEGER NOT NULL, updated BIGINT NOT NULL,
    renter TEXT UNIQUE, lease TEXT, until_ms BIGINT NOT NULL DEFAULT 0, paid_at BIGINT NOT NULL DEFAULT 0,
    UNIQUE(owner,role))`).run()
+  await db.prepare('CREATE TABLE IF NOT EXISTS mu_hire_growth (owner TEXT NOT NULL, role TEXT NOT NULL, job INTEGER NOT NULL, base INTEGER NOT NULL, initial BIGINT NOT NULL, level INTEGER NOT NULL, xp BIGINT NOT NULL, PRIMARY KEY(owner,role))').run()
   await db.prepare('CREATE TABLE IF NOT EXISTS mu_hire_rewards (id TEXT PRIMARY KEY, owner TEXT NOT NULL, role TEXT NOT NULL, gem INTEGER NOT NULL, earned BIGINT NOT NULL, claim TEXT, expires BIGINT DEFAULT 0)').run()
   await db.prepare('CREATE TABLE IF NOT EXISTS mu_raid_receipts (token TEXT PRIMARY KEY, owner TEXT NOT NULL, result TEXT NOT NULL, stamp BIGINT NOT NULL)').run()
   await db.prepare('CREATE INDEX IF NOT EXISTS mu_raid_expiry ON mu_raid_receipts(stamp)').run()
@@ -20,7 +21,7 @@ function init(db:DatabaseLike){
  })().catch(e=>{ready=undefined;throw e})
 }
 function ensure(ok:unknown,message='雇佣信息无效'):asserts ok{if(!ok)throw new VipError(message)}
-function snapshot(raw:string){
+export function snapshot(raw:string){
  ensure(typeof raw==='string' && raw.length===6480)
  const src=Uint8Array.from(atob(raw),c=>c.charCodeAt(0))
  const v=new DataView(src.buffer)
@@ -29,6 +30,7 @@ function snapshot(raw:string){
  // Only combat data is shared. Never send account names, bag contents or currency.
  const out=new Uint8Array(4860)
  out.set(src.slice(30,33),30)
+ out.set(src.slice(40,44),40)
  out.set(src.slice(48,208),48)
  for(let i=88;i<208;i+=10)if(out[i]!==255||out[i+9]!==255)out.fill(0,i+3,i+7)
  out.fill(255,208,848)
@@ -51,7 +53,8 @@ export async function hireAction(db:DatabaseLike,owner:string,b:any){
  if(typeof op==='string'&&op.startsWith('raid'))return raidAction(db,owner,b,now)
  if(op==='locks'){
   const rows=await db.prepare('SELECT role,title,until_ms,listed FROM mu_hires WHERE owner=? AND listed IN (1,2)').bind(owner).all<{role:string;title:string;until_ms:number;listed:number}>()
-  return {locks:rows.results.map(r=>({role:r.role,title:r.title,raid:r.listed===2,busy:Number(r.until_ms)>now}))}
+  const growth=await db.prepare('SELECT role,job,base,initial,level,xp FROM mu_hire_growth WHERE owner=?').bind(owner).all()
+  return {growth:growth.results,locks:rows.results.map(r=>({role:r.role,title:r.title,raid:r.listed===2,busy:Number(r.until_ms)>now}))}
  }
  if(op==='list'){
   const page=Math.max(0,Math.min(10000,Number(b.page)|0))
@@ -61,11 +64,12 @@ export async function hireAction(db:DatabaseLike,owner:string,b:any){
  }
  if(op==='publish'){
   ensure(typeof b.title==='string'&&/^[一-鿿A-Za-z0-9_-]{1,10}$/.test(b.title))
-  ensure(typeof b.portrait==='string'&&b.portrait.length<50000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(b.portrait))
+  ensure(typeof b.portrait==='string'&&b.portrait.length<165000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(b.portrait))
   const actor=snapshot(b.actor)
   const result=await db.prepare(`INSERT INTO mu_hires (id,owner,role,title,portrait,actor,listed,updated) VALUES (?,?,?,?,?,?,1,?)
    ON CONFLICT(owner,role) DO UPDATE SET title=excluded.title,portrait=excluded.portrait,actor=excluded.actor,listed=1,updated=excluded.updated WHERE mu_hires.listed<>2 AND mu_hires.until_ms<=?`).bind(crypto.randomUUID(),owner,role,b.title,b.portrait,actor,now,now).run()
   ensure(result.meta.changes,'出战中，结束后可更新形象')
+  await db.prepare('DELETE FROM mu_hire_growth WHERE owner=? AND role=?').bind(owner,role).run()
   return {ok:true}
  }
  if(op==='remove'){
@@ -92,11 +96,23 @@ export async function hireAction(db:DatabaseLike,owner:string,b:any){
    return {...row,token}
   }
   ensure(typeof b.token==='string'&&['start','pulse','stop'].includes(op))
-  const row=await tx.prepare('UPDATE mu_hires SET until_ms=until_ms WHERE id=? AND renter=? AND lease=? AND until_ms>? RETURNING owner,role,paid_at').bind(b.id,owner,b.token,now).first<Contract>()
+  const row=await tx.prepare('UPDATE mu_hires SET until_ms=until_ms WHERE id=? AND renter=? AND lease=? AND until_ms>? RETURNING owner,role,paid_at,actor').bind(b.id,owner,b.token,now).first<Contract>()
   ensure(row,'雇佣已结束')
   let paid=Number(row.paid_at)
   if(!paid && op==='start')paid=now
   ensure(paid||op==='stop','尚未出战')
+  if(paid&&b.growth&&(op==='pulse'||op==='stop')){
+   const {level,xp}=b.growth
+   const raw=Uint8Array.from(atob(row.actor),c=>c.charCodeAt(0)),v=new DataView(raw.buffer)
+   const previous=v.getUint16(30,true),prior=v.getUint32(40,true)
+   const threshold=(n:number)=>Math.floor((4294967295*.95/64000000)*(n**3-(n>=400?(n-1)**3:0)))
+   const lower=level<400?threshold(level-1):0
+   if(Number.isInteger(level)&&level>=previous&&level<=1000&&Number.isInteger(xp)&&xp>=lower&&xp<=threshold(level)&&(level>previous||xp>prior)){
+    v.setUint16(30,level,true);v.setUint32(40,xp,true)
+    await tx.prepare('UPDATE mu_hires SET actor=? WHERE id=?').bind(btoa(String.fromCharCode(...raw)),b.id).run()
+    await tx.prepare('INSERT INTO mu_hire_growth(owner,role,job,base,initial,level,xp) VALUES(?,?,?,?,?,?,?) ON CONFLICT(owner,role) DO UPDATE SET level=excluded.level,xp=excluded.xp').bind(row.owner,row.role,raw[32],previous,prior,level,xp).run()
+   }
+  }
   if(paid && now-paid>=interval){
    paid+=interval
    await tx.prepare('INSERT INTO mu_hire_rewards(id,owner,role,gem,earned) VALUES(?,?,?,?,?)').bind(crypto.randomUUID(),row.owner,row.role,crypto.getRandomValues(new Uint8Array(1))[0]%2+13,paid).run()

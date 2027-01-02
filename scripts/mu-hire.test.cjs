@@ -19,6 +19,10 @@ test('MU hire exclusivity, lock, timed delivery, expiry and save isolation',asyn
  await assert.rejects(api('c','reserve',{id}))
  await assert.rejects(api('a','remove'))
  await api('b','start',lease)
+ await api('b','pulse',{...lease,growth:{level:101,xp:63753420}})
+ await api('b','pulse',{...lease,growth:{level:100,xp:63753419}})
+ assert.equal((await api('a','list')).rows[0].level,101)
+ assert.equal((await api('a','locks')).growth[0].xp,63753420)
  for(let i=1;i<=10;i++){now+=60000;await api('b','pulse',lease);if(i<10)assert.ok(!(await api('a','inbox')).id)}
  await api('b','pulse',lease)
  const gift=await api('a','inbox')
@@ -32,6 +36,7 @@ test('MU hire exclusivity, lock, timed delivery, expiry and save isolation',asyn
  now+=130000
  await assert.rejects(api('b','pulse',lease))
  await api('a','remove')
+ assert.equal((await api('a','locks')).growth[0].level,101)
  assert.equal((await api('a','locks')).locks.length,0)
 })
 
