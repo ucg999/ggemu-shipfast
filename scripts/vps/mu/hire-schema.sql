@@ -1,0 +1,14 @@
+BEGIN;
+CREATE TABLE IF NOT EXISTS mu_hires (
+   id TEXT PRIMARY KEY, owner TEXT NOT NULL, role TEXT NOT NULL, title TEXT NOT NULL,
+   portrait TEXT NOT NULL, actor TEXT NOT NULL, listed INTEGER NOT NULL, updated BIGINT NOT NULL,
+   renter TEXT UNIQUE, lease TEXT, until_ms BIGINT NOT NULL DEFAULT 0, paid_at BIGINT NOT NULL DEFAULT 0,
+   UNIQUE(owner,role));
+CREATE TABLE IF NOT EXISTS mu_hire_rewards (id TEXT PRIMARY KEY, owner TEXT NOT NULL, role TEXT NOT NULL, gem INTEGER NOT NULL, earned BIGINT NOT NULL, claim TEXT, expires BIGINT DEFAULT 0);
+CREATE TABLE IF NOT EXISTS mu_raid_receipts (token TEXT PRIMARY KEY, owner TEXT NOT NULL, result TEXT NOT NULL, stamp BIGINT NOT NULL);
+CREATE INDEX IF NOT EXISTS mu_raid_expiry ON mu_raid_receipts(stamp);
+DROP INDEX IF EXISTS mu_one_raid;
+CREATE TABLE IF NOT EXISTS mu_raids (id TEXT PRIMARY KEY, seed INTEGER NOT NULL, bless INTEGER NOT NULL, soul INTEGER NOT NULL, started BIGINT NOT NULL, dispatch TEXT UNIQUE);
+CREATE TABLE IF NOT EXISTS mu_raid_ticket (owner TEXT NOT NULL, id TEXT NOT NULL, token TEXT UNIQUE, role TEXT, seed INTEGER, expires BIGINT, PRIMARY KEY(owner,id));
+CREATE INDEX IF NOT EXISTS mu_hire_inbox ON mu_hire_rewards(owner,role,earned);
+COMMIT;

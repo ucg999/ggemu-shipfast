@@ -31,12 +31,20 @@ export async function muStatus(db:DatabaseLike,coins:DatabaseLike,user:MuMember)
  const tier=code?.tier??(expiry>now?1:0)
  return {tier,expiry,day}
 }
+const gundamPets = [[416,"守护天使",0,1,"减伤，8格自动拾取金币和宝石"],[417,"小恶魔",0,1,"提高伤害，8格自动拾取金币和宝石"],[418,"独角兽",0,1,"骑乘，8格自动拾取金币和宝石"],[419,"彩云兽",0,1,"骑乘、增伤、减伤，8格自动拾取金币和宝石"],[7120,"圣诞驯鹿",100,1,"8格自动拾取金币和宝石"],[6784,"恶魔",100,1,"伤害 +40%，攻速 +10，8格自动拾取金币和宝石"],[6785,"守护精灵",100,1,"减伤 30%，生命 +50，8格自动拾取金币和宝石"],[6800,"熊猫",100,1,"经验 +50%，防御 +50，8格自动拾取金币和宝石"],[6826,"小独角兽",100,1,"金币 +50%，防御成功率 +50，8格自动拾取金币和宝石"],[6843,"小骷髅",100,1,"经验 +30%，伤害 +20%，攻速 +10，8格自动拾取金币和宝石"],[6757,"红狼",500,1,"骑乘，8格自动拾取金币和宝石"],[7126,"黑狼",1000,1,"骑乘，伤害 +30%，8格自动拾取金币和宝石"],[7127,"蓝狼",1000,1,"骑乘，减伤 30%，8格自动拾取金币和宝石"],[7128,"金狼",3000,1,"骑乘，伤害 +30%，减伤 30%，8格自动拾取金币和宝石"]] as const
+type PetMember={coin_balance:number;is_vip:number;vip_until_ms?:number|string|null}
+function goldMember(m:PetMember){
+ return Number(m.is_vip)===1 && (m.vip_until_ms==null || Number(m.vip_until_ms)>Date.now())
+}
+function petMemberFields(){
+ return process.env.VPS_ENV==='production'?'coin_balance,is_vip,vip_until_ms':'coin_balance,is_vip'
+}
 export async function muWallet(db:DatabaseLike,coins:DatabaseLike,user:MuMember){
  const status=await muStatus(db,coins,user)
- const row=await coins.prepare('SELECT coin_balance FROM members WHERE id=?').bind(user.id).first<{coin_balance:number}>()
+ const row=await coins.prepare('SELECT '+petMemberFields()+' FROM members WHERE id=?').bind(user.id).first<PetMember>()
  if(!row)throw new VipError('请重新登录')
  const used=await coins.prepare('SELECT amount FROM member_coin_transactions WHERE member_id=? AND idempotency_key=?').bind(user.id,dayKey(status.day)).first()
- return {...status,coins:Number(row.coin_balance),usedToday:!!used}
+ return {...status,gundamPets:goldMember(row)?gundamPets:[],coins:Number(row.coin_balance),usedToday:!!used}
 }
 let key:Promise<CryptoKey>|undefined
 async function saveFiles(raw:string){
@@ -66,8 +74,49 @@ async function checkDebit(body:any){
   if(JSON.stringify(before)!==JSON.stringify(after))throw Error()
  }catch{throw new VipError('兑换宝石不足或存档校验失败')}
 }
+async function checkPetPurchase(body:any){
+ const pet=gundamPets.find(row=>row[0]===body.pet)
+ if(!pet||body.price!==pet[2]||body.realm!=='pocket'||!/^[a-zA-Z0-9_-]{1,10}$/.test(body.role))throw new VipError('商品已变更，请重新打开商店')
+ try{
+  const prev=await saveFiles(body.before),next=await saveFiles(body.after)
+  const file='char_'+body.role+'.dat', bytes=Uint8Array.from(atob(prev[file]),c=>c.charCodeAt(0))
+  const v=new DataView(bytes.buffer)
+  if(bytes.length<1336||String.fromCharCode(...bytes.slice(19,30)).split('\0')[0]!==body.role||
+     bytes[1028]!==0||Math.max(Math.abs(bytes[1029]-145),Math.abs(bytes[1030]-128))>5||
+     v.getUint16(30,true)<pet[3])throw Error()
+  const slot=body.slot??8
+  if(!Number.isInteger(slot)||(slot!==8&&(slot<12||slot>=76)))throw Error()
+  const offset=88+slot*10
+  if(bytes.slice(offset,offset+10).some(x=>x!==255))throw Error()
+  const serial=body.requestId.slice(0,8)
+  const id=pet[0]
+  bytes.set([id&255,0,255,0,0,0,0,(id&256)>>1,0,((id>>9)<<4)|13],offset)
+  v.setUint32(offset+3,parseInt(serial,16),false)
+  prev[file]=btoa(String.fromCharCode(...bytes))
+  if(JSON.stringify(prev)!==JSON.stringify(next))throw Error()
+ }catch{throw new VipError('购买校验失败，请靠近自由高达并检查主背包空间')}
+ return pet
+}
 export async function muAction(db:DatabaseLike,coins:DatabaseLike,user:MuMember,body:any){
  const {scope,id}=user
+ if(body.action==='hire'&&body.op==='raidSend'){
+  try{
+   const file='char_'+body.role+'.dat'
+   const decode=async(raw:string)=>Uint8Array.from(atob((await saveFiles(raw))[file]),c=>c.charCodeAt(0))
+   const [a,z]=await Promise.all([decode(body.before),decode(body.after)])
+   if(a.length!==4860||z.length!==4860||[a,z].some(x=>String.fromCharCode(...x.slice(19,30)).split('\0')[0]!==body.role))throw Error()
+   for(const gem of [205,206]){
+    const count=(x:Uint8Array)=>{
+     let n=0
+     for(let i=208;i<848;i+=10)if(x[i]===gem&&(x[i+7]&128)&&!(x[i+9]&240)&&!(x[i+1]&120))n++
+     return n
+    }
+    if(count(a)-count(z)!==10)throw Error()
+   }
+   body.actor=btoa(String.fromCharCode(...z))
+  }catch{throw new VipError('未能验证主背包的祝福与灵魂扣款')}
+ }
+ if(body.action==='hire')return (await import('./mu-hire.server')).hireAction(db,scope,body)
  await initMu(db)
  if(body.action==='import'||body.action==='cancelImport'){
   if(typeof body.ticket!=='string'||!/^[0-9a-f-]{36}$/.test(body.ticket))throw new VipError('导入请求无效')
@@ -105,7 +154,27 @@ export async function muAction(db:DatabaseLike,coins:DatabaseLike,user:MuMember,
   return {ok:true}
  }
  const {action,requestId,qty,day}=body
- if(!['buy','creation','life','bless'].includes(action)||typeof requestId!=='string'||!/^[0-9a-f-]{36}$/.test(requestId))throw new VipError('请求无效')
+ if(!['buy','creation','life','bless','pet'].includes(action)||typeof requestId!=='string'||!/^[0-9a-f-]{36}$/.test(requestId))throw new VipError('请求无效')
+ if(action==='pet'){
+  const [index,name,price]=await checkPetPurchase(body)
+  if(!coins.transaction)throw Error('transaction unavailable')
+  const key='mu:pet:'+requestId,reason='MU宠物|'+index+'|'+name+'|'+body.role
+  return coins.transaction(async tx=>{
+   const m=await tx.prepare('UPDATE members SET coin_balance=coin_balance WHERE id=? RETURNING '+petMemberFields()).bind(id).first<PetMember>()
+   if(!m)throw new VipError('请重新登录')
+   const prior=await tx.prepare('SELECT amount,reason FROM member_coin_transactions WHERE member_id=? AND idempotency_key=?').bind(id,key).first<{amount:number;reason:string}>()
+   if(prior){
+    if(prior.reason!==reason||Number(prior.amount)!==-price)throw new VipError('订单不一致')
+    return {ok:true,duplicate:true}
+   }
+   if(!goldMember(m))throw new VipError('高达宠物商店仅限金名账号')
+   const balance=Number(m.coin_balance)-price
+   if(balance<0)throw new VipError('会员币不足')
+   await tx.prepare('UPDATE members SET coin_balance=? WHERE id=?').bind(balance,id).run()
+   await tx.prepare('INSERT INTO member_coin_transactions(member_id,amount,balance_after,reason,idempotency_key) VALUES (?,?,?,?,?)').bind(id,-price,balance,reason,key).run()
+   return {ok:true}
+  })
+ }
  const buy=action==='buy'
  const status=await muStatus(db,coins,user)
  if(!buy){
